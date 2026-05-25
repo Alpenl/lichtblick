@@ -49,6 +49,7 @@ const RawMessagesVirtual = (props: PropsRawMessagesVirtual): React.JSX.Element =
 
   const {
     topic,
+    topicHealthIssue,
     rootStructureItem,
     baseItem,
     diffItem,
@@ -174,6 +175,10 @@ const RawMessagesVirtual = (props: PropsRawMessagesVirtual): React.JSX.Element =
       );
     }
 
+    if (topicHealthIssue) {
+      return <EmptyState>{topicHealthIssue.message}</EmptyState>;
+    }
+
     if (!baseItem) {
       return <EmptyState>Waiting for next message…</EmptyState>;
     }
@@ -283,6 +288,7 @@ const RawMessagesVirtual = (props: PropsRawMessagesVirtual): React.JSX.Element =
     saveConfig,
     showFullMessageForDiff,
     topic,
+    topicHealthIssue,
     topicPath,
   ]);
 

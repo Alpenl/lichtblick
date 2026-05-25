@@ -155,6 +155,12 @@ export type SharedConfig = {
   expansion?: NodeExpansion;
 };
 
+export type TopicHealthIssue = {
+  status: "missing" | "empty";
+  topicName: string;
+  message: string;
+};
+
 type SharedConfigActions<T extends SharedConfig> = {
   saveConfig: (config: Partial<T>) => void;
 };
@@ -177,6 +183,7 @@ export type PathState = {
 export type UseSharedRawMessagesLogicResult = {
   topicRosPath: MessagePath | undefined;
   topic: PlayerTopic | undefined;
+  topicHealthIssue: TopicHealthIssue | undefined;
   rootStructureItem: MessagePathStructureItem | undefined;
   baseItem: ReturnType<typeof useMessageDataItem>[number] | undefined;
   diffItem: ReturnType<typeof useMessageDataItem>[number] | undefined;

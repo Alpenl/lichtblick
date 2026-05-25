@@ -8,14 +8,27 @@ import type { SharedConfig, UseSharedRawMessagesLogicProps } from "./types";
 import { useSharedRawMessagesLogic } from "./useSharedRawMessagesLogic";
 
 // Minimal mocks for deps the hook uses
+const mockUseDataSourceInfo = jest.fn(() => ({ topics: [], datatypes: new Map() }));
+const mockUseMessagePipeline = jest.fn(() => new Map());
+
 jest.mock("@lichtblick/suite-base/PanelAPI", () => ({
-  useDataSourceInfo: () => ({ topics: [], datatypes: new Map() }),
+  useDataSourceInfo: () => mockUseDataSourceInfo(),
 }));
 jest.mock("@lichtblick/suite-base/components/PanelContext", () => ({
   usePanelContext: () => ({ setMessagePathDropConfig: jest.fn() }),
 }));
 jest.mock("@lichtblick/suite-base/components/MessagePathSyntax/useMessageDataItem", () => ({
   useMessageDataItem: () => [],
+}));
+jest.mock("@lichtblick/suite-base/components/MessagePipeline", () => ({
+  useMessagePipeline: (selector: (ctx: { playerState: { activeData?: { topicStats: Map<string, { numMessages: number }> } } }) => unknown) =>
+    selector({
+      playerState: {
+        activeData: {
+          topicStats: mockUseMessagePipeline(),
+        },
+      },
+    }),
 }));
 
 const setup = (inputOverride?: {
@@ -46,6 +59,8 @@ const setup = (inputOverride?: {
 describe("given useSharedRawMessagesLogic", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockUseDataSourceInfo.mockReturnValue({ topics: [], datatypes: new Map() });
+    mockUseMessagePipeline.mockReturnValue(new Map());
   });
   describe("when toggling diff", () => {
     it("then enables diff when currently disabled", () => {
@@ -143,6 +158,46 @@ describe("given useSharedRawMessagesLogic", () => {
       // The hook persists expansion via saveConfig
       expect(saveConfig).toHaveBeenCalledWith({
         expansion: expect.any(Object),
+      });
+    });
+  });
+
+  describe("when the configured topic does not exist", () => {
+    it("then exposes a missing-topic issue for the panel to render", () => {
+      const { result } = setup({
+        config: {
+          topicPath: "/human/smplx/parameters",
+        },
+      });
+
+      expect(result.current.topicHealthIssue).toEqual({
+        status: "missing",
+        topicName: "/human/smplx/parameters",
+        message: "Configured topic /human/smplx/parameters does not exist.",
+      });
+    });
+  });
+
+  describe("when the configured topic exists but has zero messages", () => {
+    it("then exposes an empty-topic issue for the panel to render", () => {
+      mockUseDataSourceInfo.mockReturnValue({
+        topics: [{ name: "/robot/dexhand/joint_states", schemaName: "genrobot.RobotJointState" }],
+        datatypes: new Map(),
+      });
+      mockUseMessagePipeline.mockReturnValue(
+        new Map([["/robot/dexhand/joint_states", { numMessages: 0 }]]),
+      );
+
+      const { result } = setup({
+        config: {
+          topicPath: "/robot/dexhand/joint_states",
+        },
+      });
+
+      expect(result.current.topicHealthIssue).toEqual({
+        status: "empty",
+        topicName: "/robot/dexhand/joint_states",
+        message: "Topic /robot/dexhand/joint_states has no messages.",
       });
     });
   });

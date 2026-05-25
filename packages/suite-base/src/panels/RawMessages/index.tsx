@@ -59,6 +59,7 @@ function RawMessages(props: PropsRawMessages) {
 
   const {
     topic,
+    topicHealthIssue,
     rootStructureItem,
     baseItem,
     diffItem,
@@ -125,6 +126,10 @@ function RawMessages(props: PropsRawMessages) {
       return (
         <EmptyState>{`Waiting to diff next messages from "${topicPath}" and "${diffTopicPath}"`}</EmptyState>
       );
+    }
+
+    if (topicHealthIssue) {
+      return <EmptyState>{topicHealthIssue.message}</EmptyState>;
     }
 
     if (!baseItem) {
@@ -377,6 +382,7 @@ function RawMessages(props: PropsRawMessages) {
     showFullMessageForDiff,
     themePreference,
     topic,
+    topicHealthIssue,
     topicPath,
     valueRenderer,
   ]);

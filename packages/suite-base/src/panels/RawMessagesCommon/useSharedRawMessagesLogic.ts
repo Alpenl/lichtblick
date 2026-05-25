@@ -10,8 +10,9 @@ import {
   traverseStructure,
 } from "@lichtblick/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
 import { useMessageDataItem } from "@lichtblick/suite-base/components/MessagePathSyntax/useMessageDataItem";
+import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
 import { usePanelContext } from "@lichtblick/suite-base/components/PanelContext";
-import { Topic } from "@lichtblick/suite-base/players/types";
+import { Topic, TopicStats } from "@lichtblick/suite-base/players/types";
 
 import { PATH_NAME_AGGREGATOR, PREV_MSG_METHOD } from "./constants";
 import { NodeState } from "./types";
@@ -26,6 +27,8 @@ const LATEST_PER_RENDER_TICK_SAMPLING = Object.freeze({
   mode: "latest-per-render-tick" as const,
 });
 
+const EMPTY_TOPIC_STATS = new Map<string, TopicStats>();
+
 /**
  * Shared hook that contains all the common logic for both RawMessages and RawMessagesVirtual panels.
  * This includes state management, message subscriptions, expansion logic, and common callbacks.
@@ -36,6 +39,9 @@ export function useSharedRawMessagesLogic<T extends SharedConfig>({
 }: UseSharedRawMessagesLogicProps<T>): UseSharedRawMessagesLogicResult {
   const { topicPath, diffMethod, diffTopicPath, diffEnabled } = config;
   const { topics, datatypes } = useDataSourceInfo();
+  const topicStats = useMessagePipeline(
+    (ctx) => ctx.playerState.activeData?.topicStats ?? EMPTY_TOPIC_STATS,
+  );
   const { setMessagePathDropConfig } = usePanelContext();
 
   useEffect(() => {
@@ -65,6 +71,30 @@ export function useSharedRawMessagesLogic<T extends SharedConfig>({
     () => topicRosPath && topics.find(({ name }) => name === topicRosPath.topicName),
     [topicRosPath, topics],
   );
+
+  const topicHealthIssue = useMemo(() => {
+    const topicName = topicRosPath?.topicName;
+    if (!topicName || topicPath.length === 0) {
+      return undefined;
+    }
+    if (!topic) {
+      return {
+        status: "missing" as const,
+        topicName,
+        message: `Configured topic ${topicName} does not exist.`,
+      };
+    }
+
+    if (topicStats.get(topic.name)?.numMessages === 0) {
+      return {
+        status: "empty" as const,
+        topicName: topic.name,
+        message: `Topic ${topic.name} has no messages.`,
+      };
+    }
+
+    return undefined;
+  }, [topic, topicPath.length, topicRosPath, topicStats]);
 
   const structures = useMemo(() => messagePathStructures(datatypes), [datatypes]);
 
@@ -150,6 +180,7 @@ export function useSharedRawMessagesLogic<T extends SharedConfig>({
   return {
     topicRosPath,
     topic,
+    topicHealthIssue,
     rootStructureItem,
     baseItem,
     diffItem,
