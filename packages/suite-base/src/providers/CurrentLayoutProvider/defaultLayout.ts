@@ -159,6 +159,13 @@ export const defaultLayout: LayoutData =
         expectedSchemaName: "foxglove.CameraCalibration",
         lichtblickPanelTitle: "Fixed Camera Calibration",
       },
+      "DepthImage!depth": {
+        topicPath: "/mvp/camera/fixed/depth",
+        expectedSchemaName: "foxglove.RawImage",
+        calibrationTopicPath: "/mvp/camera/fixed/camera_info",
+        calibrationExpectedSchemaName: "foxglove.CameraCalibration",
+        lichtblickPanelTitle: "Depth Image",
+      },
       "SmplxParameters!smplx": {
         topicPath: "/human/smplx/parameters",
         expectedSchemaName: "genrobot.SmplxParameters",
@@ -216,6 +223,10 @@ export const defaultLayout: LayoutData =
           {
             title: "Fixed Camera Calibration",
             layout: "FixedCameraCalibration!fixed",
+          },
+          {
+            title: "Depth Image",
+            layout: "DepthImage!depth",
           },
           {
             title: "SMPL-X Parameters",

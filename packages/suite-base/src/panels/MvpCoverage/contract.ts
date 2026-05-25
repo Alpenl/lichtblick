@@ -244,6 +244,10 @@ const MVP_LAYOUT_SURFACES = [
     topics: ["/mvp/camera/fixed/camera_info"],
   },
   {
+    label: "Inspection / Depth Image",
+    topics: ["/mvp/camera/fixed/depth", "/mvp/camera/fixed/camera_info"],
+  },
+  {
     label: "Inspection / SMPL-X Mesh",
     topics: ["/human/smplx/mesh"],
   },

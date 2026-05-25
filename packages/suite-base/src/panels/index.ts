@@ -107,6 +107,14 @@ export const getBuiltin: (t: TFunction<"panels">) => PanelInfo[] = (t) => [
     module: async () => await import("./FixedCameraCalibration"),
   },
   {
+    title: "Depth Image",
+    type: "DepthImage",
+    description:
+      "Summarize the latest depth image payload alongside fixed camera calibration dependency issues.",
+    thumbnail: parametersThumbnail,
+    module: async () => await import("./DepthImage"),
+  },
+  {
     title: "SMPL-X Parameters",
     type: "SmplxParameters",
     description: "Summarize the latest SMPL-X parameter payload and surface inspection health issues.",

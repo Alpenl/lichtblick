@@ -136,6 +136,19 @@ describe("getBuiltin", () => {
     );
   });
 
+  it("registers the depth image summary panel in the built-in catalog", () => {
+    const t = ((key: string) => key) as unknown as TFunction<"panels">;
+
+    expect(getBuiltin(t)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          title: "Depth Image",
+          type: "DepthImage",
+        }),
+      ]),
+    );
+  });
+
   it("registers the robot mesh summary panel in the built-in catalog", () => {
     const t = ((key: string) => key) as unknown as TFunction<"panels">;
 
