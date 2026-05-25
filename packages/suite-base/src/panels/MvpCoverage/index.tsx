@@ -146,6 +146,24 @@ function MvpCoveragePanel(): React.JSX.Element {
 
         <Stack className={classes.card} gap={1}>
           <Section
+            title="Shared playback windows"
+            emptyText="No timing evidence available yet."
+            items={summary.timelineReadiness.groups.map((group) => (
+              <Stack key={group.label} gap={0.25}>
+                <Typography variant="body2">{group.label}</Typography>
+                <Typography
+                  variant="caption"
+                  color={group.status === "ready" ? "success.main" : "text.secondary"}
+                >
+                  {group.reason}
+                </Typography>
+              </Stack>
+            ))}
+          />
+        </Stack>
+
+        <Stack className={classes.card} gap={1}>
+          <Section
             title="Critical sync risks"
             emptyText="No critical calibration or TF risks detected."
             items={summary.criticalWarnings.map((warning) => (

@@ -39,6 +39,17 @@ const FULL_MVP_TOPICS: Topic[] = [
   { name: "/robot/eef/pose", schemaName: "foxglove.PoseInFrame" },
 ];
 
+const FULL_MVP_TOPIC_STATS = new Map(
+  FULL_MVP_TOPICS.map((topic) => [
+    topic.name,
+    {
+      numMessages: 3,
+      firstMessageTime: { sec: 10, nsec: 0 },
+      lastMessageTime: { sec: 20, nsec: 0 },
+    },
+  ]),
+);
+
 describe("MvpCoveragePanel", () => {
   it("shows missing coverage summary when required topics are absent", async () => {
     render(
@@ -64,6 +75,7 @@ describe("MvpCoveragePanel", () => {
     render(
       <MockMessagePipelineProvider
         topics={FULL_MVP_TOPICS}
+        topicStats={FULL_MVP_TOPIC_STATS}
         activeData={{
           startTime: { sec: 1, nsec: 0 },
           currentTime: { sec: 1, nsec: 0 },
@@ -82,6 +94,9 @@ describe("MvpCoveragePanel", () => {
     expect(screen.getByText("Pipeline A: 5 present, 5 with messages, required 5")).toBeInTheDocument();
     expect(screen.getByText("Pipeline B: 7 present, 7 with messages, required 7")).toBeInTheDocument();
     expect(screen.getByText("Pipeline C: 3 present, 3 with messages, required 3")).toBeInTheDocument();
+    expect(screen.getByText("Shared playback windows")).toBeInTheDocument();
+    expect(screen.getByText("Milestone 1 demo")).toBeInTheDocument();
+    expect(screen.getAllByText(/10\.000000000 -> 20\.000000000/).length).toBeGreaterThan(0);
   });
 
   it("shows grouped pipeline readiness when the dataset is incomplete", async () => {
@@ -156,5 +171,30 @@ describe("MvpCoveragePanel", () => {
     expect(screen.getByText("Empty topics")).toBeInTheDocument();
     expect(screen.getAllByText("/mvp/camera/fixed/camera_info").length).toBeGreaterThan(0);
     expect(screen.getAllByText(/empty \/mvp\/camera\/fixed\/camera_info/).length).toBeGreaterThan(0);
+  });
+
+  it("shows timing evidence gaps when shared playback windows cannot be proven", async () => {
+    render(
+      <MockMessagePipelineProvider
+        topics={FULL_MVP_TOPICS}
+        topicStats={
+          new Map(FULL_MVP_TOPIC_STATS).set("/robot/dexhand/joint_states", {
+            numMessages: 3,
+          })
+        }
+        activeData={{
+          startTime: { sec: 1, nsec: 0 },
+          currentTime: { sec: 1, nsec: 0 },
+          endTime: { sec: 2, nsec: 0 },
+        }}
+      >
+        <MvpCoveragePanel />
+      </MockMessagePipelineProvider>,
+    );
+
+    expect(await screen.findByText("Shared playback windows")).toBeInTheDocument();
+    expect(screen.getByText("Milestone 1 demo")).toBeInTheDocument();
+    expect(screen.getAllByText(/Timing evidence missing/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\/robot\/dexhand\/joint_states/).length).toBeGreaterThan(0);
   });
 });

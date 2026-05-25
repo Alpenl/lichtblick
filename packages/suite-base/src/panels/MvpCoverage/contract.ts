@@ -1,6 +1,10 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { Time, compare, subtract as subtractTimes } from "@lichtblick/rostime";
+import { formatDuration } from "@lichtblick/suite-base/util/formatTime";
+import { formatTimeRaw } from "@lichtblick/suite-base/util/time";
+
 import { Topic, TopicStats } from "@lichtblick/suite-base/players/types";
 
 export type MvpStage = "A" | "B" | "C";
@@ -48,6 +52,18 @@ export type MvpCoverageResult = {
     reason: string;
     topics: string[];
   }>;
+  timelineReadiness: {
+    ready: boolean;
+    groups: Array<{
+      label: string;
+      topics: string[];
+      status: "ready" | "blocked" | "missing-bounds" | "no-overlap";
+      reason: string;
+      overlapStart?: Time;
+      overlapEnd?: Time;
+      overlapDuration?: Time;
+    }>;
+  };
   matched: MvpTopicContract[];
   missing: MvpTopicContract[];
   empty: MvpTopicContract[];
@@ -214,8 +230,46 @@ const MVP_LAYOUT_SURFACES = [
   },
 ] as const;
 
+const MVP_TIMELINE_GROUPS = [
+  {
+    label: "Vision bundle",
+    topics: [
+      "/mvp/camera/fixed/compressed",
+      "/mvp/camera/fixed/camera_info",
+      "/mvp/camera/egoview/compressed",
+      "/mvp/camera/fixed/depth",
+    ],
+  },
+  {
+    label: "Comparison bundle",
+    topics: [
+      "/tf",
+      "/human/smplx/mesh",
+      "/human/smplx/keypoints",
+      "/human/mano/left/mesh",
+      "/human/mano/right/mesh",
+      "/object/main/pose",
+      "/object/main/mesh",
+      "/robot/dexhand/mesh",
+      "/robot/eef/pose",
+    ],
+  },
+  {
+    label: "Inspection bundle",
+    topics: ["/human/smplx/parameters", "/robot/dexhand/joint_states"],
+  },
+  {
+    label: "Milestone 1 demo",
+    topics: MVP_TOPIC_CONTRACT.map((contract) => contract.topic),
+  },
+] as const;
+
 function buildTopicIndex(topics: readonly Pick<Topic, "name" | "schemaName">[]) {
   return new Map(topics.map((topic) => [topic.name, topic.schemaName]));
+}
+
+function joinTopics(topics: string[]): string {
+  return topics.join(", ");
 }
 
 export function summarizeMvpCoverage(
@@ -318,14 +372,112 @@ export function summarizeMvpCoverage(
     });
   }
 
-  const demoReady = incompleteStages.length === 0 && invalid.length === 0 && empty.length === 0;
+  const timelineGroups: MvpCoverageResult["timelineReadiness"]["groups"] = MVP_TIMELINE_GROUPS.map(
+    (group) => {
+      const blockedMissingTopics = group.topics.filter((topic) => missingTopicNames.has(topic));
+      const blockedInvalidTopics = group.topics.filter((topic) => invalidTopicNames.has(topic));
+      const blockedEmptyTopics = group.topics.filter((topic) => emptyTopicNames.has(topic));
+
+      if (
+        blockedMissingTopics.length > 0 ||
+        blockedInvalidTopics.length > 0 ||
+        blockedEmptyTopics.length > 0
+      ) {
+        const issues: string[] = [];
+        if (blockedMissingTopics.length > 0) {
+          issues.push(`missing ${joinTopics(blockedMissingTopics)}`);
+        }
+        if (blockedInvalidTopics.length > 0) {
+          issues.push(`invalid ${joinTopics(blockedInvalidTopics)}`);
+        }
+        if (blockedEmptyTopics.length > 0) {
+          issues.push(`empty ${joinTopics(blockedEmptyTopics)}`);
+        }
+
+        return {
+          label: group.label,
+          topics: [...group.topics],
+          status: "blocked" as const,
+          reason: `Topic health blocked by ${issues.join(" · ")}`,
+        };
+      }
+
+      const missingBoundsTopics = group.topics.filter((topic) => {
+        const stats = topicStats.get(topic);
+        return stats?.firstMessageTime == undefined || stats.lastMessageTime == undefined;
+      });
+      if (missingBoundsTopics.length > 0) {
+        return {
+          label: group.label,
+          topics: [...group.topics],
+          status: "missing-bounds" as const,
+          reason: `Timing evidence missing for ${joinTopics(missingBoundsTopics)}`,
+        };
+      }
+
+      const bounds = group.topics.map((topic) => {
+        const stats = topicStats.get(topic)!;
+        return {
+          firstMessageTime: stats.firstMessageTime!,
+          lastMessageTime: stats.lastMessageTime!,
+        };
+      });
+
+      const overlapStart = bounds.reduce(
+        (latest, current) =>
+          compare(current.firstMessageTime, latest) > 0 ? current.firstMessageTime : latest,
+        bounds[0]!.firstMessageTime,
+      );
+      const overlapEnd = bounds.reduce(
+        (earliest, current) =>
+          compare(current.lastMessageTime, earliest) < 0 ? current.lastMessageTime : earliest,
+        bounds[0]!.lastMessageTime,
+      );
+
+      if (compare(overlapStart, overlapEnd) > 0) {
+        return {
+          label: group.label,
+          topics: [...group.topics],
+          status: "no-overlap" as const,
+          reason: `No shared playback window across ${group.topics.length} healthy topics`,
+        };
+      }
+
+      const overlapDuration = subtractTimes(overlapEnd, overlapStart);
+      return {
+        label: group.label,
+        topics: [...group.topics],
+        status: "ready" as const,
+        reason: `Shared window ${formatTimeRaw(overlapStart)} -> ${formatTimeRaw(
+          overlapEnd,
+        )} (${formatDuration(overlapDuration)})`,
+        overlapStart,
+        overlapEnd,
+        overlapDuration,
+      };
+    },
+  );
+  const demoTimelineGroup =
+    timelineGroups.find((group) => group.label === "Milestone 1 demo") ?? timelineGroups.at(-1)!;
+  const timelineReadiness = {
+    ready: demoTimelineGroup.status === "ready",
+    groups: timelineGroups,
+  };
+
+  const demoReady =
+    incompleteStages.length === 0 &&
+    invalid.length === 0 &&
+    empty.length === 0 &&
+    timelineReadiness.ready;
   let demoReason = "Ready for milestone 1 demo";
   if (incompleteStages.length > 0) {
     demoReason = `Missing required coverage in ${incompleteStages.join(", ")}`;
-  } else if (empty.length > 0) {
-    demoReason = "Some required topics are present but empty";
   } else if (invalid.length > 0) {
     demoReason = "Schema mismatches must be resolved before the milestone 1 demo";
+  } else if (empty.length > 0) {
+    demoReason = "Some required topics are present but empty";
+  } else if (!timelineReadiness.ready) {
+    demoReason = demoTimelineGroup.reason;
   }
 
   return {
@@ -344,6 +496,7 @@ export function summarizeMvpCoverage(
       blockedSurfaces,
     },
     criticalWarnings,
+    timelineReadiness,
     matched,
     missing,
     empty,

@@ -1,32 +1,57 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { summarizeMvpCoverage } from "./contract";
+import { MVP_TOPIC_CONTRACT, summarizeMvpCoverage } from "./contract";
+
+const FULL_MVP_TOPICS = MVP_TOPIC_CONTRACT.map(({ topic, schemaName }) => ({
+  name: topic,
+  schemaName,
+}));
+
+function buildTopicStatsForRange(
+  startSec: number,
+  endSec: number,
+  overrides: Record<
+    string,
+    {
+      numMessages?: number;
+      firstMessageTime?: { sec: number; nsec: number };
+      lastMessageTime?: { sec: number; nsec: number };
+    }
+  > = {},
+) {
+  return new Map(
+    FULL_MVP_TOPICS.map((topic) => [
+      topic.name,
+      {
+        numMessages: 3,
+        firstMessageTime: { sec: startSec, nsec: 0 },
+        lastMessageTime: { sec: endSec, nsec: 0 },
+        ...overrides[topic.name],
+      },
+    ]),
+  );
+}
 
 describe("summarizeMvpCoverage", () => {
   it("reports all required MVP topics when the canonical dataset is present", () => {
-    const result = summarizeMvpCoverage([
-      { name: "/mvp/camera/fixed/compressed", schemaName: "foxglove.CompressedImage" },
-      { name: "/mvp/camera/fixed/camera_info", schemaName: "foxglove.CameraCalibration" },
-      { name: "/mvp/camera/egoview/compressed", schemaName: "foxglove.CompressedImage" },
-      { name: "/mvp/camera/fixed/depth", schemaName: "foxglove.RawImage" },
-      { name: "/tf", schemaName: "foxglove.FrameTransform" },
-      { name: "/human/smplx/parameters", schemaName: "genrobot.SmplxParameters" },
-      { name: "/human/smplx/mesh", schemaName: "foxglove.SceneUpdate" },
-      { name: "/human/smplx/keypoints", schemaName: "foxglove.PosesInFrame" },
-      { name: "/human/mano/left/mesh", schemaName: "foxglove.SceneUpdate" },
-      { name: "/human/mano/right/mesh", schemaName: "foxglove.SceneUpdate" },
-      { name: "/object/main/pose", schemaName: "foxglove.PoseInFrame" },
-      { name: "/object/main/mesh", schemaName: "foxglove.SceneUpdate" },
-      { name: "/robot/dexhand/joint_states", schemaName: "genrobot.RobotJointState" },
-      { name: "/robot/dexhand/mesh", schemaName: "foxglove.SceneUpdate" },
-      { name: "/robot/eef/pose", schemaName: "foxglove.PoseInFrame" },
-    ]);
+    const result = summarizeMvpCoverage(FULL_MVP_TOPICS, buildTopicStatsForRange(10, 20));
 
     expect(result.coverage.required).toBe(15);
     expect(result.coverage.present).toBe(15);
     expect(result.missing).toHaveLength(0);
     expect(result.invalid).toHaveLength(0);
+    expect(result.timelineReadiness.ready).toBe(true);
+    expect(result.timelineReadiness.groups).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          label: "Milestone 1 demo",
+          status: "ready",
+          overlapStart: { sec: 10, nsec: 0 },
+          overlapEnd: { sec: 20, nsec: 0 },
+        }),
+      ]),
+    );
   });
 
   it("reports missing topics and schema mismatches", () => {
@@ -163,5 +188,65 @@ describe("summarizeMvpCoverage", () => {
         }),
       ]),
     );
+  });
+
+  it("marks the demo as not ready when timing evidence is missing for healthy topics", () => {
+    const result = summarizeMvpCoverage(
+      FULL_MVP_TOPICS,
+      buildTopicStatsForRange(10, 20, {
+        "/robot/dexhand/joint_states": {
+          numMessages: 3,
+          firstMessageTime: undefined,
+          lastMessageTime: undefined,
+        },
+      }),
+    );
+
+    expect(result.timelineReadiness.ready).toBe(false);
+    expect(result.timelineReadiness.groups).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          label: "Milestone 1 demo",
+          status: "missing-bounds",
+        }),
+      ]),
+    );
+    expect(result.timelineReadiness.groups.find((group) => group.label === "Milestone 1 demo")?.reason).toContain(
+      "/robot/dexhand/joint_states",
+    );
+    expect(result.demoReadiness.ready).toBe(false);
+    expect(result.demoReadiness.reason).toContain("Timing evidence");
+  });
+
+  it("marks the demo as not ready when the default surfaces do not share an overlap window", () => {
+    const result = summarizeMvpCoverage(
+      FULL_MVP_TOPICS,
+      buildTopicStatsForRange(10, 20, {
+        "/robot/dexhand/joint_states": {
+          firstMessageTime: { sec: 30, nsec: 0 },
+          lastMessageTime: { sec: 40, nsec: 0 },
+        },
+        "/robot/dexhand/mesh": {
+          firstMessageTime: { sec: 30, nsec: 0 },
+          lastMessageTime: { sec: 40, nsec: 0 },
+        },
+        "/robot/eef/pose": {
+          firstMessageTime: { sec: 30, nsec: 0 },
+          lastMessageTime: { sec: 40, nsec: 0 },
+        },
+      }),
+    );
+
+    expect(result.timelineReadiness.ready).toBe(false);
+    expect(result.timelineReadiness.groups).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          label: "Milestone 1 demo",
+          status: "no-overlap",
+        }),
+      ]),
+    );
+    expect(result.demoReadiness.ready).toBe(false);
+    expect(result.demoReadiness.reason).toContain("shared playback window");
   });
 });
