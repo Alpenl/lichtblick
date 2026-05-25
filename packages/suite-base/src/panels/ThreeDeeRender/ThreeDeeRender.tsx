@@ -26,6 +26,11 @@ import {
   TopicStats,
 } from "@lichtblick/suite";
 import { AppSetting } from "@lichtblick/suite-base/AppSetting";
+import {
+  MVP_COVERAGE_PANEL_TYPE,
+  MvpCoverageBlockedSurface,
+  MvpCoverageSharedState,
+} from "@lichtblick/suite-base/panels/MvpCoverage/sharedState";
 import { useAnalytics } from "@lichtblick/suite-base/context/AnalyticsContext";
 import { DEFAULT_SCENE_EXTENSION_CONFIG } from "@lichtblick/suite-base/panels/ThreeDeeRender/SceneExtensionConfig";
 import {
@@ -57,6 +62,65 @@ import { DEFAULT_PUBLISH_SETTINGS } from "./renderables/PublishSettings";
 import { Shared3DPanelState, ThreeDeeRenderProps } from "./types";
 
 const log = Logger.getLogger(__filename);
+
+const MVP_COMPARISON_SURFACE_TOPICS = [
+  {
+    label: "Comparison / Human",
+    topics: [
+      "/human/smplx/mesh",
+      "/human/smplx/keypoints",
+      "/human/mano/left/mesh",
+      "/human/mano/right/mesh",
+    ],
+  },
+  {
+    label: "Comparison / Object",
+    topics: ["/object/main/pose", "/object/main/mesh"],
+  },
+  {
+    label: "Comparison / Robot",
+    topics: ["/robot/dexhand/mesh", "/robot/eef/pose"],
+  },
+] as const;
+
+function describeBlockedSurface(surface: MvpCoverageBlockedSurface): string {
+  const details: string[] = [];
+
+  if (surface.missingTopics.length > 0) {
+    details.push(`missing ${surface.missingTopics.join(", ")}`);
+  }
+  if (surface.invalidTopics.length > 0) {
+    details.push(`invalid ${surface.invalidTopics.join(", ")}`);
+  }
+  if (surface.emptyTopics.length > 0) {
+    details.push(`empty ${surface.emptyTopics.join(", ")}`);
+  }
+
+  return details.join(" · ");
+}
+
+function getComparisonSurfaceLabel(
+  configTopics: Readonly<Record<string, { visible?: boolean } | undefined>>,
+): string | undefined {
+  const visibleTopics = Object.entries(configTopics)
+    .filter(([, topicConfig]) => topicConfig?.visible === true)
+    .map(([topic]) => topic);
+
+  if (visibleTopics.length === 0) {
+    return undefined;
+  }
+
+  for (const surface of MVP_COMPARISON_SURFACE_TOPICS) {
+    if (
+      visibleTopics.some((topic) => surface.topics.includes(topic)) &&
+      visibleTopics.every((topic) => surface.topics.includes(topic))
+    ) {
+      return surface.label;
+    }
+  }
+
+  return undefined;
+}
 
 /**
  * A panel that renders a 3D scene. This is a thin wrapper around a `Renderer` instance.
@@ -195,7 +259,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
   >();
   const [currentTime, setCurrentTime] = useState<Time | undefined>();
   const [didSeek, setDidSeek] = useState<boolean>(false);
-  const [sharedPanelState, setSharedPanelState] = useState<undefined | Shared3DPanelState>();
+  const [sharedPanelState, setSharedPanelState] = useState<Record<string, unknown> | undefined>();
   const [allFrames, setAllFrames] = useState<readonly MessageEvent[] | undefined>(undefined);
   const [isLoadingTransforms, setIsLoadingTransforms] = useState<boolean>(false);
   const [loadedTransformCount, setLoadedTransformCount] = useState<number>(0);
@@ -215,6 +279,22 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     "topicSubscriptionsChanged",
     () => new Map(),
     renderer,
+  );
+  const syncedThreeDeeState = useMemo(
+    () => sharedPanelState?.["3D"] as Shared3DPanelState | undefined,
+    [sharedPanelState],
+  );
+  const mvpCoverageState = useMemo(
+    () => sharedPanelState?.[MVP_COVERAGE_PANEL_TYPE] as MvpCoverageSharedState | undefined,
+    [sharedPanelState],
+  );
+  const comparisonSurfaceLabel = useMemo(() => getComparisonSurfaceLabel(config.topics), [config.topics]);
+  const blockedComparisonSurface = useMemo(
+    () =>
+      comparisonSurfaceLabel
+        ? mvpCoverageState?.blockedSurfaces?.find((surface) => surface.label === comparisonSurfaceLabel)
+        : undefined,
+    [comparisonSurfaceLabel, mvpCoverageState?.blockedSurfaces],
   );
 
   // Config cameraState
@@ -725,20 +805,20 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
 
   // Sync camera with shared state, if enabled.
   useEffect(() => {
-    if (!renderer || sharedPanelState == undefined || config.scene.syncCamera !== true) {
+    if (!renderer || syncedThreeDeeState == undefined || config.scene.syncCamera !== true) {
       return;
     }
 
-    if (sharedPanelState.followMode !== config.followMode) {
+    if (syncedThreeDeeState.followMode !== config.followMode) {
       renderer.setCameraSyncError(
-        `Follow mode must be ${sharedPanelState.followMode} to sync camera.`,
+        `Follow mode must be ${syncedThreeDeeState.followMode} to sync camera.`,
       );
-    } else if (sharedPanelState.followTf !== renderer.followFrameId) {
+    } else if (syncedThreeDeeState.followTf !== renderer.followFrameId) {
       renderer.setCameraSyncError(
-        `Display frame must be ${sharedPanelState.followTf} to sync camera.`,
+        `Display frame must be ${syncedThreeDeeState.followTf} to sync camera.`,
       );
     } else {
-      const newCameraState = sharedPanelState.cameraState;
+      const newCameraState = syncedThreeDeeState.cameraState;
       renderer.setCameraState(newCameraState);
       renderRef.current.needsRender = true;
       setConfig((prevConfig) => ({
@@ -752,7 +832,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     config.followMode,
     renderer,
     renderer?.followFrameId,
-    sharedPanelState,
+    syncedThreeDeeState,
   ]);
 
   // Render a new frame if requested
@@ -959,6 +1039,12 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
             (config.scene.transforms?.maxPreloadMessages ?? MAX_TRANSFORM_MESSAGES)
               ? `(max ${(config.scene.transforms?.maxPreloadMessages ?? MAX_TRANSFORM_MESSAGES).toLocaleString()})`
               : "messages"}
+          </div>
+        )}
+        {interfaceMode === "3d" && blockedComparisonSurface && (
+          <div className={classes.comparisonReadinessBanner} data-testid="comparison-readiness-banner">
+            <div>{blockedComparisonSurface.label}</div>
+            <div>{describeBlockedSurface(blockedComparisonSurface)}</div>
           </div>
         )}
         <RendererContext.Provider value={renderer}>

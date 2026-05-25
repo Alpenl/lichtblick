@@ -378,6 +378,98 @@ describe("ThreeDeeRender", () => {
     });
   });
 
+  it("renders a comparison readiness banner for blocked MVP comparison surfaces", async () => {
+    const customRendererInstance = createMockRenderer();
+    jest.mocked(Renderer).mockImplementationOnce(() => customRendererInstance as any);
+    const mockContext = createMockContext({
+      initialState: {
+        topics: {
+          "/human/smplx/mesh": { visible: true },
+          "/human/smplx/keypoints": { visible: true },
+        },
+      },
+    });
+    const props = setup({}, mockContext);
+
+    const { getByTestId, queryByTestId } = render(<ThreeDeeRender {...props} />);
+
+    expect(queryByTestId("comparison-readiness-banner")).not.toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(mockContext.onRender).toBeDefined();
+    });
+
+    act(() => {
+      mockContext.onRender!(
+        {
+          sharedPanelState: {
+            MvpCoverage: {
+              blockedSurfaces: [
+                {
+                  label: "Comparison / Human",
+                  missingTopics: ["/human/smplx/mesh", "/human/smplx/keypoints"],
+                  invalidTopics: [],
+                  emptyTopics: ["/tf"],
+                },
+              ],
+            },
+          },
+        },
+        jest.fn(),
+      );
+    });
+
+    await waitFor(() => {
+      expect(getByTestId("comparison-readiness-banner")).toHaveTextContent("Comparison / Human");
+      expect(getByTestId("comparison-readiness-banner")).toHaveTextContent(
+        "missing /human/smplx/mesh, /human/smplx/keypoints · empty /tf",
+      );
+    });
+  });
+
+  it("does not render a comparison readiness banner for non-MVP 3D scenes", async () => {
+    const customRendererInstance = createMockRenderer();
+    jest.mocked(Renderer).mockImplementationOnce(() => customRendererInstance as any);
+    const mockContext = createMockContext({
+      initialState: {
+        topics: {
+          "/custom/debug": { visible: true },
+        },
+      },
+    });
+    const props = setup({}, mockContext);
+
+    const { queryByTestId } = render(<ThreeDeeRender {...props} />);
+
+    await waitFor(() => {
+      expect(mockContext.onRender).toBeDefined();
+    });
+
+    act(() => {
+      mockContext.onRender!(
+        {
+          sharedPanelState: {
+            MvpCoverage: {
+              blockedSurfaces: [
+                {
+                  label: "Comparison / Human",
+                  missingTopics: ["/human/smplx/mesh"],
+                  invalidTopics: [],
+                  emptyTopics: ["/tf"],
+                },
+              ],
+            },
+          },
+        },
+        jest.fn(),
+      );
+    });
+
+    await waitFor(() => {
+      expect(queryByTestId("comparison-readiness-banner")).not.toBeInTheDocument();
+    });
+  });
+
   describe("transfom topic preloading", () => {
     const mockUnsubscribe = jest.fn();
     const createPreloadingContext = (overrides?: {
