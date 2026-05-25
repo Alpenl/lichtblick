@@ -198,11 +198,30 @@ describe("DepthImagePanel", () => {
       ]),
     });
 
-    expect(
-      await screen.findByText(
+    const emptyState = await screen.findByText((content) =>
+      content.includes(
         "Configured topic /mvp/camera/fixed/depth uses schema foxglove.SceneUpdate, expected foxglove.RawImage.",
       ),
-    ).toBeInTheDocument();
+    );
+    expect(emptyState).toHaveTextContent(
+      "Depth inspection and the default depth surface stay blocked until this topic resolves to foxglove.RawImage.",
+    );
+  });
+
+  it("shows an empty-topic state with depth impact guidance when the depth topic has no messages", async () => {
+    renderPanel({
+      topicStats: new Map([
+        ["/mvp/camera/fixed/depth", { numMessages: 0 }],
+        ["/mvp/camera/fixed/camera_info", { numMessages: 1 }],
+      ]),
+    });
+
+    const emptyState = await screen.findByText((content) =>
+      content.includes("Topic /mvp/camera/fixed/depth has no messages."),
+    );
+    expect(emptyState).toHaveTextContent(
+      "Depth inspection stays blank, and the default depth surface stays blocked until this topic publishes raw image messages.",
+    );
   });
 
   it("shows a waiting state while the depth topic is healthy but no message has arrived", async () => {
@@ -243,8 +262,9 @@ describe("DepthImagePanel", () => {
 
     expect(await screen.findByText("Depth image summary")).toBeInTheDocument();
     expect(screen.getByText("Calibration dependency issue.")).toBeInTheDocument();
+    expect(screen.getByText(/Topic \/mvp\/camera\/fixed\/camera_info has no messages\./)).toBeInTheDocument();
     expect(
-      screen.getByText("Topic /mvp/camera/fixed/camera_info has no messages."),
+      screen.getByText(/Depth surface calibration stays blocked until fixed camera calibration messages are healthy\./),
     ).toBeInTheDocument();
   });
 

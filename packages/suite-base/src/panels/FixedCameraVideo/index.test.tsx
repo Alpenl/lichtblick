@@ -193,11 +193,30 @@ describe("FixedCameraVideoPanel", () => {
       ]),
     });
 
-    expect(
-      await screen.findByText(
+    const emptyState = await screen.findByText((content) =>
+      content.includes(
         "Configured topic /mvp/camera/fixed/compressed uses schema foxglove.SceneUpdate, expected foxglove.CompressedImage.",
       ),
-    ).toBeInTheDocument();
+    );
+    expect(emptyState).toHaveTextContent(
+      "Fixed camera inspection and the default fixed-camera surface stay blocked until this topic resolves to foxglove.CompressedImage.",
+    );
+  });
+
+  it("shows an empty-topic state with fixed-camera impact guidance when the video topic has no messages", async () => {
+    renderPanel({
+      topicStats: new Map([
+        ["/mvp/camera/fixed/compressed", { numMessages: 0 }],
+        ["/mvp/camera/fixed/camera_info", { numMessages: 1 }],
+      ]),
+    });
+
+    const emptyState = await screen.findByText((content) =>
+      content.includes("Topic /mvp/camera/fixed/compressed has no messages."),
+    );
+    expect(emptyState).toHaveTextContent(
+      "Fixed camera inspection stays blank, and the fixed-camera vision demo cannot render frames until this topic publishes image messages.",
+    );
   });
 
   it("shows a waiting state while the video topic is healthy but no message has arrived", async () => {
@@ -235,8 +254,9 @@ describe("FixedCameraVideoPanel", () => {
 
     expect(await screen.findByText("Fixed camera video summary")).toBeInTheDocument();
     expect(screen.getByText("Calibration dependency issue.")).toBeInTheDocument();
+    expect(screen.getByText(/Topic \/mvp\/camera\/fixed\/camera_info has no messages\./)).toBeInTheDocument();
     expect(
-      screen.getByText("Topic /mvp/camera/fixed/camera_info has no messages."),
+      screen.getByText(/Fixed camera and depth vision surfaces stay blocked until calibration messages are healthy\./),
     ).toBeInTheDocument();
   });
 

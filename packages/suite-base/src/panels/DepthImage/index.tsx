@@ -65,6 +65,18 @@ type WarningEntry = {
   details: string;
 };
 
+function getTopicHealthMessage(topicHealthIssue: { status: string; message: string }): string {
+  if (topicHealthIssue.status === "empty") {
+    return `${topicHealthIssue.message}\nDepth inspection stays blank, and the default depth surface stays blocked until this topic publishes raw image messages.`;
+  }
+
+  return `${topicHealthIssue.message}\nDepth inspection and the default depth surface stay blocked until this topic resolves to foxglove.RawImage.`;
+}
+
+function getCalibrationHealthMessage(topicHealthIssue: { message: string }): string {
+  return `${topicHealthIssue.message}\nDepth surface calibration stays blocked until fixed camera calibration messages are healthy.`;
+}
+
 function selectTopicStats(ctx: MessagePipelineContext) {
   return ctx.playerState.activeData?.topicStats ?? EMPTY_TOPIC_STATS;
 }
@@ -236,7 +248,7 @@ function DepthImagePanel(_props: DepthImagePanelProps): React.JSX.Element {
     if (calibrationHealthIssue) {
       items.push({
         summary: "Calibration dependency issue.",
-        details: calibrationHealthIssue.message,
+        details: getCalibrationHealthMessage(calibrationHealthIssue),
       });
     }
 
@@ -308,7 +320,7 @@ function DepthImagePanel(_props: DepthImagePanelProps): React.JSX.Element {
     return (
       <>
         <PanelToolbar />
-        <EmptyState>{topicHealthIssue.message}</EmptyState>
+        <EmptyState>{getTopicHealthMessage(topicHealthIssue)}</EmptyState>
       </>
     );
   }

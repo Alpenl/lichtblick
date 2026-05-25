@@ -58,6 +58,14 @@ type SummaryEntry = {
   value: string;
 };
 
+function getTopicHealthMessage(topicHealthIssue: { status: string; message: string }): string {
+  if (topicHealthIssue.status === "empty") {
+    return `${topicHealthIssue.message}\nEgoView inspection stays blank, and the default vision demo loses the egocentric stream until this topic publishes image messages.`;
+  }
+
+  return `${topicHealthIssue.message}\nEgoView inspection and the default vision demo stay blocked until this topic resolves to foxglove.CompressedImage.`;
+}
+
 function selectTopicStats(ctx: MessagePipelineContext) {
   return ctx.playerState.activeData?.topicStats ?? EMPTY_TOPIC_STATS;
 }
@@ -166,7 +174,7 @@ function EgoViewVideoPanel(_props: EgoViewVideoPanelProps): React.JSX.Element {
     return (
       <>
         <PanelToolbar />
-        <EmptyState>{topicHealthIssue.message}</EmptyState>
+        <EmptyState>{getTopicHealthMessage(topicHealthIssue)}</EmptyState>
       </>
     );
   }

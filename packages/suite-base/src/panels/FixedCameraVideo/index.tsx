@@ -65,6 +65,18 @@ type WarningEntry = {
   details: string;
 };
 
+function getTopicHealthMessage(topicHealthIssue: { status: string; message: string }): string {
+  if (topicHealthIssue.status === "empty") {
+    return `${topicHealthIssue.message}\nFixed camera inspection stays blank, and the fixed-camera vision demo cannot render frames until this topic publishes image messages.`;
+  }
+
+  return `${topicHealthIssue.message}\nFixed camera inspection and the default fixed-camera surface stay blocked until this topic resolves to foxglove.CompressedImage.`;
+}
+
+function getCalibrationHealthMessage(topicHealthIssue: { message: string }): string {
+  return `${topicHealthIssue.message}\nFixed camera and depth vision surfaces stay blocked until calibration messages are healthy.`;
+}
+
 function selectTopicStats(ctx: MessagePipelineContext) {
   return ctx.playerState.activeData?.topicStats ?? EMPTY_TOPIC_STATS;
 }
@@ -222,7 +234,7 @@ function FixedCameraVideoPanel(_props: FixedCameraVideoPanelProps): React.JSX.El
     if (calibrationHealthIssue) {
       items.push({
         summary: "Calibration dependency issue.",
-        details: calibrationHealthIssue.message,
+        details: getCalibrationHealthMessage(calibrationHealthIssue),
       });
     }
 
@@ -294,7 +306,7 @@ function FixedCameraVideoPanel(_props: FixedCameraVideoPanelProps): React.JSX.El
     return (
       <>
         <PanelToolbar />
-        <EmptyState>{topicHealthIssue.message}</EmptyState>
+        <EmptyState>{getTopicHealthMessage(topicHealthIssue)}</EmptyState>
       </>
     );
   }

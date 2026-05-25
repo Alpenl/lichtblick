@@ -138,11 +138,14 @@ describe("EgoViewVideoPanel", () => {
       ]),
     });
 
-    expect(
-      await screen.findByText(
+    const emptyState = await screen.findByText((content) =>
+      content.includes(
         "Configured topic /mvp/camera/egoview/compressed uses schema foxglove.SceneUpdate, expected foxglove.CompressedImage.",
       ),
-    ).toBeInTheDocument();
+    );
+    expect(emptyState).toHaveTextContent(
+      "EgoView inspection and the default vision demo stay blocked until this topic resolves to foxglove.CompressedImage.",
+    );
   });
 
   it("shows an empty-topic state instead of waiting when EgoView is configured but has no messages", async () => {
@@ -150,9 +153,12 @@ describe("EgoViewVideoPanel", () => {
       topicStats: new Map([["/mvp/camera/egoview/compressed", { numMessages: 0 }]]),
     });
 
-    expect(
-      await screen.findByText("Topic /mvp/camera/egoview/compressed has no messages."),
-    ).toBeInTheDocument();
+    const emptyState = await screen.findByText((content) =>
+      content.includes("Topic /mvp/camera/egoview/compressed has no messages."),
+    );
+    expect(emptyState).toHaveTextContent(
+      "EgoView inspection stays blank, and the default vision demo loses the egocentric stream until this topic publishes image messages.",
+    );
   });
 
   it("shows a waiting state while the EgoView topic is healthy but no message has arrived", async () => {
