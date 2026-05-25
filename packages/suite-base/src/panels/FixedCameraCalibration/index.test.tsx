@@ -156,11 +156,15 @@ describe("FixedCameraCalibrationPanel", () => {
       ]),
     });
 
-    expect(
-      await screen.findByText(
+    const emptyState = await screen.findByText((content) =>
+      content.includes(
         "Configured topic /mvp/camera/fixed/camera_info uses schema foxglove.SceneUpdate, expected foxglove.CameraCalibration.",
       ),
-    ).toBeInTheDocument();
+    );
+
+    expect(emptyState).toHaveTextContent(
+      "Fixed camera and depth views stay blocked until this topic resolves to foxglove.CameraCalibration.",
+    );
   });
 
   it("shows an empty-topic state with calibration impact guidance when camera_info has no messages", async () => {

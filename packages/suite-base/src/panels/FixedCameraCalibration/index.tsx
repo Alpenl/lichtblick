@@ -63,9 +63,13 @@ type CalibrationIssue = {
   details: string;
 };
 
-function getTopicHealthMessage(topicHealthIssue: { status: string; message: string }): string {
+function getTopicHealthMessage(
+  topicHealthIssue: { status: string; message: string },
+  expectedSchemaName?: string,
+): string {
   if (topicHealthIssue.status !== "empty") {
-    return topicHealthIssue.message;
+    const expectedTarget = expectedSchemaName ?? "the expected camera calibration schema";
+    return `${topicHealthIssue.message}\nFixed camera and depth views stay blocked until this topic resolves to ${expectedTarget}.`;
   }
 
   return `${topicHealthIssue.message}\nFixed camera and depth views stay blocked until camera calibration messages arrive.`;
@@ -268,7 +272,7 @@ function FixedCameraCalibrationPanel(_props: FixedCameraCalibrationPanelProps): 
     return (
       <>
         <PanelToolbar />
-        <EmptyState>{getTopicHealthMessage(topicHealthIssue)}</EmptyState>
+        <EmptyState>{getTopicHealthMessage(topicHealthIssue, expectedSchemaName)}</EmptyState>
       </>
     );
   }
