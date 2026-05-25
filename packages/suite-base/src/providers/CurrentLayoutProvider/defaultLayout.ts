@@ -40,21 +40,34 @@ export const defaultLayout: LayoutData =
           },
         },
       },
-      "RawMessages!os6rgs": {},
-      "Image!3mnp456": {},
+      "RawMessages!os6rgs": {
+        topicPath: "/human/smplx/parameters",
+      },
+      "Image!3mnp456": {
+        imageMode: {
+          imageTopic: "/mvp/camera/fixed/compressed",
+          calibrationTopic: "/mvp/camera/fixed/camera_info",
+        },
+      },
+      "MvpCoverage!mvpdemo": {},
     },
     globalVariables: {},
     userNodes: {},
     playbackConfig: { ...defaultPlaybackConfig },
     layout: {
-      first: "3D!18i6zy7",
+      first: {
+        first: "3D!18i6zy7",
+        second: "Image!3mnp456",
+        direction: "row",
+        splitPercentage: 62,
+      },
       second: {
-        first: "Image!3mnp456",
+        first: "MvpCoverage!mvpdemo",
         second: "RawMessages!os6rgs",
         direction: "column",
-        splitPercentage: 30,
+        splitPercentage: 48,
       },
       direction: "row",
-      splitPercentage: 70,
+      splitPercentage: 68,
     },
   } as const);
