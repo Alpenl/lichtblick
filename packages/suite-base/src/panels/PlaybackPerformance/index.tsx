@@ -87,23 +87,35 @@ function describeBlockedSurface(surface: MvpCoverageBlockedSurface): string {
   return details.join(" · ");
 }
 
+function formatMiB(bytes: number): string {
+  return `${(bytes / 1024 / 1024).toFixed(1)} MiB`;
+}
+
+function formatMemorySummary(currentBytes: number, peakBytes: number): string {
+  return `${formatMiB(currentBytes)} current · ${formatMiB(peakBytes)} peak`;
+}
+
 type UnconnectedPlaybackPerformanceProps = Immutable<{
   timestamp: number;
   activeData?: PlayerStateActiveData;
+  memoryInfo?: Readonly<Record<string, number>>;
   mvpCoverageState?: MvpCoverageSharedState;
   pausePlayback?: () => void;
   seekPlayback?: (time: Time) => void;
 }>;
 
-function UnconnectedPlaybackPerformance({
+export function UnconnectedPlaybackPerformance({
   timestamp,
   activeData,
+  memoryInfo,
   mvpCoverageState,
   pausePlayback,
   seekPlayback,
 }: UnconnectedPlaybackPerformanceProps): React.JSX.Element {
   const playbackInfo =
     React.useRef<Immutable<{ timestamp: number; activeData: PlayerStateActiveData } | undefined>>();
+  const peakMemoryInfo = React.useRef<Record<string, number>>({});
+  const peakTotalMemoryBytes = React.useRef(0);
   const lastPlaybackInfo = playbackInfo.current;
   if (activeData && playbackInfo.current?.activeData !== activeData) {
     playbackInfo.current = { timestamp, activeData };
@@ -152,6 +164,30 @@ function UnconnectedPlaybackPerformance({
       }
     }
   }
+
+  const memoryInfoEntries = React.useMemo(() => {
+    if (!memoryInfo) {
+      return [];
+    }
+
+    const entries = Object.entries(memoryInfo).sort(([left], [right]) => left.localeCompare(right));
+    const totalCurrentBytes = entries.reduce((sum, [, value]) => sum + value, 0);
+    peakTotalMemoryBytes.current = Math.max(peakTotalMemoryBytes.current, totalCurrentBytes);
+
+    return [
+      {
+        label: "Total player cache",
+        summary: formatMemorySummary(totalCurrentBytes, peakTotalMemoryBytes.current),
+      },
+      ...entries.map(([label, currentBytes]) => {
+        peakMemoryInfo.current[label] = Math.max(peakMemoryInfo.current[label] ?? 0, currentBytes);
+        return {
+          label,
+          summary: formatMemorySummary(currentBytes, peakMemoryInfo.current[label]!),
+        };
+      }),
+    ];
+  }, [memoryInfo]);
 
   return (
     <Stack flex="auto">
@@ -237,6 +273,19 @@ function UnconnectedPlaybackPerformance({
             ) : undefined}
           </Stack>
         ) : undefined}
+        {memoryInfoEntries.length > 0 ? (
+          <Stack gap={0.5}>
+            <Typography variant="subtitle2">Player memory footprint</Typography>
+            {memoryInfoEntries.map((entry) => (
+              <Stack key={entry.label} gap={0.25}>
+                <Typography variant="body2">{entry.label}</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {entry.summary}
+                </Typography>
+              </Stack>
+            ))}
+          </Stack>
+        ) : undefined}
         <PlaybackPerformanceItem
           points={perfPoints.current.speed}
           maximum={1.6}
@@ -271,6 +320,9 @@ function PlaybackPerformance() {
   const activeData = useMessagePipeline(
     React.useCallback(({ playerState }) => playerState.activeData, []),
   );
+  const memoryInfo = useMessagePipeline(
+    React.useCallback(({ playerState }) => playerState.progress.memoryInfo, []),
+  );
   const pausePlayback = useMessagePipeline((ctx) => ctx.pausePlayback);
   const seekPlayback = useMessagePipeline((ctx) => ctx.seekPlayback);
   const mvpCoverageState = useCurrentLayoutSelector(selectMvpCoverageState);
@@ -278,6 +330,7 @@ function PlaybackPerformance() {
     <UnconnectedPlaybackPerformance
       timestamp={timestamp}
       activeData={activeData}
+      memoryInfo={memoryInfo}
       mvpCoverageState={mvpCoverageState}
       pausePlayback={pausePlayback}
       seekPlayback={seekPlayback}

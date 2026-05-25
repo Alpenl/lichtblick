@@ -12,7 +12,7 @@ import MockMessagePipelineProvider from "@lichtblick/suite-base/components/Messa
 import { useCurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
 import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
 
-import PlaybackPerformance from "./index";
+import PlaybackPerformance, { UnconnectedPlaybackPerformance } from "./index";
 
 jest.mock("@lichtblick/suite-base/components/Panel", () => ({
   __esModule: true,
@@ -44,6 +44,92 @@ function SeedMvpCueState({
 }
 
 describe("PlaybackPerformance", () => {
+  it("renders player memory usage from progress info", async () => {
+    render(
+      <MockCurrentLayoutProvider>
+        <MockMessagePipelineProvider
+          progress={{
+            memoryInfo: {
+              "Preloaded messages": 4 * 1024 * 1024,
+              "Buffered messages": 2 * 1024 * 1024,
+            },
+          }}
+          activeData={{
+            startTime: { sec: 10, nsec: 0 },
+            currentTime: { sec: 12, nsec: 0 },
+            endTime: { sec: 20, nsec: 0 },
+            isPlaying: false,
+            speed: 1,
+            totalBytesReceived: 0,
+            messages: [],
+          }}
+        >
+          <PlaybackPerformance />
+        </MockMessagePipelineProvider>
+      </MockCurrentLayoutProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Player memory footprint")).toBeInTheDocument();
+    });
+
+    expect(screen.getByText("Total player cache")).toBeInTheDocument();
+    expect(screen.getByText("6.0 MiB current · 6.0 MiB peak")).toBeInTheDocument();
+    expect(screen.getByText("Preloaded messages")).toBeInTheDocument();
+    expect(screen.getByText("4.0 MiB current · 4.0 MiB peak")).toBeInTheDocument();
+    expect(screen.getByText("Buffered messages")).toBeInTheDocument();
+    expect(screen.getByText("2.0 MiB current · 2.0 MiB peak")).toBeInTheDocument();
+  });
+
+  it("retains peak player memory usage after current cache size drops", async () => {
+    const { rerender } = render(
+      <UnconnectedPlaybackPerformance
+        timestamp={1000}
+        activeData={{
+          startTime: { sec: 10, nsec: 0 },
+          currentTime: { sec: 12, nsec: 0 },
+          endTime: { sec: 20, nsec: 0 },
+          isPlaying: false,
+          speed: 1,
+          totalBytesReceived: 0,
+          messages: [],
+        }}
+        memoryInfo={{
+          "Preloaded messages": 4 * 1024 * 1024,
+          "Buffered messages": 2 * 1024 * 1024,
+        }}
+      />,
+    );
+
+    expect(screen.getByText("6.0 MiB current · 6.0 MiB peak")).toBeInTheDocument();
+
+    rerender(
+      <UnconnectedPlaybackPerformance
+        timestamp={2000}
+        activeData={{
+          startTime: { sec: 10, nsec: 0 },
+          currentTime: { sec: 15, nsec: 0 },
+          endTime: { sec: 20, nsec: 0 },
+          isPlaying: false,
+          speed: 1,
+          totalBytesReceived: 0,
+          messages: [],
+        }}
+        memoryInfo={{
+          "Preloaded messages": 1 * 1024 * 1024,
+          "Buffered messages": 3 * 1024 * 1024,
+        }}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("4.0 MiB current · 6.0 MiB peak")).toBeInTheDocument();
+    });
+
+    expect(screen.getByText("1.0 MiB current · 4.0 MiB peak")).toBeInTheDocument();
+    expect(screen.getByText("3.0 MiB current · 3.0 MiB peak")).toBeInTheDocument();
+  });
+
   it("renders the shared MVP demo window and cue checkpoints from MvpCoverage state", async () => {
     const pausePlayback = jest.fn();
     const seekPlayback = jest.fn();
