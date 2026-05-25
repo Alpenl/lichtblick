@@ -174,6 +174,11 @@ export const defaultLayout: LayoutData =
         expectedSchemaName: "foxglove.SceneUpdate",
         lichtblickPanelTitle: "Object Mesh",
       },
+      "RobotMesh!mesh": {
+        topicPath: "/robot/dexhand/mesh",
+        expectedSchemaName: "foxglove.SceneUpdate",
+        lichtblickPanelTitle: "Robot Mesh",
+      },
       "RobotJointStates!robot": {
         topicPath: "/robot/dexhand/joint_states",
         expectedSchemaName: "genrobot.RobotJointState",
@@ -203,6 +208,10 @@ export const defaultLayout: LayoutData =
           {
             title: "Object Mesh",
             layout: "ObjectMesh!mesh",
+          },
+          {
+            title: "Robot Mesh",
+            layout: "RobotMesh!mesh",
           },
           {
             title: "Robot Joint States",

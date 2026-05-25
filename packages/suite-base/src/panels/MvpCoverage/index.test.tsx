@@ -150,6 +150,7 @@ describe("MvpCoveragePanel", () => {
     expect(screen.getByText(/Inspection \/ SMPL-X Mesh/)).toBeInTheDocument();
     expect(screen.getByText(/Inspection \/ Object Pose/)).toBeInTheDocument();
     expect(screen.getByText(/Inspection \/ Object Mesh/)).toBeInTheDocument();
+    expect(screen.getByText(/Inspection \/ Robot Mesh/)).toBeInTheDocument();
     expect(screen.getByText(/Inspection \/ Robot Joint States/)).toBeInTheDocument();
     expect(screen.getByText(/Inspection \/ End-Effector Pose/)).toBeInTheDocument();
   });

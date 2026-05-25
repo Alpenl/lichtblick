@@ -252,6 +252,10 @@ const MVP_LAYOUT_SURFACES = [
     topics: ["/object/main/mesh"],
   },
   {
+    label: "Inspection / Robot Mesh",
+    topics: ["/robot/dexhand/mesh"],
+  },
+  {
     label: "Inspection / Robot Joint States",
     topics: ["/robot/dexhand/joint_states"],
   },
@@ -292,6 +296,7 @@ const MVP_TIMELINE_GROUPS = [
       "/human/smplx/mesh",
       "/object/main/pose",
       "/object/main/mesh",
+      "/robot/dexhand/mesh",
       "/robot/dexhand/joint_states",
       "/robot/eef/pose",
     ],
