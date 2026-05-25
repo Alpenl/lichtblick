@@ -6,6 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { Fade, PopperProps, Tooltip } from "@mui/material";
+import { alpha } from "@mui/material/styles";
 import type { Instance } from "@popperjs/core";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLatest } from "react-use";
@@ -78,6 +79,15 @@ const useStyles = makeStyles()((theme) => ({
     top: 10,
     transform: "translate(-50%, 0)",
     width: 2,
+  },
+  cueWindow: {
+    backgroundColor: alpha(theme.palette.info.main, 0.24),
+    border: `1px solid ${alpha(theme.palette.info.main, 0.48)}`,
+    borderRadius: 999,
+    boxSizing: "border-box",
+    height: 10,
+    position: "absolute",
+    top: 11,
   },
 }));
 
@@ -206,6 +216,42 @@ export default function Scrubber(props: Props): React.JSX.Element {
       ];
     });
   }, [endTime, mvpCoverageState, startTime]);
+  const recommendedDemoWindow = useMemo(() => {
+    if (!startTime || !endTime) {
+      return undefined;
+    }
+
+    const recommendedWindow = mvpCoverageState?.demoCues?.recommendedWindow;
+    if (!recommendedWindow) {
+      return undefined;
+    }
+
+    const duration = toSec(subtractTimes(endTime, startTime));
+    if (duration <= 0) {
+      return undefined;
+    }
+
+    if (
+      compare(recommendedWindow.end, startTime) <= 0 ||
+      compare(recommendedWindow.start, endTime) >= 0
+    ) {
+      return undefined;
+    }
+
+    const clampedStart =
+      compare(recommendedWindow.start, startTime) < 0 ? startTime : recommendedWindow.start;
+    const clampedEnd =
+      compare(recommendedWindow.end, endTime) > 0 ? endTime : recommendedWindow.end;
+
+    if (compare(clampedEnd, clampedStart) <= 0) {
+      return undefined;
+    }
+
+    return {
+      left: toSec(subtractTimes(clampedStart, startTime)) / duration,
+      width: toSec(subtractTimes(clampedEnd, clampedStart)) / duration,
+    };
+  }, [endTime, mvpCoverageState, startTime]);
 
   const popperRef = React.useRef<Instance>(ReactNull);
 
@@ -281,6 +327,17 @@ export default function Scrubber(props: Props): React.JSX.Element {
           />
         </Stack>
         <div className={classes.cueOverlay}>
+          {recommendedDemoWindow ? (
+            <div
+              className={classes.cueWindow}
+              data-testid="mvp-demo-window"
+              style={{
+                left: `${recommendedDemoWindow.left * 100}%`,
+                width: `${recommendedDemoWindow.width * 100}%`,
+              }}
+              title="Recommended playback window"
+            />
+          ) : undefined}
           {demoCueMarkers.map((cue) => (
             <div
               key={cue.key}

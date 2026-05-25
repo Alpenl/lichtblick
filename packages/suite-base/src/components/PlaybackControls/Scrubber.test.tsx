@@ -63,6 +63,114 @@ function checkpoint(key: string, label: string, time: Time) {
 }
 
 describe("Scrubber", () => {
+  it("renders the MVP recommended playback window within the active playback range", async () => {
+    render(
+      <MockCurrentLayoutProvider>
+        <SeedMvpCueState
+          sharedState={{
+            demoCues: {
+              recommendedWindow: {
+                start: { sec: 12, nsec: 0 },
+                end: { sec: 16, nsec: 0 },
+                duration: { sec: 4, nsec: 0 },
+              },
+              checkpoints: [],
+            },
+          }}
+        />
+        <MockMessagePipelineProvider
+          activeData={{
+            startTime: { sec: 10, nsec: 0 },
+            currentTime: { sec: 12, nsec: 0 },
+            endTime: { sec: 20, nsec: 0 },
+          }}
+        >
+          <Scrubber onSeek={jest.fn()} />
+        </MockMessagePipelineProvider>
+      </MockCurrentLayoutProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("mvp-demo-window")).toBeInTheDocument();
+    });
+
+    expect(screen.getByTestId("mvp-demo-window")).toHaveStyle({
+      left: "20%",
+      width: "40%",
+    });
+  });
+
+  it("clamps the MVP recommended playback window to the active playback range", async () => {
+    render(
+      <MockCurrentLayoutProvider>
+        <SeedMvpCueState
+          sharedState={{
+            demoCues: {
+              recommendedWindow: {
+                start: { sec: 8, nsec: 0 },
+                end: { sec: 14, nsec: 0 },
+                duration: { sec: 6, nsec: 0 },
+              },
+              checkpoints: [],
+            },
+          }}
+        />
+        <MockMessagePipelineProvider
+          activeData={{
+            startTime: { sec: 10, nsec: 0 },
+            currentTime: { sec: 12, nsec: 0 },
+            endTime: { sec: 20, nsec: 0 },
+          }}
+        >
+          <Scrubber onSeek={jest.fn()} />
+        </MockMessagePipelineProvider>
+      </MockCurrentLayoutProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("mvp-demo-window")).toBeInTheDocument();
+    });
+
+    expect(screen.getByTestId("mvp-demo-window")).toHaveStyle({
+      left: "0%",
+      width: "40%",
+    });
+  });
+
+  it("hides the MVP recommended playback window when it does not overlap the active range", async () => {
+    render(
+      <MockCurrentLayoutProvider>
+        <SeedMvpCueState
+          sharedState={{
+            demoCues: {
+              recommendedWindow: {
+                start: { sec: 21, nsec: 0 },
+                end: { sec: 24, nsec: 0 },
+                duration: { sec: 3, nsec: 0 },
+              },
+              checkpoints: [],
+            },
+          }}
+        />
+        <MockMessagePipelineProvider
+          activeData={{
+            startTime: { sec: 10, nsec: 0 },
+            currentTime: { sec: 12, nsec: 0 },
+            endTime: { sec: 20, nsec: 0 },
+          }}
+        >
+          <Scrubber onSeek={jest.fn()} />
+        </MockMessagePipelineProvider>
+      </MockCurrentLayoutProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("slider")).toBeInTheDocument();
+    });
+
+    expect(screen.queryByTestId("mvp-demo-window")).not.toBeInTheDocument();
+  });
+
   it("renders MVP cue markers for demo checkpoints within the playback window", async () => {
     render(
       <MockCurrentLayoutProvider>
