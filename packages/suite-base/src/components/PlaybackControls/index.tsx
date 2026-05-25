@@ -47,7 +47,16 @@ import { useDirectionalSeek } from "@lichtblick/suite-base/components/PlaybackCo
 import PlaybackSpeedControls from "@lichtblick/suite-base/components/PlaybackSpeedControls";
 import Stack from "@lichtblick/suite-base/components/Stack";
 import { useCurrentUser } from "@lichtblick/suite-base/context/BaseUserContext";
+import {
+  LayoutState,
+  useCurrentLayoutSelector,
+} from "@lichtblick/suite-base/context/CurrentLayoutContext";
 import { EventsStore, useEvents } from "@lichtblick/suite-base/context/EventsContext";
+import {
+  MVP_COVERAGE_PANEL_TYPE,
+  MvpCoverageBlockedSurface,
+  MvpCoverageSharedState,
+} from "@lichtblick/suite-base/panels/MvpCoverage/sharedState";
 import {
   WorkspaceContextStore,
   useWorkspaceStore,
@@ -63,6 +72,39 @@ import Scrubber from "./Scrubber";
 const selectPresence = (ctx: MessagePipelineContext) => ctx.playerState.presence;
 const selectEventsSupported = (store: EventsStore) => store.eventsSupported;
 const selectPlaybackRepeat = (store: WorkspaceContextStore) => store.playbackControls.repeat;
+const selectMvpCoverageState = (state: LayoutState) =>
+  state.sharedPanelState?.[MVP_COVERAGE_PANEL_TYPE] as MvpCoverageSharedState | undefined;
+
+type PlaybackStatusBadge = {
+  key: string;
+  label: string;
+  details: string;
+  blocked?: boolean;
+};
+
+function summarizeLabels(labels: readonly string[], limit = 2): string {
+  if (labels.length <= limit) {
+    return labels.join(", ");
+  }
+
+  return `${labels.slice(0, limit).join(", ")} +${labels.length - limit}`;
+}
+
+function describeBlockedSurface(surface: MvpCoverageBlockedSurface): string {
+  const details: string[] = [];
+
+  if (surface.missingTopics.length > 0) {
+    details.push(`missing ${surface.missingTopics.join(", ")}`);
+  }
+  if (surface.invalidTopics.length > 0) {
+    details.push(`invalid ${surface.invalidTopics.join(", ")}`);
+  }
+  if (surface.emptyTopics.length > 0) {
+    details.push(`empty ${surface.emptyTopics.join(", ")}`);
+  }
+
+  return details.join(" · ");
+}
 
 type PlaybackControlsProps = Readonly<{
   play: NonNullable<Player["startPlayback"]>;
@@ -85,6 +127,7 @@ export default function PlaybackControls({
 
   const { classes, cx } = useStyles();
   const repeat = useWorkspaceStore(selectPlaybackRepeat);
+  const mvpCoverageState = useCurrentLayoutSelector(selectMvpCoverageState);
   const [createEventDialogOpen, setCreateEventDialogOpen] = useState(false);
   const { currentUserType } = useCurrentUser();
   const eventsSupported = useEvents(selectEventsSupported);
@@ -146,6 +189,64 @@ export default function PlaybackControls({
   }, [pause]);
 
   const disableControls = presence === PlayerPresence.ERROR;
+  const playbackStatusBadges = useMemo<PlaybackStatusBadge[]>(() => {
+    const badges: PlaybackStatusBadge[] = [];
+
+    if (mvpCoverageState?.demoCues && !mvpCoverageState.demoCues.ready) {
+      badges.push({
+        key: "cues",
+        label: "Cue guidance unavailable",
+        details: mvpCoverageState.demoCues.reason,
+      });
+    }
+
+    if (mvpCoverageState?.criticalWarnings && mvpCoverageState.criticalWarnings.length > 0) {
+      badges.push({
+        key: "risks",
+        label: `${mvpCoverageState.criticalWarnings.length} sync risk${
+          mvpCoverageState.criticalWarnings.length === 1 ? "" : "s"
+        }: ${summarizeLabels(mvpCoverageState.criticalWarnings.map((warning) => warning.label))}`,
+        details: mvpCoverageState.criticalWarnings
+          .map((warning) => `${warning.label}: ${warning.reason}`)
+          .join(" | "),
+      });
+    }
+
+    if (mvpCoverageState?.blockedSurfaces && mvpCoverageState.blockedSurfaces.length > 0) {
+      badges.push({
+        key: "comparison",
+        label: `${mvpCoverageState.blockedSurfaces.length} comparison surface${
+          mvpCoverageState.blockedSurfaces.length === 1 ? "" : "s"
+        } blocked: ${summarizeLabels(
+          mvpCoverageState.blockedSurfaces.map((surface) => surface.label),
+        )}`,
+        details: mvpCoverageState.blockedSurfaces
+          .map((surface) => `${surface.label}: ${describeBlockedSurface(surface)}`)
+          .join(" | "),
+        blocked: true,
+      });
+    }
+
+    if (
+      mvpCoverageState?.blockedVisionSurfaces &&
+      mvpCoverageState.blockedVisionSurfaces.length > 0
+    ) {
+      badges.push({
+        key: "vision",
+        label: `${mvpCoverageState.blockedVisionSurfaces.length} vision surface${
+          mvpCoverageState.blockedVisionSurfaces.length === 1 ? "" : "s"
+        } blocked: ${summarizeLabels(
+          mvpCoverageState.blockedVisionSurfaces.map((surface) => surface.label),
+        )}`,
+        details: mvpCoverageState.blockedVisionSurfaces
+          .map((surface) => `${surface.label}: ${describeBlockedSurface(surface)}`)
+          .join(" | "),
+        blocked: true,
+      });
+    }
+
+    return badges;
+  }, [mvpCoverageState]);
 
   return (
     <>
@@ -155,6 +256,22 @@ export default function PlaybackControls({
         <div className={classes.scrubberWrapper}>
           <Scrubber onSeek={seek} />
         </div>
+        {playbackStatusBadges.length > 0 ? (
+          <div className={classes.statusRow} data-testid="mvp-playback-status">
+            {playbackStatusBadges.map((badge) => (
+              <div
+                key={badge.key}
+                className={cx(classes.statusBadge, {
+                  [classes.statusBadgeBlocked]: badge.blocked,
+                })}
+                data-testid={`mvp-playback-status-${badge.key}`}
+                title={badge.details}
+              >
+                {badge.label}
+              </div>
+            ))}
+          </div>
+        ) : undefined}
         <Stack direction="row" alignItems="center" flex={1} gap={1}>
           <Stack direction="row" alignItems="center" flex={1} gap={0.5}>
             {currentUserType !== "unauthenticated" && eventsSupported && (
