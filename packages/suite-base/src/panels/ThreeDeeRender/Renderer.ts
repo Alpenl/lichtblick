@@ -1066,6 +1066,10 @@ export class Renderer extends EventEmitter<RendererEvents> implements IRenderer 
                 topicName: issue.topicName,
                 errorMessage: issue.message,
               });
+            case "display-frame-error":
+              return i18next.t("threeDee:displayFrameUnavailable", {
+                errorMessage: issue.message,
+              });
             case "transform-missing":
               return i18next.t("threeDee:transformTopicsMissing", {
                 topicNames: issue.topicName,

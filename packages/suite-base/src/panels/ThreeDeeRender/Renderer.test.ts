@@ -718,6 +718,84 @@ describe("3D Renderer", () => {
     renderer.dispose();
   });
 
+  it("surfaces display frame errors as HUD notices for visible 3D scenes", () => {
+    // Given: A 3D renderer pinned to a configured display frame used by the default MVP layout
+    const renderer = new Renderer({
+      ...defaultRendererProps,
+      canvas,
+      config: {
+        ...defaultRendererConfig,
+        followTf: "base_link",
+        topics: {
+          "/human/smplx/mesh": {
+            visible: true,
+          },
+        },
+      },
+    });
+
+    renderer.setTopics([
+      { name: "/human/smplx/mesh", schemaName: "foxglove.SceneUpdate" },
+      { name: "/tf", schemaName: "foxglove.FrameTransform" },
+    ]);
+
+    // When: TF frames exist, but the configured display frame is missing from the transform tree
+    renderer.addCoordinateFrame("world");
+    renderer.animationFrame();
+
+    // Then: The HUD should explain that the default display frame cannot be resolved
+    expect(renderer.hudItems).toContainEqual(
+      expect.objectContaining({
+        displayType: "notice",
+        group: "VISIBLE_TOPIC_HEALTH",
+      }),
+    );
+    expect(renderer.hudItems.map((item) => item.getMessage())).toContain(
+      "Display frame is unavailable: Frame base_link not found",
+    );
+
+    renderer.dispose();
+  });
+
+  it("removes display frame HUD notices once the configured frame becomes available", () => {
+    // Given: A 3D renderer whose configured display frame is initially missing
+    const renderer = new Renderer({
+      ...defaultRendererProps,
+      canvas,
+      config: {
+        ...defaultRendererConfig,
+        followTf: "base_link",
+        topics: {
+          "/robot/dexhand/mesh": {
+            visible: true,
+          },
+        },
+      },
+    });
+
+    renderer.setTopics([
+      { name: "/robot/dexhand/mesh", schemaName: "foxglove.SceneUpdate" },
+      { name: "/tf", schemaName: "foxglove.FrameTransform" },
+    ]);
+    renderer.addCoordinateFrame("world");
+    renderer.animationFrame();
+
+    expect(renderer.hudItems.map((item) => item.getMessage())).toContain(
+      "Display frame is unavailable: Frame base_link not found",
+    );
+
+    // When: The configured display frame appears in the transform tree
+    renderer.addCoordinateFrame("base_link");
+    renderer.animationFrame();
+
+    // Then: The stale display-frame warning should disappear from the HUD
+    expect(renderer.hudItems.map((item) => item.getMessage())).not.toContain(
+      "Display frame is unavailable: Frame base_link not found",
+    );
+
+    renderer.dispose();
+  });
+
   it("gets camera state from camera handler", () => {
     // Given: A renderer instance
     const renderer = new Renderer({ ...defaultRendererProps, canvas });

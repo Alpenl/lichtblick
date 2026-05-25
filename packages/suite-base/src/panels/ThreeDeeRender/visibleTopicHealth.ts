@@ -14,6 +14,7 @@ import { topicIsConvertibleToSchema } from "./topicIsConvertibleToSchema";
 export const VISIBLE_TOPIC_HEALTH_HUD_GROUP_ID = "VISIBLE_TOPIC_HEALTH";
 
 const CANONICAL_TRANSFORM_TOPICS = new Set(["/tf", "/tf_static"]);
+const FOLLOW_TF_PATH = ["general", "followTf"];
 const SUPPORTED_TRANSFORM_SCHEMAS = new Set<string>([
   ...FRAME_TRANSFORM_DATATYPES,
   ...FRAME_TRANSFORMS_DATATYPES,
@@ -28,6 +29,7 @@ export type VisibleTopicHealthIssue = {
     | "unsupported"
     | "empty"
     | "runtime-error"
+    | "display-frame-error"
     | "transform-missing"
     | "transform-unsupported"
     | "transform-empty";
@@ -125,6 +127,15 @@ export function getVisibleTopicHealthIssues(args: {
     issues.push({
       topicName: supportedTransformTopics.map((topic) => topic.name).join(", "),
       status: "transform-empty",
+    });
+  }
+
+  const displayFrameError = layerErrors?.errorAtPath(FOLLOW_TF_PATH);
+  if (displayFrameError) {
+    issues.push({
+      topicName: "display-frame",
+      status: "display-frame-error",
+      message: displayFrameError,
     });
   }
 
