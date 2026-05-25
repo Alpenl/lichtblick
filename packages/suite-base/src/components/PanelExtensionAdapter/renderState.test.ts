@@ -169,6 +169,27 @@ describe("renderState", () => {
     });
   });
 
+  it("should provide topic stats from active data when watched", () => {
+    const { buildRenderState, input } = setup();
+    const topicStats = new Map([["/mvp/camera/fixed/compressed", { numMessages: 0 }]]);
+    const playerState = PlayerBuilder.playerState({
+      activeData: PlayerBuilder.activeData({
+        topicStats,
+      }),
+    });
+
+    _.merge(input, {
+      playerState,
+      watchedFields: new Set(["topicStats"]),
+    });
+
+    const state = buildRenderState(input);
+
+    expect(state).toEqual({
+      topicStats,
+    });
+  });
+
   it("should provide stable time values", () => {
     const buildRenderState = initRenderStateBuilder();
     const playerState = PlayerBuilder.playerState({

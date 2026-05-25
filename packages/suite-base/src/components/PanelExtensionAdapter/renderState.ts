@@ -42,6 +42,7 @@ import {
 import type { MessageConverterAlertHandler } from "./types";
 
 const EmptyParameters = new Map<string, ParameterValue>();
+const EmptyTopicStats = new Map<string, { numMessages: number }>();
 
 export type RenderStateConfig = {
   topics: Record<string, unknown>;
@@ -176,6 +177,15 @@ function initRenderStateBuilder(): BuildRenderStateFn {
         "parameters",
         activeData?.parameters ?? EmptyParameters,
         renderState.parameters,
+        shouldRender,
+      );
+    }
+
+    if (watchedFields.has("topicStats")) {
+      updateRenderStateField(
+        "topicStats",
+        activeData?.topicStats ?? EmptyTopicStats,
+        renderState.topicStats,
         shouldRender,
       );
     }

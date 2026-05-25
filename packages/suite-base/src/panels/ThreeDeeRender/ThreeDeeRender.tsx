@@ -23,6 +23,7 @@ import {
   SettingsTreeNodes,
   Subscription,
   Topic,
+  TopicStats,
 } from "@lichtblick/suite";
 import { AppSetting } from "@lichtblick/suite-base/AppSetting";
 import { useAnalytics } from "@lichtblick/suite-base/context/AnalyticsContext";
@@ -185,6 +186,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
   const [colorScheme, setColorScheme] = useState<"dark" | "light" | undefined>();
   const [timezone, setTimezone] = useState<string | undefined>();
   const [topics, setTopics] = useState<ReadonlyArray<Topic> | undefined>();
+  const [topicStats, setTopicStats] = useState<ReadonlyMap<string, TopicStats> | undefined>();
   const [parameters, setParameters] = useState<
     Immutable<Map<string, ParameterValue>> | undefined
   >();
@@ -356,6 +358,13 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
       renderRef.current.needsRender = true;
     }
   }, [topics, renderer]);
+
+  useEffect(() => {
+    if (renderer) {
+      renderer.setTopicStats(topicStats);
+      renderRef.current.needsRender = true;
+    }
+  }, [topicStats, renderer]);
 
   // Tell the renderer if we are connected to a ROS data source
   useEffect(() => {
@@ -540,6 +549,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
       // We may have new topics - since we are also watching for messages in
       // the current frame, topics may not have changed
       setTopics(renderState.topics);
+      setTopicStats(renderState.topicStats);
 
       setSharedPanelState(renderState.sharedPanelState as Shared3DPanelState);
 
@@ -557,6 +567,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     context.watch("parameters");
     context.watch("sharedPanelState");
     context.watch("topics");
+    context.watch("topicStats");
     context.watch("appSettings");
     context.subscribeAppSettings([AppSetting.TIMEZONE]);
   }, [context, renderer]);

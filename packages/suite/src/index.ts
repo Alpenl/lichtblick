@@ -76,6 +76,11 @@ export type Topic = {
   convertibleTo?: readonly string[];
 };
 
+export type TopicStats = {
+  // The number of messages observed on the topic.
+  numMessages: number;
+};
+
 export type Subscription = {
   topic: string;
 
@@ -245,6 +250,11 @@ export type RenderState = {
    * List of available topics. This list includes subscribed and unsubscribed topics.
    */
   topics?: Topic[];
+
+  /**
+   * Sparse topic-level statistics exposed by the active data source.
+   */
+  topicStats?: Map<string, TopicStats>;
 
   /**
    * List of available services. This list includes all services provided by the data source.

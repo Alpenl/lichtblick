@@ -45,6 +45,7 @@ const createMockRenderer = (overrides?: Record<string, any>) => {
     dispose: jest.fn(),
     config: {},
     setTopics: jest.fn(),
+    setTopicStats: jest.fn(),
     setParameters: jest.fn(),
     setCurrentTime: jest.fn(),
     handleSeek: jest.fn(),
@@ -353,6 +354,28 @@ describe("ThreeDeeRender", () => {
     expect(mockedRenderer).toHaveBeenCalled();
     const rendererCall = mockedRenderer.mock.calls[0]?.[0];
     expect(rendererCall?.customCameraModels).toBe(customCameraModels);
+  });
+
+  it("passes topic stats from render state into the renderer", async () => {
+    const topicStats = new Map([["/mvp/camera/fixed/compressed", { numMessages: 0 }]]);
+    const customRendererInstance = createMockRenderer();
+    jest.mocked(Renderer).mockImplementationOnce(() => customRendererInstance as any);
+    const mockContext = createMockContext();
+    const props = setup({}, mockContext);
+
+    render(<ThreeDeeRender {...props} />);
+
+    await waitFor(() => {
+      expect(mockContext.onRender).toBeDefined();
+    });
+
+    act(() => {
+      mockContext.onRender!({ topicStats }, jest.fn());
+    });
+
+    await waitFor(() => {
+      expect(customRendererInstance.setTopicStats).toHaveBeenCalledWith(topicStats);
+    });
   });
 
   describe("transfom topic preloading", () => {

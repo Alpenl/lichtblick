@@ -15,6 +15,7 @@ import {
   ParameterValue,
   SettingsIcon,
   Topic,
+  TopicStats,
   VariableValue,
 } from "@lichtblick/suite";
 import { PanelContextMenuItem } from "@lichtblick/suite-base/components/PanelContextMenu";
@@ -76,6 +77,7 @@ export type RendererEvents = {
   schemaSubscriptionsChanged: (renderer: IRenderer) => void;
   topicSubscriptionsChanged: (renderer: IRenderer) => void;
   topicsChanged: (renderer: IRenderer) => void;
+  topicStatsChanged: (renderer: IRenderer) => void;
   resetViewChanged: (renderer: IRenderer) => void;
   resetAllFramesCursor: (renderer: IRenderer) => void;
   hudItemsChanged: (renderer: IRenderer) => void;
@@ -247,6 +249,8 @@ export interface IRenderer extends EventEmitter<RendererEvents> {
   topicsByName: ReadonlyMap<string, Topic> | undefined;
   // parameterKey -> parameterValue
   parameters: ReadonlyMap<string, ParameterValue> | undefined;
+  // topicName -> sparse statistics such as message count
+  topicStats: ReadonlyMap<string, TopicStats> | undefined;
   // variableName -> variableValue
   variables: ReadonlyMap<string, VariableValue>;
   // extensionId -> SceneExtension
@@ -348,6 +352,8 @@ export interface IRenderer extends EventEmitter<RendererEvents> {
   /** Update the list of topics and rebuild all settings nodes when the identity
    * of the topics list changes */
   setTopics(topics: ReadonlyArray<Topic> | undefined): void;
+
+  setTopicStats(topicStats: ReadonlyMap<string, TopicStats> | undefined): void;
 
   setParameters(parameters: Immutable<Map<string, ParameterValue>> | undefined): void;
 

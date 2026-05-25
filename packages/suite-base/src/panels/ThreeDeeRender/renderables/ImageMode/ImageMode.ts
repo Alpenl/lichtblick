@@ -34,6 +34,8 @@ import {
   ALL_SUPPORTED_CALIBRATION_SCHEMAS,
   ALL_SUPPORTED_IMAGE_SCHEMAS,
   CALIBRATION_TOPIC_PATH,
+  CALIBRATION_TOPIC_EMPTY,
+  CALIBRATION_TOPIC_EMPTY_HUD_ITEM_ID,
   CALIBRATION_TOPIC_SCHEMA_MISMATCH_HUD_ITEM_ID,
   CALIBRATION_TOPIC_SCHEMA_UNSUPPORTED,
   CALIBRATION_TOPIC_UNAVAILABLE,
@@ -41,6 +43,8 @@ import {
   DEFAULT_FOCAL_LENGTH,
   DEFAULT_IMAGE_CONFIG,
   IMAGE_MODE_HUD_GROUP_ID,
+  IMAGE_TOPIC_EMPTY,
+  IMAGE_TOPIC_EMPTY_HUD_ITEM_ID,
   IMAGE_TOPIC_DIFFERENT_FRAME,
   IMAGE_TOPIC_PATH,
   IMAGE_TOPIC_SCHEMA_MISMATCH_HUD_ITEM_ID,
@@ -215,6 +219,7 @@ export class ImageMode
     });
 
     this.renderer.on("topicsChanged", this.#handleTopicsChanged);
+    this.renderer.on("topicStatsChanged", this.#handleTopicStatsChanged);
     this.#handleTopicsChanged();
   }
 
@@ -305,6 +310,7 @@ export class ImageMode
     this.renderer.settings.errors.off("clear", this.#handleErrorChange);
     this.renderer.settings.errors.off("remove", this.#handleErrorChange);
     this.renderer.off("topicsChanged", this.#handleTopicsChanged);
+    this.renderer.off("topicStatsChanged", this.#handleTopicStatsChanged);
     this.#annotations.dispose();
     this.imageRenderable?.dispose();
     super.dispose();
@@ -425,8 +431,24 @@ export class ImageMode
       this.renderer.config.imageMode.calibrationTopic,
       ALL_SUPPORTED_CALIBRATION_SCHEMAS,
     );
-    return calibrationTopicHealth.topic != undefined && calibrationTopicHealth.supported;
+    return (
+      calibrationTopicHealth.topic != undefined &&
+      calibrationTopicHealth.supported &&
+      !this.#selectedTopicIsEmpty(calibrationTopicHealth.topic.name)
+    );
   }
+
+  #selectedTopicIsEmpty(topicName: string | undefined): boolean {
+    if (topicName == undefined) {
+      return false;
+    }
+    return this.renderer.topicStats?.get(topicName)?.numMessages === 0;
+  }
+
+  #handleTopicStatsChanged = (): void => {
+    this.updateSettingsTree();
+    this.#updateViewAndRenderables();
+  };
 
   public override settingsNodes(): SettingsTreeEntry[] {
     const handler = this.handleSettingsAction;
@@ -469,17 +491,30 @@ export class ImageMode
     // add unselected camera calibration option
     calibrationTopics.unshift({ label: "None", value: undefined });
 
-    const imageTopicHealth = this.#getSelectedTopicHealth(imageTopicName, this.supportedImageSchemas);
+    const imageTopicHealth = this.#getSelectedTopicHealth(
+      imageTopicName,
+      this.supportedImageSchemas,
+    );
     const calibrationTopicHealth = this.#getSelectedTopicHealth(
       calibrationTopic,
       ALL_SUPPORTED_CALIBRATION_SCHEMAS,
     );
     const imageTopicSchemaMismatch =
-      imageTopicName != undefined && imageTopicHealth.topic != undefined && !imageTopicHealth.supported;
+      imageTopicName != undefined &&
+      imageTopicHealth.topic != undefined &&
+      !imageTopicHealth.supported;
     const calibrationTopicSchemaMismatch =
       calibrationTopic != undefined &&
       calibrationTopicHealth.topic != undefined &&
       !calibrationTopicHealth.supported;
+    const imageTopicEmpty =
+      imageTopicHealth.topic != undefined &&
+      imageTopicHealth.supported &&
+      this.#selectedTopicIsEmpty(imageTopicHealth.topic.name);
+    const calibrationTopicEmpty =
+      calibrationTopicHealth.topic != undefined &&
+      calibrationTopicHealth.supported &&
+      this.#selectedTopicIsEmpty(calibrationTopicHealth.topic.name);
 
     this.renderer.settings.errors.errorIfFalse(
       !imageTopicHealth.missing,
@@ -493,6 +528,12 @@ export class ImageMode
       IMAGE_TOPIC_SCHEMA_UNSUPPORTED,
       `Image topic ${imageTopicName} uses unsupported schema ${imageTopicHealth.topic?.schemaName}`,
     );
+    this.renderer.settings.errors.errorIfFalse(
+      !imageTopicEmpty,
+      IMAGE_TOPIC_PATH,
+      IMAGE_TOPIC_EMPTY,
+      `Image topic ${imageTopicName} has no messages`,
+    );
 
     this.renderer.settings.errors.errorIfFalse(
       !calibrationTopicHealth.missing,
@@ -505,6 +546,12 @@ export class ImageMode
       CALIBRATION_TOPIC_PATH,
       CALIBRATION_TOPIC_SCHEMA_UNSUPPORTED,
       `Calibration topic ${calibrationTopic} uses unsupported schema ${calibrationTopicHealth.topic?.schemaName}`,
+    );
+    this.renderer.settings.errors.errorIfFalse(
+      !calibrationTopicEmpty,
+      CALIBRATION_TOPIC_PATH,
+      CALIBRATION_TOPIC_EMPTY,
+      `Calibration topic ${calibrationTopic} has no messages`,
     );
 
     const bothTopicsDoNotExist = imageTopicHealth.missing && calibrationTopicHealth.missing;
@@ -528,6 +575,12 @@ export class ImageMode
       group: "IMAGE_MODE",
       getMessage: () => t3D("imageTopicSchemaMismatch"),
     });
+    this.hud.displayIfTrue(imageTopicEmpty, {
+      id: IMAGE_TOPIC_EMPTY_HUD_ITEM_ID,
+      displayType: "empty",
+      group: "IMAGE_MODE",
+      getMessage: () => t3D("imageTopicEmpty"),
+    });
 
     this.hud.displayIfTrue(calibrationTopicHealth.missing, {
       id: CALIBRATION_TOPIC_DOES_NOT_EXIST_HUD_ITEM_ID,
@@ -541,6 +594,12 @@ export class ImageMode
       displayType: "empty",
       group: "IMAGE_MODE",
       getMessage: () => t3D("calibrationTopicSchemaMismatch"),
+    });
+    this.hud.displayIfTrue(calibrationTopicEmpty, {
+      id: CALIBRATION_TOPIC_EMPTY_HUD_ITEM_ID,
+      displayType: "empty",
+      group: "IMAGE_MODE",
+      getMessage: () => t3D("calibrationTopicEmpty"),
     });
 
     const imageTopicError = this.renderer.settings.errors.errors.errorAtPath(IMAGE_TOPIC_PATH);

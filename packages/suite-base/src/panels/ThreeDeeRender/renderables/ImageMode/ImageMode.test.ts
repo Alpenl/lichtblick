@@ -102,6 +102,10 @@ function hudMessages(renderer: Renderer): string[] {
   return renderer.hud.getHUDItems().map((item) => item.getMessage());
 }
 
+function highestHudMessage(renderer: Renderer): string | undefined {
+  return renderer.hud.getHUDItems().at(-1)?.getMessage();
+}
+
 describe("ImageMode topic health hints", () => {
   let canvas: HTMLCanvasElement;
   let parent: HTMLDivElement;
@@ -149,5 +153,44 @@ describe("ImageMode topic health hints", () => {
     );
     expect(hudMessages(renderer)).toContain("Calibration topic has unsupported schema.");
     expect(hudMessages(renderer)).not.toContain("Calibration topic does not exist.");
+  });
+
+  it("surfaces empty image topics instead of falling back to waiting states", () => {
+    const topics: Topic[] = [
+      { name: "/mvp/camera/fixed/compressed", schemaName: "foxglove.CompressedImage" },
+      { name: "/mvp/camera/fixed/camera_info", schemaName: "foxglove.CameraCalibration" },
+    ];
+
+    renderer.setTopics(topics);
+    (renderer as Renderer & { topicStats?: ReadonlyMap<string, { numMessages: number }> }).topicStats =
+      new Map([["/mvp/camera/fixed/compressed", { numMessages: 0 }]]);
+    renderer.emit("topicStatsChanged", renderer);
+    (console.warn as jest.Mock).mockClear();
+
+    expect(renderer.settings.errors.errors.errorAtPath(IMAGE_TOPIC_PATH)).toBe(
+      "Image topic /mvp/camera/fixed/compressed has no messages",
+    );
+    expect(highestHudMessage(renderer)).toBe("Image topic has no messages.");
+  });
+
+  it("surfaces empty calibration topics without falling back to missing camera info", () => {
+    const topics: Topic[] = [
+      { name: "/mvp/camera/fixed/compressed", schemaName: "foxglove.CompressedImage" },
+      { name: "/mvp/camera/fixed/camera_info", schemaName: "foxglove.CameraCalibration" },
+    ];
+
+    renderer.setTopics(topics);
+    (renderer as Renderer & { topicStats?: ReadonlyMap<string, { numMessages: number }> }).topicStats =
+      new Map([
+        ["/mvp/camera/fixed/compressed", { numMessages: 5 }],
+        ["/mvp/camera/fixed/camera_info", { numMessages: 0 }],
+      ]);
+    renderer.emit("topicStatsChanged", renderer);
+    (console.warn as jest.Mock).mockClear();
+
+    expect(renderer.settings.errors.errors.errorAtPath(CALIBRATION_TOPIC_PATH)).toBe(
+      "Calibration topic /mvp/camera/fixed/camera_info has no messages",
+    );
+    expect(highestHudMessage(renderer)).toBe("Calibration topic has no messages.");
   });
 });

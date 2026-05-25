@@ -27,6 +27,7 @@ import {
   SettingsTreeNodeActionItem,
   SettingsTreeNodes,
   Topic,
+  TopicStats,
   VariableValue,
 } from "@lichtblick/suite";
 import { PanelContextMenuItem } from "@lichtblick/suite-base/components/PanelContextMenu";
@@ -180,6 +181,8 @@ export class Renderer extends EventEmitter<RendererEvents> implements IRenderer 
   public topicsByName: ReadonlyMap<string, Topic> | undefined;
   // parameterKey -> parameterValue
   public parameters: ReadonlyMap<string, ParameterValue> | undefined;
+  // topicName -> sparse statistics such as message count
+  public topicStats: ReadonlyMap<string, TopicStats> | undefined;
   // variableName -> variableValue
   public variables: ReadonlyMap<string, VariableValue> = new Map();
   // extensionId -> SceneExtension
@@ -994,6 +997,18 @@ export class Renderer extends EventEmitter<RendererEvents> implements IRenderer 
     this.emit("topicsChanged", this);
 
     // Rebuild the settings nodes for all scene extensions
+    for (const extension of this.sceneExtensions.values()) {
+      this.settings.setNodesForKey(extension.extensionId, extension.settingsNodes());
+    }
+  }
+
+  public setTopicStats(topicStats: ReadonlyMap<string, TopicStats> | undefined): void {
+    if (this.topicStats === topicStats) {
+      return;
+    }
+    this.topicStats = topicStats;
+    this.emit("topicStatsChanged", this);
+
     for (const extension of this.sceneExtensions.values()) {
       this.settings.setNodesForKey(extension.extensionId, extension.settingsNodes());
     }
