@@ -170,4 +170,28 @@ describe("RawMessages", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText("Waiting for next message…")).not.toBeInTheDocument();
   });
+
+  it("shows a schema-mismatch empty state for configured MVP inspection topics", () => {
+    renderComponent({
+      configOverrides: {
+        topicPath: "/human/smplx/parameters",
+        expectedSchemaName: "genrobot.SmplxParameters",
+      },
+      sharedLogicOverrides: {
+        topicHealthIssue: {
+          status: "schema-mismatch",
+          topicName: "/human/smplx/parameters",
+          message:
+            "Configured topic /human/smplx/parameters uses schema foxglove.SceneUpdate, expected genrobot.SmplxParameters.",
+        },
+      },
+    });
+
+    expect(
+      screen.getByText(
+        "Configured topic /human/smplx/parameters uses schema foxglove.SceneUpdate, expected genrobot.SmplxParameters.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Waiting for next message…")).not.toBeInTheDocument();
+  });
 });

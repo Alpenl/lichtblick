@@ -237,4 +237,34 @@ describe("given useSharedRawMessagesLogic", () => {
       });
     });
   });
+
+  describe("when the configured inspection topic uses a schema different from the MVP expectation", () => {
+    it("then exposes a schema-mismatch issue for the panel to render", () => {
+      mockUseDataSourceInfo.mockReturnValue({
+        topics: [{ name: "/human/smplx/parameters", schemaName: "foxglove.SceneUpdate" }],
+        datatypes: new Map([
+          [
+            "foxglove.SceneUpdate",
+            {
+              definitions: [],
+            },
+          ],
+        ]),
+      });
+
+      const { result } = setup({
+        config: {
+          topicPath: "/human/smplx/parameters",
+          expectedSchemaName: "genrobot.SmplxParameters",
+        },
+      });
+
+      expect(result.current.topicHealthIssue).toEqual({
+        status: "schema-mismatch",
+        topicName: "/human/smplx/parameters",
+        message:
+          "Configured topic /human/smplx/parameters uses schema foxglove.SceneUpdate, expected genrobot.SmplxParameters.",
+      });
+    });
+  });
 });

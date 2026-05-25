@@ -18,6 +18,7 @@ export type RawMessagesPanelConfig = {
   expansion?: NodeExpansion;
   showFullMessageForDiff: boolean;
   topicPath: string;
+  expectedSchemaName?: string;
   fontSize: number | undefined;
 };
 
@@ -28,6 +29,7 @@ export type RawMessagesVirtualPanelConfig = {
   expansion?: NodeExpansion;
   showFullMessageForDiff: boolean;
   topicPath: string;
+  expectedSchemaName?: string;
   fontSize: number | undefined;
 };
 
@@ -153,10 +155,11 @@ export type SharedConfig = {
   diffTopicPath: string;
   diffEnabled: boolean;
   expansion?: NodeExpansion;
+  expectedSchemaName?: string;
 };
 
 export type TopicHealthIssue = {
-  status: "missing" | "unsupported" | "empty";
+  status: "missing" | "unsupported" | "empty" | "schema-mismatch";
   topicName: string;
   message: string;
 };

@@ -156,10 +156,12 @@ export const defaultLayout: LayoutData =
       },
       "RawMessages!smplx": {
         topicPath: "/human/smplx/parameters",
+        expectedSchemaName: "genrobot.SmplxParameters",
         lichtblickPanelTitle: "SMPL-X Parameters",
       },
       "RawMessages!robot": {
         topicPath: "/robot/dexhand/joint_states",
+        expectedSchemaName: "genrobot.RobotJointState",
         lichtblickPanelTitle: "Robot Joint States",
       },
       "Tab!inspection": {

@@ -37,7 +37,7 @@ export function useSharedRawMessagesLogic<T extends SharedConfig>({
   config,
   saveConfig,
 }: UseSharedRawMessagesLogicProps<T>): UseSharedRawMessagesLogicResult {
-  const { topicPath, diffMethod, diffTopicPath, diffEnabled } = config;
+  const { topicPath, diffMethod, diffTopicPath, diffEnabled, expectedSchemaName } = config;
   const { topics, datatypes } = useDataSourceInfo();
   const topicStats = useMessagePipeline(
     (ctx) => ctx.playerState.activeData?.topicStats ?? EMPTY_TOPIC_STATS,
@@ -85,6 +85,14 @@ export function useSharedRawMessagesLogic<T extends SharedConfig>({
       };
     }
 
+    if (expectedSchemaName != undefined && topic.schemaName !== expectedSchemaName) {
+      return {
+        status: "schema-mismatch" as const,
+        topicName: topic.name,
+        message: `Configured topic ${topic.name} uses schema ${topic.schemaName ?? "unknown"}, expected ${expectedSchemaName}.`,
+      };
+    }
+
     if (topic.schemaName != undefined && !datatypes.has(topic.schemaName)) {
       return {
         status: "unsupported" as const,
@@ -102,7 +110,7 @@ export function useSharedRawMessagesLogic<T extends SharedConfig>({
     }
 
     return undefined;
-  }, [datatypes, topic, topicPath.length, topicRosPath, topicStats]);
+  }, [datatypes, expectedSchemaName, topic, topicPath.length, topicRosPath, topicStats]);
 
   const structures = useMemo(() => messagePathStructures(datatypes), [datatypes]);
 

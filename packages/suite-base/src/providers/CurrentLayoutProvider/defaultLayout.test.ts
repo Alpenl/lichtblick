@@ -59,9 +59,11 @@ describe("defaultLayout", () => {
   it("preconfigures human and robot parameter inspection tabs", () => {
     expect(defaultLayout.configById["RawMessages!smplx"]).toMatchObject({
       topicPath: "/human/smplx/parameters",
+      expectedSchemaName: "genrobot.SmplxParameters",
     });
     expect(defaultLayout.configById["RawMessages!robot"]).toMatchObject({
       topicPath: "/robot/dexhand/joint_states",
+      expectedSchemaName: "genrobot.RobotJointState",
     });
     expect(defaultLayout.configById["Tab!inspection"]).toMatchObject({
       activeTabIdx: 0,
