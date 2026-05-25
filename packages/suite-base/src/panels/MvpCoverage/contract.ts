@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { Topic } from "@lichtblick/suite-base/players/types";
+import { Topic, TopicStats } from "@lichtblick/suite-base/players/types";
 
 export type MvpStage = "A" | "B" | "C";
 
@@ -17,6 +17,7 @@ export type MvpCoverageResult = {
   coverage: {
     required: number;
     present: number;
+    withMessages: number;
   };
   stageCoverage: Record<
     MvpStage,
@@ -24,6 +25,8 @@ export type MvpCoverageResult = {
       label: string;
       required: number;
       present: number;
+      withMessages: number;
+      invalid: number;
       ready: boolean;
     }
   >;
@@ -37,10 +40,17 @@ export type MvpCoverageResult = {
       label: string;
       missingTopics: string[];
       invalidTopics: string[];
+      emptyTopics: string[];
     }>;
   };
+  criticalWarnings: Array<{
+    label: string;
+    reason: string;
+    topics: string[];
+  }>;
   matched: MvpTopicContract[];
   missing: MvpTopicContract[];
+  empty: MvpTopicContract[];
   invalid: Array<
     MvpTopicContract & {
       expectedSchema: string;
@@ -167,6 +177,7 @@ const MVP_LAYOUT_SURFACES = [
   {
     label: "Comparison / Human",
     topics: [
+      "/tf",
       "/human/smplx/mesh",
       "/human/smplx/keypoints",
       "/human/mano/left/mesh",
@@ -175,11 +186,11 @@ const MVP_LAYOUT_SURFACES = [
   },
   {
     label: "Comparison / Object",
-    topics: ["/object/main/pose", "/object/main/mesh"],
+    topics: ["/tf", "/object/main/pose", "/object/main/mesh"],
   },
   {
     label: "Comparison / Robot",
-    topics: ["/robot/dexhand/mesh", "/robot/eef/pose"],
+    topics: ["/tf", "/robot/dexhand/mesh", "/robot/eef/pose"],
   },
   {
     label: "Vision / Fixed Camera",
@@ -209,10 +220,12 @@ function buildTopicIndex(topics: readonly Pick<Topic, "name" | "schemaName">[]) 
 
 export function summarizeMvpCoverage(
   topics: readonly Pick<Topic, "name" | "schemaName">[],
+  topicStats: ReadonlyMap<string, TopicStats> = new Map(),
 ): MvpCoverageResult {
   const topicIndex = buildTopicIndex(topics);
   const matched: MvpTopicContract[] = [];
   const missing: MvpTopicContract[] = [];
+  const empty: MvpTopicContract[] = [];
   const invalid: Array<MvpTopicContract & { expectedSchema: string; actualSchema?: string }> = [];
 
   for (const contract of MVP_TOPIC_CONTRACT) {
@@ -228,6 +241,11 @@ export function summarizeMvpCoverage(
     }
 
     matched.push(contract);
+
+    const stats = topicStats.get(contract.topic);
+    if (stats != undefined && stats.numMessages === 0) {
+      empty.push(contract);
+    }
   }
 
   const stageCoverage = (["A", "B", "C"] as const).reduce<
@@ -237,19 +255,27 @@ export function summarizeMvpCoverage(
         label: string;
         required: number;
         present: number;
+        withMessages: number;
+        invalid: number;
         ready: boolean;
       }
     >
   >((accumulator, stage) => {
     const stageContracts = MVP_TOPIC_CONTRACT.filter((contract) => contract.stage === stage);
     const stagePresent = matched.filter((contract) => contract.stage === stage).length;
+    const stageWithMessages = matched.filter(
+      (contract) => contract.stage === stage && !empty.some((entry) => entry.key === contract.key),
+    ).length;
+    const stageInvalid = invalid.filter((contract) => contract.stage === stage).length;
     const required = stageContracts.length;
 
     accumulator[stage] = {
       label: MVP_STAGE_LABELS[stage],
       required,
       present: stagePresent,
-      ready: stagePresent === required,
+      withMessages: stageWithMessages,
+      invalid: stageInvalid,
+      ready: stagePresent === required && stageWithMessages === required && stageInvalid === 0,
     };
 
     return accumulator;
@@ -261,16 +287,43 @@ export function summarizeMvpCoverage(
 
   const missingTopicNames = new Set(missing.map((entry) => entry.topic));
   const invalidTopicNames = new Set(invalid.map((entry) => entry.topic));
+  const emptyTopicNames = new Set(empty.map((entry) => entry.topic));
   const blockedSurfaces = MVP_LAYOUT_SURFACES.map((surface) => ({
     label: surface.label,
     missingTopics: surface.topics.filter((topic) => missingTopicNames.has(topic)),
     invalidTopics: surface.topics.filter((topic) => invalidTopicNames.has(topic)),
-  })).filter((surface) => surface.missingTopics.length > 0 || surface.invalidTopics.length > 0);
+    emptyTopics: surface.topics.filter((topic) => emptyTopicNames.has(topic)),
+  })).filter(
+    (surface) =>
+      surface.missingTopics.length > 0 ||
+      surface.invalidTopics.length > 0 ||
+      surface.emptyTopics.length > 0,
+  );
 
-  const demoReady = incompleteStages.length === 0 && invalid.length === 0;
+  const criticalWarnings: MvpCoverageResult["criticalWarnings"] = [];
+  if (missingTopicNames.has("/mvp/camera/fixed/camera_info") || emptyTopicNames.has("/mvp/camera/fixed/camera_info")) {
+    criticalWarnings.push({
+      label: "Fixed camera calibration",
+      reason:
+        "Fixed camera and depth surfaces can load without trustworthy calibration, which breaks 2D/3D alignment checks.",
+      topics: ["/mvp/camera/fixed/camera_info"],
+    });
+  }
+  if (missingTopicNames.has("/tf") || invalidTopicNames.has("/tf") || emptyTopicNames.has("/tf")) {
+    criticalWarnings.push({
+      label: "Unified TF tree",
+      reason:
+        "Human, object, and robot views cannot be trusted as a shared scene if `/tf` is missing, empty, or mismatched.",
+      topics: ["/tf"],
+    });
+  }
+
+  const demoReady = incompleteStages.length === 0 && invalid.length === 0 && empty.length === 0;
   let demoReason = "Ready for milestone 1 demo";
   if (incompleteStages.length > 0) {
     demoReason = `Missing required coverage in ${incompleteStages.join(", ")}`;
+  } else if (empty.length > 0) {
+    demoReason = "Some required topics are present but empty";
   } else if (invalid.length > 0) {
     demoReason = "Schema mismatches must be resolved before the milestone 1 demo";
   }
@@ -279,6 +332,7 @@ export function summarizeMvpCoverage(
     coverage: {
       required: MVP_TOPIC_CONTRACT.length,
       present: matched.length,
+      withMessages: matched.length - empty.length,
     },
     stageCoverage,
     demoReadiness: {
@@ -289,8 +343,10 @@ export function summarizeMvpCoverage(
       ready: blockedSurfaces.length === 0,
       blockedSurfaces,
     },
+    criticalWarnings,
     matched,
     missing,
+    empty,
     invalid,
   };
 }

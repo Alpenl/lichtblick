@@ -6,10 +6,15 @@ import { useMemo } from "react";
 import { makeStyles } from "tss-react/mui";
 
 import { useDataSourceInfo } from "@lichtblick/suite-base/PanelAPI";
+import {
+  MessagePipelineContext,
+  useMessagePipeline,
+} from "@lichtblick/suite-base/components/MessagePipeline";
 import EmptyState from "@lichtblick/suite-base/components/EmptyState";
 import Panel from "@lichtblick/suite-base/components/Panel";
 import PanelToolbar from "@lichtblick/suite-base/components/PanelToolbar";
 import Stack from "@lichtblick/suite-base/components/Stack";
+import { TopicStats } from "@lichtblick/suite-base/players/types";
 
 import { MVP_TOPIC_CONTRACT, MvpStage, summarizeMvpCoverage } from "./contract";
 
@@ -38,6 +43,12 @@ const useStyles = makeStyles()((theme) => ({
     fontVariantNumeric: "tabular-nums",
   },
 }));
+
+const EMPTY_TOPIC_STATS = new Map<string, TopicStats>();
+
+function selectTopicStats(ctx: MessagePipelineContext) {
+  return ctx.playerState.activeData?.topicStats ?? EMPTY_TOPIC_STATS;
+}
 
 function Section({
   title,
@@ -81,7 +92,8 @@ function stageSummary(stage: MvpStage): string {
 function MvpCoveragePanel(): React.JSX.Element {
   const { classes } = useStyles();
   const { topics, startTime } = useDataSourceInfo();
-  const summary = useMemo(() => summarizeMvpCoverage(topics), [topics]);
+  const topicStats = useMessagePipeline(selectTopicStats);
+  const summary = useMemo(() => summarizeMvpCoverage(topics, topicStats), [topicStats, topics]);
   const stageCoverageEntries = useMemo(
     () => (["A", "B", "C"] as const).map((stage) => summary.stageCoverage[stage]),
     [summary.stageCoverage],
@@ -106,6 +118,10 @@ function MvpCoveragePanel(): React.JSX.Element {
           <Typography variant="body1">
             {summary.coverage.present} / {summary.coverage.required} required topics present
           </Typography>
+          <Typography variant="body2">
+            {summary.coverage.withMessages} / {summary.coverage.required} required topics with
+            messages
+          </Typography>
           <Typography variant="body2" color="text.secondary">
             Validates the current `merged_episode.mcap` against the 15-channel MVP contract defined
             in `docs/项目/MVP阶段开工清单.md`.
@@ -122,9 +138,25 @@ function MvpCoveragePanel(): React.JSX.Element {
           </Typography>
           {stageCoverageEntries.map((stage) => (
             <Typography key={stage.label} variant="body2">
-              {stage.label}: {stage.present} / {stage.required}
+              {stage.label}: {stage.present} present, {stage.withMessages} with messages, required{" "}
+              {stage.required}
             </Typography>
           ))}
+        </Stack>
+
+        <Stack className={classes.card} gap={1}>
+          <Section
+            title="Critical sync risks"
+            emptyText="No critical calibration or TF risks detected."
+            items={summary.criticalWarnings.map((warning) => (
+              <Stack key={warning.label} gap={0.25}>
+                <Typography variant="body2">{warning.label}</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {warning.reason}
+                </Typography>
+              </Stack>
+            ))}
+          />
         </Stack>
 
         <Stack className={classes.card} gap={1}>
@@ -138,6 +170,9 @@ function MvpCoveragePanel(): React.JSX.Element {
               }
               if (surface.invalidTopics.length > 0) {
                 details.push(`invalid ${surface.invalidTopics.join(", ")}`);
+              }
+              if (surface.emptyTopics.length > 0) {
+                details.push(`empty ${surface.emptyTopics.join(", ")}`);
               }
 
               return (
@@ -190,6 +225,18 @@ function MvpCoveragePanel(): React.JSX.Element {
                 <Typography variant="body2">{entry.topic}</Typography>
                 <Typography variant="caption" color="text.secondary">
                   expected {entry.expectedSchema} · actual {entry.actualSchema ?? "unknown"}
+                </Typography>
+              </Stack>
+            ))}
+          />
+          <Section
+            title="Empty topics"
+            emptyText="No required topics are present with zero messages."
+            items={summary.empty.map((entry) => (
+              <Stack key={entry.key} gap={0.25}>
+                <Typography variant="body2">{entry.topic}</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {entry.label} · expected {entry.schemaName}
                 </Typography>
               </Stack>
             ))}

@@ -75,12 +75,13 @@ describe("MvpCoveragePanel", () => {
     );
 
     expect(await screen.findByText("15 / 15 required topics present")).toBeInTheDocument();
+    expect(screen.getByText("15 / 15 required topics with messages")).toBeInTheDocument();
     expect(screen.getByText("No schema mismatches detected")).toBeInTheDocument();
     expect(screen.getByText("Demo readiness")).toBeInTheDocument();
     expect(screen.getByText("Ready for milestone 1 demo")).toBeInTheDocument();
-    expect(screen.getByText("Pipeline A: 5 / 5")).toBeInTheDocument();
-    expect(screen.getByText("Pipeline B: 7 / 7")).toBeInTheDocument();
-    expect(screen.getByText("Pipeline C: 3 / 3")).toBeInTheDocument();
+    expect(screen.getByText("Pipeline A: 5 present, 5 with messages, required 5")).toBeInTheDocument();
+    expect(screen.getByText("Pipeline B: 7 present, 7 with messages, required 7")).toBeInTheDocument();
+    expect(screen.getByText("Pipeline C: 3 present, 3 with messages, required 3")).toBeInTheDocument();
   });
 
   it("shows grouped pipeline readiness when the dataset is incomplete", async () => {
@@ -104,12 +105,56 @@ describe("MvpCoveragePanel", () => {
       </MockMessagePipelineProvider>,
     );
 
-    expect(await screen.findByText("Pipeline A: 5 / 5")).toBeInTheDocument();
-    expect(screen.getByText("Pipeline B: 1 / 7")).toBeInTheDocument();
-    expect(screen.getByText("Pipeline C: 0 / 3")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Pipeline A: 5 present, 5 with messages, required 5"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Pipeline B: 1 present, 1 with messages, required 7")).toBeInTheDocument();
+    expect(screen.getByText("Pipeline C: 0 present, 0 with messages, required 3")).toBeInTheDocument();
     expect(screen.getByText(/Missing required coverage in Pipeline B, Pipeline C/)).toBeInTheDocument();
     expect(screen.getByText("Blocked demo surfaces")).toBeInTheDocument();
     expect(screen.getByText(/Comparison \/ Human/)).toBeInTheDocument();
     expect(screen.getByText(/Inspection \/ Robot Joint States/)).toBeInTheDocument();
+  });
+
+  it("shows empty-topic warnings for calibration and tf risks", async () => {
+    render(
+      <MockMessagePipelineProvider
+        topics={FULL_MVP_TOPICS}
+        topicStats={
+          new Map([
+            ["/mvp/camera/fixed/compressed", { numMessages: 3 }],
+            ["/mvp/camera/fixed/camera_info", { numMessages: 0 }],
+            ["/mvp/camera/egoview/compressed", { numMessages: 3 }],
+            ["/mvp/camera/fixed/depth", { numMessages: 3 }],
+            ["/tf", { numMessages: 0 }],
+            ["/human/smplx/parameters", { numMessages: 3 }],
+            ["/human/smplx/mesh", { numMessages: 3 }],
+            ["/human/smplx/keypoints", { numMessages: 3 }],
+            ["/human/mano/left/mesh", { numMessages: 3 }],
+            ["/human/mano/right/mesh", { numMessages: 3 }],
+            ["/object/main/pose", { numMessages: 3 }],
+            ["/object/main/mesh", { numMessages: 3 }],
+            ["/robot/dexhand/joint_states", { numMessages: 3 }],
+            ["/robot/dexhand/mesh", { numMessages: 3 }],
+            ["/robot/eef/pose", { numMessages: 3 }],
+          ])
+        }
+        activeData={{
+          startTime: { sec: 1, nsec: 0 },
+          currentTime: { sec: 1, nsec: 0 },
+          endTime: { sec: 2, nsec: 0 },
+        }}
+      >
+        <MvpCoveragePanel />
+      </MockMessagePipelineProvider>,
+    );
+
+    expect(await screen.findByText("13 / 15 required topics with messages")).toBeInTheDocument();
+    expect(screen.getByText("Critical sync risks")).toBeInTheDocument();
+    expect(screen.getAllByText(/Fixed camera calibration/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Unified TF tree/).length).toBeGreaterThan(0);
+    expect(screen.getByText("Empty topics")).toBeInTheDocument();
+    expect(screen.getAllByText("/mvp/camera/fixed/camera_info").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/empty \/mvp\/camera\/fixed\/camera_info/).length).toBeGreaterThan(0);
   });
 });
