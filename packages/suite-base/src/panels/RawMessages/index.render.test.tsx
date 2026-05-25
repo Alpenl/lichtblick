@@ -147,4 +147,27 @@ describe("RawMessages", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText("Waiting for next message…")).not.toBeInTheDocument();
   });
+
+  it("shows an unsupported-schema empty state for configured inspection topics", () => {
+    renderComponent({
+      configOverrides: {
+        topicPath: "/human/smplx/parameters",
+      },
+      sharedLogicOverrides: {
+        topicHealthIssue: {
+          status: "unsupported",
+          topicName: "/human/smplx/parameters",
+          message:
+            "Configured topic /human/smplx/parameters uses unsupported schema genrobot.SmplxParameters.",
+        },
+      },
+    });
+
+    expect(
+      screen.getByText(
+        "Configured topic /human/smplx/parameters uses unsupported schema genrobot.SmplxParameters.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Waiting for next message…")).not.toBeInTheDocument();
+  });
 });

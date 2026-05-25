@@ -182,7 +182,14 @@ describe("given useSharedRawMessagesLogic", () => {
     it("then exposes an empty-topic issue for the panel to render", () => {
       mockUseDataSourceInfo.mockReturnValue({
         topics: [{ name: "/robot/dexhand/joint_states", schemaName: "genrobot.RobotJointState" }],
-        datatypes: new Map(),
+        datatypes: new Map([
+          [
+            "genrobot.RobotJointState",
+            {
+              definitions: [],
+            },
+          ],
+        ]),
       });
       mockUseMessagePipeline.mockReturnValue(
         new Map([["/robot/dexhand/joint_states", { numMessages: 0 }]]),
@@ -198,6 +205,35 @@ describe("given useSharedRawMessagesLogic", () => {
         status: "empty",
         topicName: "/robot/dexhand/joint_states",
         message: "Topic /robot/dexhand/joint_states has no messages.",
+      });
+    });
+  });
+
+  describe("when the configured topic exists but its schema is not available to RawMessages", () => {
+    it("then exposes an unsupported-schema issue for the panel to render", () => {
+      mockUseDataSourceInfo.mockReturnValue({
+        topics: [{ name: "/human/smplx/parameters", schemaName: "genrobot.SmplxParameters" }],
+        datatypes: new Map([
+          [
+            "foxglove.FrameTransform",
+            {
+              definitions: [],
+            },
+          ],
+        ]),
+      });
+
+      const { result } = setup({
+        config: {
+          topicPath: "/human/smplx/parameters",
+        },
+      });
+
+      expect(result.current.topicHealthIssue).toEqual({
+        status: "unsupported",
+        topicName: "/human/smplx/parameters",
+        message:
+          "Configured topic /human/smplx/parameters uses unsupported schema genrobot.SmplxParameters.",
       });
     });
   });

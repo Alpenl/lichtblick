@@ -85,6 +85,14 @@ export function useSharedRawMessagesLogic<T extends SharedConfig>({
       };
     }
 
+    if (topic.schemaName != undefined && !datatypes.has(topic.schemaName)) {
+      return {
+        status: "unsupported" as const,
+        topicName: topic.name,
+        message: `Configured topic ${topic.name} uses unsupported schema ${topic.schemaName}.`,
+      };
+    }
+
     if (topicStats.get(topic.name)?.numMessages === 0) {
       return {
         status: "empty" as const,
@@ -94,7 +102,7 @@ export function useSharedRawMessagesLogic<T extends SharedConfig>({
     }
 
     return undefined;
-  }, [topic, topicPath.length, topicRosPath, topicStats]);
+  }, [datatypes, topic, topicPath.length, topicRosPath, topicStats]);
 
   const structures = useMemo(() => messagePathStructures(datatypes), [datatypes]);
 

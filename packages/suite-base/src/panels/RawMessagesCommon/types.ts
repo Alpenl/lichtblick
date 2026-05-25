@@ -156,7 +156,7 @@ export type SharedConfig = {
 };
 
 export type TopicHealthIssue = {
-  status: "missing" | "empty";
+  status: "missing" | "unsupported" | "empty";
   topicName: string;
   message: string;
 };
