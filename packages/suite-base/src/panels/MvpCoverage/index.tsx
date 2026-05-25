@@ -6,6 +6,7 @@ import { useEffect, useMemo } from "react";
 import { makeStyles } from "tss-react/mui";
 
 import { useDataSourceInfo } from "@lichtblick/suite-base/PanelAPI";
+import CopyButton from "@lichtblick/suite-base/components/CopyButton";
 import {
   MessagePipelineContext,
   useMessagePipeline,
@@ -93,6 +94,93 @@ function stageSummary(stage: MvpStage): string {
   return "Pipeline C";
 }
 
+function describeBlockedSurface(surface: {
+  missingTopics: readonly string[];
+  invalidTopics: readonly string[];
+  emptyTopics: readonly string[];
+}): string {
+  const details: string[] = [];
+  if (surface.missingTopics.length > 0) {
+    details.push(`missing ${surface.missingTopics.join(", ")}`);
+  }
+  if (surface.invalidTopics.length > 0) {
+    details.push(`invalid ${surface.invalidTopics.join(", ")}`);
+  }
+  if (surface.emptyTopics.length > 0) {
+    details.push(`empty ${surface.emptyTopics.join(", ")}`);
+  }
+  return details.join(" · ");
+}
+
+function appendCueSheetSection(lines: string[], title: string, entries: string[]): void {
+  if (entries.length === 0) {
+    return;
+  }
+
+  lines.push(title);
+  lines.push(...entries.map((entry) => `- ${entry}`));
+  lines.push("");
+}
+
+function buildDemoCueSheet(summary: ReturnType<typeof summarizeMvpCoverage>): string {
+  const lines = [
+    "MVP demo cue sheet",
+    `Demo readiness: ${summary.demoReadiness.reason}`,
+    `Coverage: ${summary.coverage.present} / ${summary.coverage.required} present, ${summary.coverage.withMessages} / ${summary.coverage.required} with messages`,
+  ];
+
+  for (const stage of ["A", "B", "C"] as const) {
+    const entry = summary.stageCoverage[stage];
+    lines.push(
+      `${entry.label}: ${entry.present} present, ${entry.withMessages} with messages, required ${entry.required}`,
+    );
+  }
+
+  const demoTimelineGroup = summary.timelineReadiness.groups.find(
+    (group) => group.label === "Milestone 1 demo",
+  );
+  if (demoTimelineGroup) {
+    lines.push(`Milestone 1 timeline: ${demoTimelineGroup.reason}`);
+  }
+  lines.push("");
+
+  if (summary.demoCues.recommendedWindow) {
+    lines.push(
+      `Recommended segment: ${formatTimeRaw(summary.demoCues.recommendedWindow.start)} -> ${formatTimeRaw(summary.demoCues.recommendedWindow.end)} (${formatDuration(summary.demoCues.recommendedWindow.duration)})`,
+    );
+    lines.push("Checkpoints");
+    lines.push(
+      ...summary.demoCues.checkpoints.map(
+        (cue) => `- ${cue.label}: ${cue.focusLabel} at ${formatTimeRaw(cue.time)}`,
+      ),
+    );
+    lines.push("");
+  } else {
+    lines.push(`Cue guidance: ${summary.demoCues.reason}`);
+    lines.push("");
+  }
+
+  appendCueSheetSection(
+    lines,
+    "Shared playback windows",
+    summary.timelineReadiness.groups.map((group) => `${group.label}: ${group.reason}`),
+  );
+  appendCueSheetSection(
+    lines,
+    "Critical sync risks",
+    summary.criticalWarnings.map((warning) => `${warning.label}: ${warning.reason}`),
+  );
+  appendCueSheetSection(
+    lines,
+    "Blocked demo surfaces",
+    summary.layoutReadiness.blockedSurfaces.map(
+      (surface) => `${surface.label}: ${describeBlockedSurface(surface)}`,
+    ),
+  );
+
+  return lines.join("\n").trimEnd();
+}
+
 function MvpCoveragePanel(): React.JSX.Element {
   const { classes } = useStyles();
   const { topics, startTime } = useDataSourceInfo();
@@ -105,6 +193,7 @@ function MvpCoveragePanel(): React.JSX.Element {
     () => (["A", "B", "C"] as const).map((stage) => summary.stageCoverage[stage]),
     [summary.stageCoverage],
   );
+  const demoCueSheet = useMemo(() => buildDemoCueSheet(summary), [summary]);
   const sharedCueState = useMemo<MvpCoverageSharedState>(
     () => ({
       demoCues: {
@@ -199,7 +288,12 @@ function MvpCoveragePanel(): React.JSX.Element {
         </Stack>
 
         <Stack className={classes.card} gap={1}>
-          <Typography variant="subtitle2">Demo cue sheet</Typography>
+          <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1}>
+            <Typography variant="subtitle2">Demo cue sheet</Typography>
+            <CopyButton size="small" getText={() => demoCueSheet}>
+              Copy demo cue sheet
+            </CopyButton>
+          </Stack>
           {summary.demoCues.ready && summary.demoCues.recommendedWindow ? (
             <>
               <Typography variant="caption" color="text.secondary">
@@ -261,22 +355,11 @@ function MvpCoveragePanel(): React.JSX.Element {
             title="Blocked demo surfaces"
             emptyText="All default demo surfaces have the required topics."
             items={summary.layoutReadiness.blockedSurfaces.map((surface) => {
-              const details: string[] = [];
-              if (surface.missingTopics.length > 0) {
-                details.push(`missing ${surface.missingTopics.join(", ")}`);
-              }
-              if (surface.invalidTopics.length > 0) {
-                details.push(`invalid ${surface.invalidTopics.join(", ")}`);
-              }
-              if (surface.emptyTopics.length > 0) {
-                details.push(`empty ${surface.emptyTopics.join(", ")}`);
-              }
-
               return (
                 <Stack key={surface.label} gap={0.25}>
                   <Typography variant="body2">{surface.label}</Typography>
                   <Typography variant="caption" color="text.secondary">
-                    {details.join(" · ")}
+                    {describeBlockedSurface(surface)}
                   </Typography>
                 </Stack>
               );

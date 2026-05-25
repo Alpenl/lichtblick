@@ -14,6 +14,7 @@ import {
 } from "@lichtblick/suite-base/context/CurrentLayoutContext";
 import type { Topic } from "@lichtblick/suite-base/players/types";
 import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
+import clipboard from "@lichtblick/suite-base/util/clipboard";
 
 import MvpCoveragePanel from "./index";
 
@@ -25,6 +26,10 @@ jest.mock("@lichtblick/suite-base/components/Panel", () => ({
 jest.mock("@lichtblick/suite-base/components/PanelToolbar", () => ({
   __esModule: true,
   default: () => <div data-testid="panel-toolbar" />,
+}));
+
+jest.mock("@lichtblick/suite-base/util/clipboard", () => ({
+  copy: jest.fn().mockResolvedValue(undefined),
 }));
 
 const FULL_MVP_TOPICS: Topic[] = [
@@ -77,6 +82,10 @@ function renderMvpCoverage(
 }
 
 describe("MvpCoveragePanel", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
   it("shows missing coverage summary when required topics are absent", async () => {
     renderMvpCoverage({
       topics: [{ name: "/tf", schemaName: "foxglove.FrameTransform" }],
@@ -271,5 +280,35 @@ describe("MvpCoveragePanel", () => {
 
     expect(pausePlayback).toHaveBeenCalledTimes(1);
     expect(seekPlayback).toHaveBeenCalledWith({ sec: 15, nsec: 0 });
+  });
+
+  it("copies a ready demo cue sheet for milestone 1 walkthroughs", async () => {
+    const user = userEvent.setup();
+
+    renderMvpCoverage({
+      topics: FULL_MVP_TOPICS,
+      topicStats: FULL_MVP_TOPIC_STATS,
+      activeData: {
+        startTime: { sec: 1, nsec: 0 },
+        currentTime: { sec: 1, nsec: 0 },
+        endTime: { sec: 2, nsec: 0 },
+      },
+    });
+
+    await user.click(await screen.findByRole("button", { name: "Copy demo cue sheet" }));
+
+    expect(clipboard.copy).toHaveBeenCalledTimes(1);
+    const cueSheet = (clipboard.copy as jest.Mock).mock.calls[0]?.[0] as string;
+    expect(cueSheet).toContain("MVP demo cue sheet");
+    expect(cueSheet).toContain("Demo readiness: Ready for milestone 1 demo");
+    expect(cueSheet).toContain("Coverage: 15 / 15 present, 15 / 15 with messages");
+    expect(cueSheet).toContain("Pipeline A: 5 present, 5 with messages, required 5");
+    expect(cueSheet).toContain("Pipeline B: 7 present, 7 with messages, required 7");
+    expect(cueSheet).toContain("Pipeline C: 3 present, 3 with messages, required 3");
+    expect(cueSheet).toContain("Milestone 1 timeline: Shared window 10.000000000 -> 20.000000000 (0:00:10.000)");
+    expect(cueSheet).toContain("Recommended segment: 10.000000000 -> 20.000000000 (0:00:10.000)");
+    expect(cueSheet).toContain("- Segment start: Vision bundle at 10.000000000");
+    expect(cueSheet).toContain("- Segment midpoint: Comparison bundle at 15.000000000");
+    expect(cueSheet).toContain("- Segment end: Inspection bundle at 20.000000000");
   });
 });
