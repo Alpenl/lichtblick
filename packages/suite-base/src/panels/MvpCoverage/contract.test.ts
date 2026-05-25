@@ -141,6 +141,10 @@ describe("summarizeMvpCoverage", () => {
           missingTopics: ["/human/smplx/mesh"],
         }),
         expect.objectContaining({
+          label: "Inspection / SMPL-X Keypoints",
+          missingTopics: ["/human/smplx/keypoints"],
+        }),
+        expect.objectContaining({
           label: "Inspection / Object Pose",
           missingTopics: ["/object/main/pose"],
         }),

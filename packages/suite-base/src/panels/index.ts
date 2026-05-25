@@ -114,6 +114,13 @@ export const getBuiltin: (t: TFunction<"panels">) => PanelInfo[] = (t) => [
     module: async () => await import("./SmplxMesh"),
   },
   {
+    title: "SMPL-X Keypoints",
+    type: "SmplxKeypoints",
+    description: "Summarize the latest SMPL-X keypoint pose array and surface inspection health issues.",
+    thumbnail: parametersThumbnail,
+    module: async () => await import("./SmplxKeypoints"),
+  },
+  {
     title: "Object Pose",
     type: "ObjectPose",
     description: "Summarize the latest object pose payload and surface inspection health issues.",
