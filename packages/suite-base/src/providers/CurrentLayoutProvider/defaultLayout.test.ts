@@ -22,6 +22,7 @@ describe("defaultLayout", () => {
         expect.stringMatching(/^3D!/),
         expect.stringMatching(/^Image!/),
         expect.stringMatching(/^SmplxParameters!/),
+        expect.stringMatching(/^SmplxMesh!/),
         expect.stringMatching(/^ObjectPose!/),
         expect.stringMatching(/^ObjectMesh!/),
         expect.stringMatching(/^RobotJointStates!/),
@@ -66,6 +67,10 @@ describe("defaultLayout", () => {
       topicPath: "/human/smplx/parameters",
       expectedSchemaName: "genrobot.SmplxParameters",
     });
+    expect(defaultLayout.configById["SmplxMesh!mesh"]).toMatchObject({
+      topicPath: "/human/smplx/mesh",
+      expectedSchemaName: "foxglove.SceneUpdate",
+    });
     expect(defaultLayout.configById["ObjectPose!object"]).toMatchObject({
       topicPath: "/object/main/pose",
       expectedSchemaName: "foxglove.PoseInFrame",
@@ -87,6 +92,7 @@ describe("defaultLayout", () => {
       activeTabIdx: 0,
       tabs: [
         { title: "SMPL-X Parameters", layout: "SmplxParameters!smplx" },
+        { title: "SMPL-X Mesh", layout: "SmplxMesh!mesh" },
         { title: "Object Pose", layout: "ObjectPose!object" },
         { title: "Object Mesh", layout: "ObjectMesh!mesh" },
         { title: "Robot Joint States", layout: "RobotJointStates!robot" },

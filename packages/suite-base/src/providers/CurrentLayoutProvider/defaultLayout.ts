@@ -159,6 +159,11 @@ export const defaultLayout: LayoutData =
         expectedSchemaName: "genrobot.SmplxParameters",
         lichtblickPanelTitle: "SMPL-X Parameters",
       },
+      "SmplxMesh!mesh": {
+        topicPath: "/human/smplx/mesh",
+        expectedSchemaName: "foxglove.SceneUpdate",
+        lichtblickPanelTitle: "SMPL-X Mesh",
+      },
       "ObjectPose!object": {
         topicPath: "/object/main/pose",
         expectedSchemaName: "foxglove.PoseInFrame",
@@ -186,6 +191,10 @@ export const defaultLayout: LayoutData =
           {
             title: "SMPL-X Parameters",
             layout: "SmplxParameters!smplx",
+          },
+          {
+            title: "SMPL-X Mesh",
+            layout: "SmplxMesh!mesh",
           },
           {
             title: "Object Pose",

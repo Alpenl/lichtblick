@@ -240,6 +240,10 @@ const MVP_LAYOUT_SURFACES = [
     topics: ["/human/smplx/parameters"],
   },
   {
+    label: "Inspection / SMPL-X Mesh",
+    topics: ["/human/smplx/mesh"],
+  },
+  {
     label: "Inspection / Object Pose",
     topics: ["/object/main/pose"],
   },
@@ -285,6 +289,7 @@ const MVP_TIMELINE_GROUPS = [
     label: "Inspection bundle",
     topics: [
       "/human/smplx/parameters",
+      "/human/smplx/mesh",
       "/object/main/pose",
       "/object/main/mesh",
       "/robot/dexhand/joint_states",
