@@ -103,14 +103,21 @@ describe("SmplxParametersPanel", () => {
     });
 
     expect(await screen.findByText("SMPL-X parameter summary")).toBeInTheDocument();
-    expect(screen.getByText("Translation")).toBeInTheDocument();
-    expect(screen.getByText("0.100, 0.200, 0.300")).toBeInTheDocument();
-    expect(screen.getByText("Shape betas")).toBeInTheDocument();
+    expect(screen.getAllByText("Translation").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("0.100, 0.200, 0.300").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Shape betas").length).toBeGreaterThan(0);
     expect(screen.getByText("10 values")).toBeInTheDocument();
-    expect(screen.getByText("Expression")).toBeInTheDocument();
+    expect(screen.getAllByText("Expression").length).toBeGreaterThan(0);
     expect(screen.getByText("2 values")).toBeInTheDocument();
     expect(screen.getByText("model_type")).toBeInTheDocument();
     expect(screen.getByText("smplx")).toBeInTheDocument();
+    expect(screen.getByText("Parameter block preview")).toBeInTheDocument();
+    expect(screen.getByText("Block")).toBeInTheDocument();
+    expect(screen.getByText("Count")).toBeInTheDocument();
+    expect(screen.getByText("Values")).toBeInTheDocument();
+    expect(screen.getAllByText("Translation").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Global orientation").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Body pose").length).toBeGreaterThan(0);
 
     await user.click(screen.getByRole("button", { name: "Open raw payload" }));
 
@@ -155,5 +162,30 @@ describe("SmplxParametersPanel", () => {
     });
 
     expect(await screen.findByText("Waiting for next SMPL-X message…")).toBeInTheDocument();
+  });
+
+  it("surfaces a warning when key SMPL-X vectors use unexpected sizes", async () => {
+    renderPanel({
+      messages: [
+        {
+          topic: "/human/smplx/parameters",
+          schemaName: "genrobot.SmplxParameters",
+          receiveTime: { sec: 12, nsec: 345000000 },
+          sizeInBytes: 128,
+          message: {
+            transl: [0.1, 0.2],
+            global_orient: [0.01, 0.02, 0.03, 0.04],
+            left_hand_pose: [0, 1, 2, 3, 4, 5],
+            right_hand_pose: [0, 1, 2],
+          },
+        },
+      ],
+      topicStats: new Map([["/human/smplx/parameters", { numMessages: 1 }]]),
+    });
+
+    expect(await screen.findByText("SMPL-X vectors use unexpected sizes.")).toBeInTheDocument();
+    expect(
+      screen.getByText("transl=2, global_orient=4, left_hand_pose=6, right_hand_pose=3"),
+    ).toBeInTheDocument();
   });
 });

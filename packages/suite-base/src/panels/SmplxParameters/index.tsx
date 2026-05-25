@@ -50,6 +50,24 @@ const PRIORITY_FIELDS = [
   "model_type",
 ] as const;
 
+const PREVIEW_BLOCK_KEYS = [
+  "transl",
+  "global_orient",
+  "body_pose",
+  "left_hand_pose",
+  "right_hand_pose",
+  "betas",
+  "expression",
+] as const;
+
+const EXPECTED_VECTOR_SIZES = {
+  transl: 3,
+  global_orient: 3,
+  jaw_pose: 3,
+  leye_pose: 3,
+  reye_pose: 3,
+} as const;
+
 const useStyles = makeStyles()((theme) => ({
   body: {
     overflowY: "auto",
@@ -65,6 +83,21 @@ const useStyles = makeStyles()((theme) => ({
     gridTemplateColumns: "minmax(0, 160px) minmax(0, 1fr)",
     gap: theme.spacing(1.5),
     alignItems: "start",
+  },
+  previewHeader: {
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1.3fr) minmax(0, 90px) minmax(0, 1.7fr)",
+    gap: theme.spacing(1),
+    alignItems: "center",
+  },
+  previewRow: {
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1.3fr) minmax(0, 90px) minmax(0, 1.7fr)",
+    gap: theme.spacing(1),
+    alignItems: "center",
+    paddingTop: theme.spacing(0.5),
+    paddingBottom: theme.spacing(0.5),
+    borderTop: `1px solid ${theme.palette.divider}`,
   },
 }));
 
@@ -86,12 +119,32 @@ type SummaryEntry = {
   preview?: string;
 };
 
+type ParameterPreviewRow = {
+  key: string;
+  label: string;
+  count: string;
+  values: string;
+};
+
+type VectorSizeIssue = {
+  summary: string;
+  details: string;
+};
+
 function selectTopicStats(ctx: MessagePipelineContext) {
   return ctx.playerState.activeData?.topicStats ?? EMPTY_TOPIC_STATS;
 }
 
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
+}
+
+function isNumericArray(value: unknown): value is number[] {
+  return Array.isArray(value) && value.every(isFiniteNumber);
+}
+
+function formatNumericPreview(values: number[]): string {
+  return values.slice(0, 3).map((item) => item.toFixed(3)).join(", ");
 }
 
 function summarizeValue(key: string, value: unknown): SummaryEntry | undefined {
@@ -101,12 +154,12 @@ function summarizeValue(key: string, value: unknown): SummaryEntry | undefined {
 
   const label = FIELD_LABELS[key as keyof typeof FIELD_LABELS] ?? key;
 
-  if (Array.isArray(value) && value.every(isFiniteNumber)) {
+  if (isNumericArray(value)) {
     return {
       key,
       label,
       value: `${value.length} values`,
-      preview: value.slice(0, 3).map((item) => item.toFixed(3)).join(", "),
+      preview: formatNumericPreview(value),
     };
   }
 
@@ -153,6 +206,55 @@ function summarizeMessage(message: Record<string, unknown>): SummaryEntry[] {
     .filter((entry): entry is SummaryEntry => entry != undefined);
 }
 
+function buildParameterPreviewRows(message: Record<string, unknown>): ParameterPreviewRow[] {
+  return PREVIEW_BLOCK_KEYS.flatMap((key) => {
+    const value = message[key];
+    if (!isNumericArray(value)) {
+      return [];
+    }
+
+    return [
+      {
+        key,
+        label: FIELD_LABELS[key as keyof typeof FIELD_LABELS] ?? key,
+        count: `${value.length}`,
+        values: formatNumericPreview(value),
+      },
+    ];
+  });
+}
+
+function buildVectorSizeIssue(message: Record<string, unknown>): VectorSizeIssue | undefined {
+  const problems: string[] = [];
+
+  for (const [key, expectedSize] of Object.entries(EXPECTED_VECTOR_SIZES)) {
+    const value = message[key];
+    if (isNumericArray(value) && value.length !== expectedSize) {
+      problems.push(`${key}=${value.length}`);
+    }
+  }
+
+  const leftHandPose = message.left_hand_pose;
+  const rightHandPose = message.right_hand_pose;
+  if (
+    isNumericArray(leftHandPose) &&
+    isNumericArray(rightHandPose) &&
+    leftHandPose.length !== rightHandPose.length
+  ) {
+    problems.push(`left_hand_pose=${leftHandPose.length}`);
+    problems.push(`right_hand_pose=${rightHandPose.length}`);
+  }
+
+  if (problems.length === 0) {
+    return undefined;
+  }
+
+  return {
+    summary: "SMPL-X vectors use unexpected sizes.",
+    details: problems.join(", "),
+  };
+}
+
 function SmplxParametersPanel(_props: SmplxParametersPanelProps): React.JSX.Element {
   const { classes } = useStyles();
   const { openSiblingPanel } = usePanelContext();
@@ -189,6 +291,20 @@ function SmplxParametersPanel(_props: SmplxParametersPanelProps): React.JSX.Elem
       return [];
     }
     return summarizeMessage(payload as Record<string, unknown>);
+  }, [latestMessage]);
+  const parameterPreviewRows = useMemo(() => {
+    const payload = latestMessage?.message;
+    if (payload == undefined || typeof payload !== "object" || Array.isArray(payload)) {
+      return [];
+    }
+    return buildParameterPreviewRows(payload as Record<string, unknown>);
+  }, [latestMessage]);
+  const vectorSizeIssue = useMemo(() => {
+    const payload = latestMessage?.message;
+    if (payload == undefined || typeof payload !== "object" || Array.isArray(payload)) {
+      return undefined;
+    }
+    return buildVectorSizeIssue(payload as Record<string, unknown>);
   }, [latestMessage]);
 
   const openRawPayload = useCallback(() => {
@@ -267,6 +383,44 @@ function SmplxParametersPanel(_props: SmplxParametersPanelProps): React.JSX.Elem
             </div>
           ))}
         </Stack>
+
+        {(vectorSizeIssue || parameterPreviewRows.length > 0) && (
+          <Stack className={classes.card} gap={1}>
+            <Typography variant="subtitle2">Parameter block preview</Typography>
+            {vectorSizeIssue ? (
+              <Stack gap={0.25}>
+                <Typography variant="body2" color="warning.main">
+                  {vectorSizeIssue.summary}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {vectorSizeIssue.details}
+                </Typography>
+              </Stack>
+            ) : undefined}
+            {parameterPreviewRows.length > 0 ? (
+              <>
+                <div className={classes.previewHeader}>
+                  <Typography variant="caption" color="text.secondary">
+                    Block
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    Count
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    Values
+                  </Typography>
+                </div>
+                {parameterPreviewRows.map((row) => (
+                  <div key={row.key} className={classes.previewRow}>
+                    <Typography variant="body2">{row.label}</Typography>
+                    <Typography variant="body2">{row.count}</Typography>
+                    <Typography variant="body2">{row.values}</Typography>
+                  </div>
+                ))}
+              </>
+            ) : undefined}
+          </Stack>
+        )}
       </Stack>
     </>
   );
