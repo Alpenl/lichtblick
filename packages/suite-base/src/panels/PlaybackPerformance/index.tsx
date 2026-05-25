@@ -48,6 +48,10 @@ type PlaybackPerformanceItemProps = {
   label: React.ReactNode;
 };
 
+type PlaybackPerformancePoint = SparklinePoint & {
+  playbackTime: Time;
+};
+
 function PlaybackPerformanceItem(props: PlaybackPerformanceItemProps): ReactElement {
   return (
     <Stack direction="row" alignItems="center" gap={1}>
@@ -96,14 +100,14 @@ function formatMemorySummary(currentBytes: number, peakBytes: number): string {
 }
 
 function formatRuntimeExtremaValue(
-  point: SparklinePoint | undefined,
+  point: PlaybackPerformancePoint | undefined,
   decimalPlaces: number,
   suffix: string,
 ): string | undefined {
   if (!point) {
     return undefined;
   }
-  return `${point.value.toFixed(decimalPlaces)}${suffix}`;
+  return `${point.value.toFixed(decimalPlaces)}${suffix} at ${formatTimeRaw(point.playbackTime)}`;
 }
 
 type UnconnectedPlaybackPerformanceProps = Immutable<{
@@ -133,10 +137,10 @@ export function UnconnectedPlaybackPerformance({
   }
 
   const perfPoints = React.useRef<{
-    speed: SparklinePoint[];
-    framerate: SparklinePoint[];
-    bagTimeMs: SparklinePoint[];
-    megabitsPerSecond: SparklinePoint[];
+    speed: PlaybackPerformancePoint[];
+    framerate: PlaybackPerformancePoint[];
+    bagTimeMs: PlaybackPerformancePoint[];
+    megabitsPerSecond: PlaybackPerformancePoint[];
   }>({
     speed: [],
     framerate: [],
@@ -160,15 +164,31 @@ export function UnconnectedPlaybackPerformance({
       const elapsedPlayerTime =
         toSec(subtractTimes(activeData.currentTime, lastPlaybackInfo.activeData.currentTime)) *
         1000;
-      perfPoints.current.speed.push({ value: elapsedPlayerTime / renderTimeMs, timestamp });
-      perfPoints.current.framerate.push({ value: 1000 / renderTimeMs, timestamp });
-      perfPoints.current.bagTimeMs.push({ value: elapsedPlayerTime, timestamp });
+      perfPoints.current.speed.push({
+        value: elapsedPlayerTime / renderTimeMs,
+        timestamp,
+        playbackTime: activeData.currentTime,
+      });
+      perfPoints.current.framerate.push({
+        value: 1000 / renderTimeMs,
+        timestamp,
+        playbackTime: activeData.currentTime,
+      });
+      perfPoints.current.bagTimeMs.push({
+        value: elapsedPlayerTime,
+        timestamp,
+        playbackTime: activeData.currentTime,
+      });
     }
     const newBytesReceived =
       activeData.totalBytesReceived - lastPlaybackInfo.activeData.totalBytesReceived;
     const newMegabitsReceived = (8 * newBytesReceived) / 1e6;
     const megabitsPerSecond = newMegabitsReceived / (renderTimeMs / 1000);
-    perfPoints.current.megabitsPerSecond.push({ value: megabitsPerSecond, timestamp });
+    perfPoints.current.megabitsPerSecond.push({
+      value: megabitsPerSecond,
+      timestamp,
+      playbackTime: activeData.currentTime,
+    });
     for (const points of Object.values(perfPoints.current)) {
       while (points[0] && points[0].timestamp < timestamp - TIME_RANGE) {
         points.shift();
@@ -209,21 +229,25 @@ export function UnconnectedPlaybackPerformance({
     return [
       {
         label: "Slowest realtime",
+        playbackTime: slowestRealtime?.playbackTime,
         value: formatRuntimeExtremaValue(slowestRealtime, 2, "× realtime"),
       },
       {
         label: "Lowest fps",
+        playbackTime: lowestFramerate?.playbackTime,
         value: formatRuntimeExtremaValue(lowestFramerate, 1, " fps"),
       },
       {
         label: "Largest bag frame",
+        playbackTime: largestBagFrame?.playbackTime,
         value: formatRuntimeExtremaValue(largestBagFrame, 0, " ms"),
       },
       {
         label: "Highest throughput",
+        playbackTime: highestThroughput?.playbackTime,
         value: formatRuntimeExtremaValue(highestThroughput, 1, " Mbps"),
       },
-    ].flatMap((entry) => (entry.value ? [entry] : []));
+    ].flatMap((entry) => (entry.value && entry.playbackTime ? [entry] : []));
   }, [activeData, timestamp]);
 
   return (
@@ -328,10 +352,26 @@ export function UnconnectedPlaybackPerformance({
             <Typography variant="subtitle2">Runtime extrema</Typography>
             {runtimeExtremaEntries.map((entry) => (
               <Stack key={entry.label} gap={0.25}>
-                <Typography variant="body2">{entry.label}</Typography>
-                <Typography variant="caption" color="text.secondary">
-                  {entry.value}
-                </Typography>
+                <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1}>
+                  <Stack gap={0.25}>
+                    <Typography variant="body2">{entry.label}</Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {entry.value}
+                    </Typography>
+                  </Stack>
+                  {seekPlayback ? (
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      onClick={() => {
+                        pausePlayback?.();
+                        seekPlayback(entry.playbackTime);
+                      }}
+                    >
+                      {`Jump to ${entry.label.toLowerCase()}`}
+                    </Button>
+                  ) : undefined}
+                </Stack>
               </Stack>
             ))}
           </Stack>

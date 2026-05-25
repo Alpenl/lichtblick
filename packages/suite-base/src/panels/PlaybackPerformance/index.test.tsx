@@ -131,6 +131,8 @@ describe("PlaybackPerformance", () => {
   });
 
   it("summarizes runtime extrema across playback updates", async () => {
+    const pausePlayback = jest.fn();
+    const seekPlayback = jest.fn();
     const { rerender } = render(
       <UnconnectedPlaybackPerformance
         timestamp={1000}
@@ -144,6 +146,8 @@ describe("PlaybackPerformance", () => {
           totalBytesReceived: 0,
           messages: [],
         }}
+        pausePlayback={pausePlayback}
+        seekPlayback={seekPlayback}
       />,
     );
 
@@ -160,6 +164,8 @@ describe("PlaybackPerformance", () => {
           totalBytesReceived: 1_000_000,
           messages: [],
         }}
+        pausePlayback={pausePlayback}
+        seekPlayback={seekPlayback}
       />,
     );
 
@@ -176,6 +182,8 @@ describe("PlaybackPerformance", () => {
           totalBytesReceived: 1_250_000,
           messages: [],
         }}
+        pausePlayback={pausePlayback}
+        seekPlayback={seekPlayback}
       />,
     );
 
@@ -188,13 +196,18 @@ describe("PlaybackPerformance", () => {
 
     const runtimeExtrema = within(runtimeExtremaSection!);
     expect(runtimeExtrema.getByText("Slowest realtime")).toBeInTheDocument();
-    expect(runtimeExtrema.getByText("0.50× realtime")).toBeInTheDocument();
+    expect(runtimeExtrema.getByText("0.50× realtime at 12.000000000")).toBeInTheDocument();
     expect(runtimeExtrema.getByText("Lowest fps")).toBeInTheDocument();
-    expect(runtimeExtrema.getByText("0.5 fps")).toBeInTheDocument();
+    expect(runtimeExtrema.getByText("0.5 fps at 12.000000000")).toBeInTheDocument();
     expect(runtimeExtrema.getByText("Largest bag frame")).toBeInTheDocument();
-    expect(runtimeExtrema.getByText("1000 ms")).toBeInTheDocument();
+    expect(runtimeExtrema.getByText("1000 ms at 11.000000000")).toBeInTheDocument();
     expect(runtimeExtrema.getByText("Highest throughput")).toBeInTheDocument();
-    expect(runtimeExtrema.getByText("8.0 Mbps")).toBeInTheDocument();
+    expect(runtimeExtrema.getByText("8.0 Mbps at 11.000000000")).toBeInTheDocument();
+
+    await userEvent.setup().click(runtimeExtrema.getByRole("button", { name: "Jump to slowest realtime" }));
+
+    expect(pausePlayback).toHaveBeenCalledTimes(1);
+    expect(seekPlayback).toHaveBeenCalledWith({ sec: 12, nsec: 0 });
   });
 
   it("renders the shared MVP demo window and cue checkpoints from MvpCoverage state", async () => {
