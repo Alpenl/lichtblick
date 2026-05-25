@@ -115,6 +115,13 @@ export const getBuiltin: (t: TFunction<"panels">) => PanelInfo[] = (t) => [
     module: async () => await import("./FixedCameraVideo"),
   },
   {
+    title: "EgoView Video",
+    type: "EgoViewVideo",
+    description: "Summarize the latest EgoView video payload and surface inspection health issues.",
+    thumbnail: parametersThumbnail,
+    module: async () => await import("./EgoViewVideo"),
+  },
+  {
     title: "Depth Image",
     type: "DepthImage",
     description:

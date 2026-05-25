@@ -23,6 +23,7 @@ describe("defaultLayout", () => {
         expect.stringMatching(/^Image!/),
         expect.stringMatching(/^FixedCameraCalibration!/),
         expect.stringMatching(/^FixedCameraVideo!/),
+        expect.stringMatching(/^EgoViewVideo!/),
         expect.stringMatching(/^DepthImage!/),
         expect.stringMatching(/^SmplxParameters!/),
         expect.stringMatching(/^SmplxMesh!/),
@@ -80,6 +81,10 @@ describe("defaultLayout", () => {
       calibrationTopicPath: "/mvp/camera/fixed/camera_info",
       calibrationExpectedSchemaName: "foxglove.CameraCalibration",
     });
+    expect(defaultLayout.configById["EgoViewVideo!egoview"]).toMatchObject({
+      topicPath: "/mvp/camera/egoview/compressed",
+      expectedSchemaName: "foxglove.CompressedImage",
+    });
     expect(defaultLayout.configById["DepthImage!depth"]).toMatchObject({
       topicPath: "/mvp/camera/fixed/depth",
       expectedSchemaName: "foxglove.RawImage",
@@ -132,6 +137,7 @@ describe("defaultLayout", () => {
       tabs: [
         { title: "Fixed Camera Calibration", layout: "FixedCameraCalibration!fixed" },
         { title: "Fixed Camera Video", layout: "FixedCameraVideo!fixed" },
+        { title: "EgoView Video", layout: "EgoViewVideo!egoview" },
         { title: "Depth Image", layout: "DepthImage!depth" },
         { title: "SMPL-X Parameters", layout: "SmplxParameters!smplx" },
         { title: "SMPL-X Mesh", layout: "SmplxMesh!mesh" },

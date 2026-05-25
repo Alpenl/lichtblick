@@ -166,6 +166,11 @@ export const defaultLayout: LayoutData =
         calibrationExpectedSchemaName: "foxglove.CameraCalibration",
         lichtblickPanelTitle: "Fixed Camera Video",
       },
+      "EgoViewVideo!egoview": {
+        topicPath: "/mvp/camera/egoview/compressed",
+        expectedSchemaName: "foxglove.CompressedImage",
+        lichtblickPanelTitle: "EgoView Video",
+      },
       "DepthImage!depth": {
         topicPath: "/mvp/camera/fixed/depth",
         expectedSchemaName: "foxglove.RawImage",
@@ -234,6 +239,10 @@ export const defaultLayout: LayoutData =
           {
             title: "Fixed Camera Video",
             layout: "FixedCameraVideo!fixed",
+          },
+          {
+            title: "EgoView Video",
+            layout: "EgoViewVideo!egoview",
           },
           {
             title: "Depth Image",

@@ -93,6 +93,7 @@ describe("MvpCoveragePanel", () => {
     expect(screen.getByText("Fixed camera video · expected foxglove.CompressedImage")).toBeInTheDocument();
     expect(screen.getByText(/Inspection \/ Fixed Camera Calibration/)).toBeInTheDocument();
     expect(screen.getByText(/Inspection \/ Fixed Camera Video/)).toBeInTheDocument();
+    expect(screen.getByText(/Inspection \/ EgoView Video/)).toBeInTheDocument();
     expect(screen.getByText(/Inspection \/ Depth Image/)).toBeInTheDocument();
   });
 

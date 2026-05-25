@@ -149,6 +149,19 @@ describe("getBuiltin", () => {
     );
   });
 
+  it("registers the EgoView video summary panel in the built-in catalog", () => {
+    const t = ((key: string) => key) as unknown as TFunction<"panels">;
+
+    expect(getBuiltin(t)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          title: "EgoView Video",
+          type: "EgoViewVideo",
+        }),
+      ]),
+    );
+  });
+
   it("registers the depth image summary panel in the built-in catalog", () => {
     const t = ((key: string) => key) as unknown as TFunction<"panels">;
 

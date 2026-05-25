@@ -208,6 +208,23 @@ describe("summarizeMvpCoverage", () => {
     );
   });
 
+  it("marks the EgoView video inspection surface blocked when the EgoView topic is missing", () => {
+    const result = summarizeMvpCoverage([
+      { name: "/mvp/camera/fixed/compressed", schemaName: "foxglove.CompressedImage" },
+      { name: "/mvp/camera/fixed/camera_info", schemaName: "foxglove.CameraCalibration" },
+      { name: "/tf", schemaName: "foxglove.FrameTransform" },
+    ]);
+
+    expect(result.layoutReadiness.blockedSurfaces).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          label: "Inspection / EgoView Video",
+          missingTopics: ["/mvp/camera/egoview/compressed"],
+        }),
+      ]),
+    );
+  });
+
   it("marks the depth image inspection surface blocked when the depth topic is missing", () => {
     const result = summarizeMvpCoverage([
       { name: "/mvp/camera/fixed/compressed", schemaName: "foxglove.CompressedImage" },
