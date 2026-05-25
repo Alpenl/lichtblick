@@ -140,41 +140,65 @@ function UnconnectedPlaybackPerformance({
     <Stack flex="auto">
       <PanelToolbar />
       <Stack flex="auto" justifyContent="center" gap={2} padding={1}>
-        {mvpCoverageState?.demoCues?.recommendedWindow ? (
+        {mvpCoverageState?.demoCues ? (
           <Stack gap={1} paddingBottom={1}>
             <Typography variant="subtitle2">MVP performance baseline</Typography>
-            <Typography variant="body2" color="text.secondary">
-              Observe recommended segment{" "}
-              {formatTimeRaw(mvpCoverageState.demoCues.recommendedWindow.start)} -&gt;{" "}
-              {formatTimeRaw(mvpCoverageState.demoCues.recommendedWindow.end)} (
-              {formatDuration(mvpCoverageState.demoCues.recommendedWindow.duration)})
-            </Typography>
-            {mvpCoverageState.demoCues.checkpoints.map((cue) => (
-              <Stack
-                key={cue.key}
-                direction="row"
-                justifyContent="space-between"
-                alignItems="center"
-                gap={1}
-              >
-                <Stack gap={0.25}>
-                  <Typography variant="body2">{cue.label}</Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    {cue.focusLabel} at {formatTimeRaw(cue.time)}
-                  </Typography>
-                </Stack>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  onClick={() => {
-                    pausePlayback?.();
-                    seekPlayback?.(cue.time);
-                  }}
-                >
-                  {`Jump to ${cue.label.toLowerCase()}`}
-                </Button>
+            {mvpCoverageState.demoCues.recommendedWindow ? (
+              <>
+                <Typography variant="body2" color="text.secondary">
+                  Observe recommended segment{" "}
+                  {formatTimeRaw(mvpCoverageState.demoCues.recommendedWindow.start)} -&gt;{" "}
+                  {formatTimeRaw(mvpCoverageState.demoCues.recommendedWindow.end)} (
+                  {formatDuration(mvpCoverageState.demoCues.recommendedWindow.duration)})
+                </Typography>
+                {mvpCoverageState.demoCues.checkpoints.map((cue) => (
+                  <Stack
+                    key={cue.key}
+                    direction="row"
+                    justifyContent="space-between"
+                    alignItems="center"
+                    gap={1}
+                  >
+                    <Stack gap={0.25}>
+                      <Typography variant="body2">{cue.label}</Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        {cue.focusLabel} at {formatTimeRaw(cue.time)}
+                      </Typography>
+                    </Stack>
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      onClick={() => {
+                        pausePlayback?.();
+                        seekPlayback?.(cue.time);
+                      }}
+                    >
+                      {`Jump to ${cue.label.toLowerCase()}`}
+                    </Button>
+                  </Stack>
+                ))}
+              </>
+            ) : (
+              <>
+                <Typography variant="body2">Cue guidance unavailable for this sample</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {mvpCoverageState.demoCues.reason}
+                </Typography>
+              </>
+            )}
+            {mvpCoverageState.criticalWarnings && mvpCoverageState.criticalWarnings.length > 0 ? (
+              <Stack gap={0.5}>
+                <Typography variant="subtitle2">Critical sync risks</Typography>
+                {mvpCoverageState.criticalWarnings.map((warning) => (
+                  <Stack key={warning.label} gap={0.25}>
+                    <Typography variant="body2">{warning.label}</Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {warning.reason}
+                    </Typography>
+                  </Stack>
+                ))}
               </Stack>
-            ))}
+            ) : undefined}
           </Stack>
         ) : undefined}
         <PlaybackPerformanceItem

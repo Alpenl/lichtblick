@@ -111,4 +111,64 @@ describe("PlaybackPerformance", () => {
     expect(pausePlayback).toHaveBeenCalledTimes(1);
     expect(seekPlayback).toHaveBeenCalledWith({ sec: 10, nsec: 0 });
   });
+
+  it("explains why MVP cue guidance is unavailable and surfaces critical sync risks", async () => {
+    render(
+      <MockCurrentLayoutProvider>
+        <SeedMvpCueState
+          sharedState={{
+            demoCues: {
+              ready: false,
+              reason: "Demo cue sheet will unlock after the milestone 1 overlap window is proven",
+              checkpoints: [],
+            },
+            criticalWarnings: [
+              {
+                label: "Fixed camera calibration",
+                reason:
+                  "empty /mvp/camera/fixed/camera_info blocks fixed camera and depth surfaces.",
+                topics: ["/mvp/camera/fixed/camera_info"],
+              },
+              {
+                label: "Unified TF tree",
+                reason: "empty /tf breaks the shared human/object/robot alignment.",
+                topics: ["/tf"],
+              },
+            ],
+          }}
+        />
+        <MockMessagePipelineProvider
+          activeData={{
+            startTime: { sec: 10, nsec: 0 },
+            currentTime: { sec: 12, nsec: 0 },
+            endTime: { sec: 20, nsec: 0 },
+            isPlaying: false,
+            speed: 1,
+            totalBytesReceived: 0,
+            messages: [],
+          }}
+        >
+          <PlaybackPerformance />
+        </MockMessagePipelineProvider>
+      </MockCurrentLayoutProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("MVP performance baseline")).toBeInTheDocument();
+    });
+
+    expect(screen.getByText("Cue guidance unavailable for this sample")).toBeInTheDocument();
+    expect(
+      screen.getByText("Demo cue sheet will unlock after the milestone 1 overlap window is proven"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Critical sync risks")).toBeInTheDocument();
+    expect(screen.getByText("Fixed camera calibration")).toBeInTheDocument();
+    expect(
+      screen.getByText("empty /mvp/camera/fixed/camera_info blocks fixed camera and depth surfaces."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Unified TF tree")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Jump to segment/i }),
+    ).not.toBeInTheDocument();
+  });
 });

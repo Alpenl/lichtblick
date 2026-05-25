@@ -12,8 +12,16 @@ export type MvpCoverageCheckpoint = {
   focusLabel: string;
 };
 
+export type MvpCoverageCriticalWarning = {
+  label: string;
+  reason: string;
+  topics: readonly string[];
+};
+
 export type MvpCoverageSharedState = {
   demoCues?: {
+    ready: boolean;
+    reason: string;
     recommendedWindow?: {
       start: Time;
       end: Time;
@@ -21,4 +29,5 @@ export type MvpCoverageSharedState = {
     };
     checkpoints: readonly MvpCoverageCheckpoint[];
   };
+  criticalWarnings?: readonly MvpCoverageCriticalWarning[];
 };

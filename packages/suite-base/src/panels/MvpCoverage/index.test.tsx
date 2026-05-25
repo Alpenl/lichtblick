@@ -189,9 +189,23 @@ describe("MvpCoveragePanel", () => {
   it("shows timing evidence gaps when shared playback windows cannot be proven", async () => {
     renderMvpCoverage({
       topics: FULL_MVP_TOPICS,
-      topicStats: new Map(FULL_MVP_TOPIC_STATS).set("/robot/dexhand/joint_states", {
-        numMessages: 3,
-      }),
+      topicStats: new Map([
+        ["/mvp/camera/fixed/compressed", { numMessages: 3, firstMessageTime: { sec: 10, nsec: 0 }, lastMessageTime: { sec: 20, nsec: 0 } }],
+        ["/mvp/camera/fixed/camera_info", { numMessages: 0, firstMessageTime: { sec: 10, nsec: 0 }, lastMessageTime: { sec: 20, nsec: 0 } }],
+        ["/mvp/camera/egoview/compressed", { numMessages: 3, firstMessageTime: { sec: 10, nsec: 0 }, lastMessageTime: { sec: 20, nsec: 0 } }],
+        ["/mvp/camera/fixed/depth", { numMessages: 3, firstMessageTime: { sec: 10, nsec: 0 }, lastMessageTime: { sec: 20, nsec: 0 } }],
+        ["/tf", { numMessages: 0, firstMessageTime: { sec: 10, nsec: 0 }, lastMessageTime: { sec: 20, nsec: 0 } }],
+        ["/human/smplx/parameters", { numMessages: 3, firstMessageTime: { sec: 10, nsec: 0 }, lastMessageTime: { sec: 20, nsec: 0 } }],
+        ["/human/smplx/mesh", { numMessages: 3, firstMessageTime: { sec: 10, nsec: 0 }, lastMessageTime: { sec: 20, nsec: 0 } }],
+        ["/human/smplx/keypoints", { numMessages: 3, firstMessageTime: { sec: 10, nsec: 0 }, lastMessageTime: { sec: 20, nsec: 0 } }],
+        ["/human/mano/left/mesh", { numMessages: 3, firstMessageTime: { sec: 10, nsec: 0 }, lastMessageTime: { sec: 20, nsec: 0 } }],
+        ["/human/mano/right/mesh", { numMessages: 3, firstMessageTime: { sec: 10, nsec: 0 }, lastMessageTime: { sec: 20, nsec: 0 } }],
+        ["/object/main/pose", { numMessages: 3, firstMessageTime: { sec: 10, nsec: 0 }, lastMessageTime: { sec: 20, nsec: 0 } }],
+        ["/object/main/mesh", { numMessages: 3, firstMessageTime: { sec: 10, nsec: 0 }, lastMessageTime: { sec: 20, nsec: 0 } }],
+        ["/robot/dexhand/joint_states", { numMessages: 3 }],
+        ["/robot/dexhand/mesh", { numMessages: 3, firstMessageTime: { sec: 10, nsec: 0 }, lastMessageTime: { sec: 20, nsec: 0 } }],
+        ["/robot/eef/pose", { numMessages: 3, firstMessageTime: { sec: 10, nsec: 0 }, lastMessageTime: { sec: 20, nsec: 0 } }],
+      ]),
       activeData: {
         startTime: { sec: 1, nsec: 0 },
         currentTime: { sec: 1, nsec: 0 },
@@ -204,8 +218,15 @@ describe("MvpCoveragePanel", () => {
     expect(screen.getAllByText(/Timing evidence missing/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/\/robot\/dexhand\/joint_states/).length).toBeGreaterThan(0);
     expect(screen.getByText("Demo cue sheet")).toBeInTheDocument();
-    expect(screen.getByText(/Demo cue sheet will unlock after the milestone 1 overlap window is proven/)).toBeInTheDocument();
-    expect(screen.getByTestId("mvp-shared-cue-state")).toHaveTextContent("{}");
+    expect(
+      screen.getAllByText(/Demo cue sheet will unlock after the milestone 1 overlap window is proven/)
+        .length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByTestId("mvp-shared-cue-state")).toHaveTextContent(
+      '"reason":"Demo cue sheet will unlock after the milestone 1 overlap window is proven"',
+    );
+    expect(screen.getByTestId("mvp-shared-cue-state")).toHaveTextContent('"ready":false');
+    expect(screen.getByTestId("mvp-shared-cue-state")).toHaveTextContent("Fixed camera calibration");
   });
 
   it("seeks to a cue time when a demo jump button is clicked", async () => {

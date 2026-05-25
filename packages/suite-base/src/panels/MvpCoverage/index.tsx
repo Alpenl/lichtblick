@@ -106,16 +106,16 @@ function MvpCoveragePanel(): React.JSX.Element {
     [summary.stageCoverage],
   );
   const sharedCueState = useMemo<MvpCoverageSharedState>(
-    () =>
-      summary.demoCues.ready
-        ? {
-            demoCues: {
-              recommendedWindow: summary.demoCues.recommendedWindow,
-              checkpoints: summary.demoCues.checkpoints,
-            },
-          }
-        : {},
-    [summary.demoCues],
+    () => ({
+      demoCues: {
+        ready: summary.demoCues.ready,
+        reason: summary.demoCues.reason,
+        recommendedWindow: summary.demoCues.recommendedWindow,
+        checkpoints: summary.demoCues.checkpoints,
+      },
+      criticalWarnings: summary.criticalWarnings,
+    }),
+    [summary.criticalWarnings, summary.demoCues],
   );
 
   useEffect(() => {
