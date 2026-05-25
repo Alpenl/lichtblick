@@ -18,6 +18,7 @@ import imageThumbnail from "./Image/thumbnail.png";
 import indicatorThumbnail from "./Indicator/thumbnail.png";
 import logThumbnail from "./Log/thumbnail.png";
 import mapThumbnail from "./Map/thumbnail.png";
+import mvpCoverageThumbnail from "./DataSourceInfo/thumbnail.png";
 import parametersThumbnail from "./Parameters/thumbnail.png";
 import pieChartThumbnail from "./PieChart/thumbnail.png";
 import plotThumbnail from "./Plot/thumbnail.png";
@@ -90,6 +91,13 @@ export const getBuiltin: (t: TFunction<"panels">) => PanelInfo[] = (t) => [
     description: t("mapDescription"),
     thumbnail: mapThumbnail,
     module: async () => await import("./Map"),
+  },
+  {
+    title: "MVP Coverage",
+    type: "MvpCoverage",
+    description: "Validate whether the loaded file satisfies the 15-channel MVP topic/schema contract.",
+    thumbnail: mvpCoverageThumbnail,
+    module: async () => await import("./MvpCoverage"),
   },
   {
     title: t("parameters"),

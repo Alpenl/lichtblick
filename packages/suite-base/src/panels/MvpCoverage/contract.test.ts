@@ -1,0 +1,50 @@
+// SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
+// SPDX-License-Identifier: MPL-2.0
+
+import { summarizeMvpCoverage } from "./contract";
+
+describe("summarizeMvpCoverage", () => {
+  it("reports all required MVP topics when the canonical dataset is present", () => {
+    const result = summarizeMvpCoverage([
+      { name: "/mvp/camera/fixed/compressed", schemaName: "foxglove.CompressedImage" },
+      { name: "/mvp/camera/fixed/camera_info", schemaName: "foxglove.CameraCalibration" },
+      { name: "/mvp/camera/egoview/compressed", schemaName: "foxglove.CompressedImage" },
+      { name: "/mvp/camera/fixed/depth", schemaName: "foxglove.RawImage" },
+      { name: "/tf", schemaName: "foxglove.FrameTransform" },
+      { name: "/human/smplx/parameters", schemaName: "genrobot.SmplxParameters" },
+      { name: "/human/smplx/mesh", schemaName: "foxglove.SceneUpdate" },
+      { name: "/human/smplx/keypoints", schemaName: "foxglove.PosesInFrame" },
+      { name: "/human/mano/left/mesh", schemaName: "foxglove.SceneUpdate" },
+      { name: "/human/mano/right/mesh", schemaName: "foxglove.SceneUpdate" },
+      { name: "/object/main/pose", schemaName: "foxglove.PoseInFrame" },
+      { name: "/object/main/mesh", schemaName: "foxglove.SceneUpdate" },
+      { name: "/robot/dexhand/joint_states", schemaName: "genrobot.RobotJointState" },
+      { name: "/robot/dexhand/mesh", schemaName: "foxglove.SceneUpdate" },
+      { name: "/robot/eef/pose", schemaName: "foxglove.PoseInFrame" },
+    ]);
+
+    expect(result.coverage.required).toBe(15);
+    expect(result.coverage.present).toBe(15);
+    expect(result.missing).toHaveLength(0);
+    expect(result.invalid).toHaveLength(0);
+  });
+
+  it("reports missing topics and schema mismatches", () => {
+    const result = summarizeMvpCoverage([
+      { name: "/mvp/camera/fixed/compressed", schemaName: "foxglove.CompressedImage" },
+      { name: "/tf", schemaName: "foxglove.SceneUpdate" },
+    ]);
+
+    expect(result.coverage.present).toBe(1);
+    expect(result.invalid).toEqual([
+      expect.objectContaining({
+        key: "tf",
+        expectedSchema: "foxglove.FrameTransform",
+        actualSchema: "foxglove.SceneUpdate",
+      }),
+    ]);
+    expect(result.missing).toEqual(
+      expect.arrayContaining([expect.objectContaining({ key: "fixed_camera_info" })]),
+    );
+  });
+});

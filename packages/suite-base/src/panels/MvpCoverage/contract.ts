@@ -1,0 +1,175 @@
+// SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
+// SPDX-License-Identifier: MPL-2.0
+
+import { Topic } from "@lichtblick/suite-base/players/types";
+
+export type MvpStage = "A" | "B" | "C";
+
+export type MvpTopicContract = {
+  key: string;
+  label: string;
+  topic: string;
+  schemaName: string;
+  stage: MvpStage;
+};
+
+export type MvpCoverageResult = {
+  coverage: {
+    required: number;
+    present: number;
+  };
+  matched: MvpTopicContract[];
+  missing: MvpTopicContract[];
+  invalid: Array<
+    MvpTopicContract & {
+      expectedSchema: string;
+      actualSchema?: string;
+    }
+  >;
+};
+
+export const MVP_TOPIC_CONTRACT: readonly MvpTopicContract[] = [
+  {
+    key: "fixed_video",
+    label: "Fixed camera video",
+    topic: "/mvp/camera/fixed/compressed",
+    schemaName: "foxglove.CompressedImage",
+    stage: "A",
+  },
+  {
+    key: "fixed_camera_info",
+    label: "Fixed camera calibration",
+    topic: "/mvp/camera/fixed/camera_info",
+    schemaName: "foxglove.CameraCalibration",
+    stage: "A",
+  },
+  {
+    key: "egoview_video",
+    label: "EgoView video",
+    topic: "/mvp/camera/egoview/compressed",
+    schemaName: "foxglove.CompressedImage",
+    stage: "A",
+  },
+  {
+    key: "depth",
+    label: "Estimated depth",
+    topic: "/mvp/camera/fixed/depth",
+    schemaName: "foxglove.RawImage",
+    stage: "A",
+  },
+  {
+    key: "tf",
+    label: "Unified TF tree",
+    topic: "/tf",
+    schemaName: "foxglove.FrameTransform",
+    stage: "A",
+  },
+  {
+    key: "smplx_parameters",
+    label: "SMPL-X parameters",
+    topic: "/human/smplx/parameters",
+    schemaName: "genrobot.SmplxParameters",
+    stage: "B",
+  },
+  {
+    key: "smplx_mesh",
+    label: "SMPL-X mesh",
+    topic: "/human/smplx/mesh",
+    schemaName: "foxglove.SceneUpdate",
+    stage: "B",
+  },
+  {
+    key: "smplx_keypoints",
+    label: "SMPL-X keypoints",
+    topic: "/human/smplx/keypoints",
+    schemaName: "foxglove.PosesInFrame",
+    stage: "B",
+  },
+  {
+    key: "mano_left_mesh",
+    label: "Left MANO mesh",
+    topic: "/human/mano/left/mesh",
+    schemaName: "foxglove.SceneUpdate",
+    stage: "B",
+  },
+  {
+    key: "mano_right_mesh",
+    label: "Right MANO mesh",
+    topic: "/human/mano/right/mesh",
+    schemaName: "foxglove.SceneUpdate",
+    stage: "B",
+  },
+  {
+    key: "object_pose",
+    label: "Object 6DoF pose",
+    topic: "/object/main/pose",
+    schemaName: "foxglove.PoseInFrame",
+    stage: "B",
+  },
+  {
+    key: "object_mesh",
+    label: "Object mesh",
+    topic: "/object/main/mesh",
+    schemaName: "foxglove.SceneUpdate",
+    stage: "B",
+  },
+  {
+    key: "robot_joint_states",
+    label: "Dexterous hand joint states",
+    topic: "/robot/dexhand/joint_states",
+    schemaName: "genrobot.RobotJointState",
+    stage: "C",
+  },
+  {
+    key: "robot_mesh",
+    label: "Robot or dexhand mesh",
+    topic: "/robot/dexhand/mesh",
+    schemaName: "foxglove.SceneUpdate",
+    stage: "C",
+  },
+  {
+    key: "eef_pose",
+    label: "Retargeted end-effector pose",
+    topic: "/robot/eef/pose",
+    schemaName: "foxglove.PoseInFrame",
+    stage: "C",
+  },
+];
+
+function buildTopicIndex(topics: readonly Pick<Topic, "name" | "schemaName">[]) {
+  return new Map(topics.map((topic) => [topic.name, topic.schemaName]));
+}
+
+export function summarizeMvpCoverage(
+  topics: readonly Pick<Topic, "name" | "schemaName">[],
+): MvpCoverageResult {
+  const topicIndex = buildTopicIndex(topics);
+  const matched: MvpTopicContract[] = [];
+  const missing: MvpTopicContract[] = [];
+  const invalid: Array<MvpTopicContract & { expectedSchema: string; actualSchema?: string }> = [];
+
+  for (const contract of MVP_TOPIC_CONTRACT) {
+    const actualSchema = topicIndex.get(contract.topic);
+    if (actualSchema == undefined) {
+      missing.push(contract);
+      continue;
+    }
+
+    if (actualSchema !== contract.schemaName) {
+      invalid.push({ ...contract, expectedSchema: contract.schemaName, actualSchema });
+      continue;
+    }
+
+    matched.push(contract);
+  }
+
+  return {
+    coverage: {
+      required: MVP_TOPIC_CONTRACT.length,
+      present: matched.length,
+    },
+    matched,
+    missing,
+    invalid,
+  };
+}

@@ -1,0 +1,162 @@
+// SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
+// SPDX-License-Identifier: MPL-2.0
+
+import { Divider, Typography } from "@mui/material";
+import { useMemo } from "react";
+import { makeStyles } from "tss-react/mui";
+
+import { useDataSourceInfo } from "@lichtblick/suite-base/PanelAPI";
+import EmptyState from "@lichtblick/suite-base/components/EmptyState";
+import Panel from "@lichtblick/suite-base/components/Panel";
+import PanelToolbar from "@lichtblick/suite-base/components/PanelToolbar";
+import Stack from "@lichtblick/suite-base/components/Stack";
+
+import { MVP_TOPIC_CONTRACT, MvpStage, summarizeMvpCoverage } from "./contract";
+
+const useStyles = makeStyles()((theme) => ({
+  body: {
+    overflowY: "auto",
+  },
+  card: {
+    border: `1px solid ${theme.palette.divider}`,
+    borderRadius: theme.shape.borderRadius,
+    padding: theme.spacing(1.5),
+    backgroundColor: theme.palette.background.paper,
+  },
+  list: {
+    margin: 0,
+    paddingLeft: theme.spacing(2.5),
+  },
+  row: {
+    display: "grid",
+    gridTemplateColumns: "72px 1fr",
+    gap: theme.spacing(1),
+    alignItems: "start",
+  },
+  stageTag: {
+    color: theme.palette.text.secondary,
+    fontVariantNumeric: "tabular-nums",
+  },
+}));
+
+function Section({
+  title,
+  emptyText,
+  items,
+}: {
+  title: string;
+  emptyText: string;
+  items: React.ReactNode[];
+}): React.JSX.Element {
+  const { classes } = useStyles();
+
+  return (
+    <Stack gap={1}>
+      <Typography variant="subtitle2">{title}</Typography>
+      {items.length === 0 ? (
+        <Typography variant="body2" color="text.secondary">
+          {emptyText}
+        </Typography>
+      ) : (
+        <ul className={classes.list}>
+          {items.map((item, index) => (
+            <li key={index}>{item}</li>
+          ))}
+        </ul>
+      )}
+    </Stack>
+  );
+}
+
+function stageSummary(stage: MvpStage): string {
+  if (stage === "A") {
+    return "Pipeline A";
+  }
+  if (stage === "B") {
+    return "Pipeline B";
+  }
+  return "Pipeline C";
+}
+
+function MvpCoveragePanel(): React.JSX.Element {
+  const { classes } = useStyles();
+  const { topics, startTime } = useDataSourceInfo();
+  const summary = useMemo(() => summarizeMvpCoverage(topics), [topics]);
+
+  if (!startTime) {
+    return (
+      <>
+        <PanelToolbar />
+        <EmptyState>Waiting for data…</EmptyState>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <PanelToolbar />
+      <Divider />
+      <Stack className={classes.body} fullHeight padding={2} gap={2}>
+        <Stack className={classes.card} gap={1}>
+          <Typography variant="h6">MVP topic coverage</Typography>
+          <Typography variant="body1">
+            {summary.coverage.present} / {summary.coverage.required} required topics present
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            Validates the current `merged_episode.mcap` against the 15-channel MVP contract defined
+            in `docs/项目/MVP阶段开工清单.md`.
+          </Typography>
+        </Stack>
+
+        <Stack className={classes.card} gap={1}>
+          <Typography variant="subtitle2">Canonical contract topics</Typography>
+          {MVP_TOPIC_CONTRACT.map((entry) => (
+            <div key={entry.key} className={classes.row}>
+              <Typography variant="body2" className={classes.stageTag}>
+                {stageSummary(entry.stage)}
+              </Typography>
+              <Stack gap={0.25}>
+                <Typography variant="body2">{entry.topic}</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {entry.label} · {entry.schemaName}
+                </Typography>
+              </Stack>
+            </div>
+          ))}
+        </Stack>
+
+        <Stack className={classes.card} gap={2}>
+          <Section
+            title="Missing topics"
+            emptyText="No required topics are missing."
+            items={summary.missing.map((entry) => (
+              <Stack key={entry.key} gap={0.25}>
+                <Typography variant="body2">{entry.topic}</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {entry.label} · expected {entry.schemaName}
+                </Typography>
+              </Stack>
+            ))}
+          />
+          <Section
+            title="Schema mismatches"
+            emptyText="No schema mismatches detected"
+            items={summary.invalid.map((entry) => (
+              <Stack key={entry.key} gap={0.25}>
+                <Typography variant="body2">{entry.topic}</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  expected {entry.expectedSchema} · actual {entry.actualSchema ?? "unknown"}
+                </Typography>
+              </Stack>
+            ))}
+          />
+        </Stack>
+      </Stack>
+    </>
+  );
+}
+
+MvpCoveragePanel.panelType = "MvpCoverage";
+MvpCoveragePanel.defaultConfig = {};
+
+export default Panel(MvpCoveragePanel);
