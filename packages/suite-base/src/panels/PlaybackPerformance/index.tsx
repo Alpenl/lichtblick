@@ -14,11 +14,11 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { Typography } from "@mui/material";
+import { Button, Typography } from "@mui/material";
 import * as _ from "lodash-es";
 import { ReactElement } from "react";
 
-import { subtract as subtractTimes, toSec } from "@lichtblick/rostime";
+import { Time, subtract as subtractTimes, toSec } from "@lichtblick/rostime";
 import { Immutable } from "@lichtblick/suite";
 import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
 import Panel from "@lichtblick/suite-base/components/Panel";
@@ -74,12 +74,16 @@ type UnconnectedPlaybackPerformanceProps = Immutable<{
   timestamp: number;
   activeData?: PlayerStateActiveData;
   mvpCoverageState?: MvpCoverageSharedState;
+  pausePlayback?: () => void;
+  seekPlayback?: (time: Time) => void;
 }>;
 
 function UnconnectedPlaybackPerformance({
   timestamp,
   activeData,
   mvpCoverageState,
+  pausePlayback,
+  seekPlayback,
 }: UnconnectedPlaybackPerformanceProps): React.JSX.Element {
   const playbackInfo =
     React.useRef<Immutable<{ timestamp: number; activeData: PlayerStateActiveData } | undefined>>();
@@ -146,11 +150,29 @@ function UnconnectedPlaybackPerformance({
               {formatDuration(mvpCoverageState.demoCues.recommendedWindow.duration)})
             </Typography>
             {mvpCoverageState.demoCues.checkpoints.map((cue) => (
-              <Stack key={cue.key} gap={0.25}>
-                <Typography variant="body2">{cue.label}</Typography>
-                <Typography variant="caption" color="text.secondary">
-                  {cue.focusLabel} at {formatTimeRaw(cue.time)}
-                </Typography>
+              <Stack
+                key={cue.key}
+                direction="row"
+                justifyContent="space-between"
+                alignItems="center"
+                gap={1}
+              >
+                <Stack gap={0.25}>
+                  <Typography variant="body2">{cue.label}</Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {cue.focusLabel} at {formatTimeRaw(cue.time)}
+                  </Typography>
+                </Stack>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  onClick={() => {
+                    pausePlayback?.();
+                    seekPlayback?.(cue.time);
+                  }}
+                >
+                  {`Jump to ${cue.label.toLowerCase()}`}
+                </Button>
               </Stack>
             ))}
           </Stack>
@@ -189,12 +211,16 @@ function PlaybackPerformance() {
   const activeData = useMessagePipeline(
     React.useCallback(({ playerState }) => playerState.activeData, []),
   );
+  const pausePlayback = useMessagePipeline((ctx) => ctx.pausePlayback);
+  const seekPlayback = useMessagePipeline((ctx) => ctx.seekPlayback);
   const mvpCoverageState = useCurrentLayoutSelector(selectMvpCoverageState);
   return (
     <UnconnectedPlaybackPerformance
       timestamp={timestamp}
       activeData={activeData}
       mvpCoverageState={mvpCoverageState}
+      pausePlayback={pausePlayback}
+      seekPlayback={seekPlayback}
     />
   );
 }

@@ -6,6 +6,7 @@
 import "@testing-library/jest-dom";
 import { render, screen, waitFor } from "@testing-library/react";
 import { useEffect } from "react";
+import userEvent from "@testing-library/user-event";
 
 import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
 import { useCurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
@@ -44,6 +45,10 @@ function SeedMvpCueState({
 
 describe("PlaybackPerformance", () => {
   it("renders the shared MVP demo window and cue checkpoints from MvpCoverage state", async () => {
+    const pausePlayback = jest.fn();
+    const seekPlayback = jest.fn();
+    const user = userEvent.setup();
+
     render(
       <MockCurrentLayoutProvider>
         <SeedMvpCueState
@@ -81,6 +86,8 @@ describe("PlaybackPerformance", () => {
             totalBytesReceived: 0,
             messages: [],
           }}
+          pausePlayback={pausePlayback}
+          seekPlayback={seekPlayback}
         >
           <PlaybackPerformance />
         </MockMessagePipelineProvider>
@@ -98,5 +105,10 @@ describe("PlaybackPerformance", () => {
     expect(screen.getByText("Human/object/robot sync at 10.000000000")).toBeInTheDocument();
     expect(screen.getByText("Segment midpoint")).toBeInTheDocument();
     expect(screen.getByText("Retarget stability at 15.000000000")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Jump to segment start" }));
+
+    expect(pausePlayback).toHaveBeenCalledTimes(1);
+    expect(seekPlayback).toHaveBeenCalledWith({ sec: 10, nsec: 0 });
   });
 });
