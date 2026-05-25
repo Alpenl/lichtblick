@@ -534,6 +534,109 @@ describe("3D Renderer", () => {
     renderer.dispose();
   });
 
+  it("surfaces missing transform topics as HUD notices for visible 3D scenes", () => {
+    // Given: A 3D renderer with a visible topic that depends on TF alignment
+    const renderer = new Renderer({
+      ...defaultRendererProps,
+      canvas,
+      config: {
+        ...defaultRendererConfig,
+        topics: {
+          "/human/smplx/mesh": {
+            visible: true,
+          },
+        },
+      },
+    });
+
+    // When: The visible mesh exists but there are no TF topics at runtime
+    renderer.setTopics([{ name: "/human/smplx/mesh", schemaName: "foxglove.SceneUpdate" }]);
+
+    // Then: The HUD should explain that scene alignment lacks transform input
+    expect(renderer.hudItems).toContainEqual(
+      expect.objectContaining({
+        displayType: "notice",
+        group: "VISIBLE_TOPIC_HEALTH",
+      }),
+    );
+    expect(renderer.hudItems.map((item) => item.getMessage())).toContain(
+      "Transform topics /tf or /tf_static are not available.",
+    );
+
+    renderer.dispose();
+  });
+
+  it("surfaces unsupported transform topic schemas as HUD notices for visible 3D scenes", () => {
+    // Given: A 3D renderer with a visible topic that depends on TF alignment
+    const renderer = new Renderer({
+      ...defaultRendererProps,
+      canvas,
+      config: {
+        ...defaultRendererConfig,
+        topics: {
+          "/object/main/pose": {
+            visible: true,
+          },
+        },
+      },
+    });
+
+    // When: A `/tf` topic exists but its schema cannot drive the transform tree
+    renderer.setTopics([
+      { name: "/object/main/pose", schemaName: "foxglove.PoseInFrame" },
+      { name: "/tf", schemaName: "custom/UnsupportedTf" },
+    ]);
+
+    // Then: The HUD should call out the transform schema problem directly
+    expect(renderer.hudItems).toContainEqual(
+      expect.objectContaining({
+        displayType: "notice",
+        group: "VISIBLE_TOPIC_HEALTH",
+      }),
+    );
+    expect(renderer.hudItems.map((item) => item.getMessage())).toContain(
+      "Transform topics /tf have unsupported schema.",
+    );
+
+    renderer.dispose();
+  });
+
+  it("surfaces empty transform topics as HUD notices for visible 3D scenes", () => {
+    // Given: A 3D renderer with a visible topic that depends on TF alignment
+    const renderer = new Renderer({
+      ...defaultRendererProps,
+      canvas,
+      config: {
+        ...defaultRendererConfig,
+        topics: {
+          "/robot/eef/pose": {
+            visible: true,
+          },
+        },
+      },
+    });
+
+    // When: The transform topic exists but never publishes messages
+    renderer.setTopics([
+      { name: "/robot/eef/pose", schemaName: "foxglove.PoseInFrame" },
+      { name: "/tf", schemaName: "foxglove.FrameTransform" },
+    ]);
+    renderer.setTopicStats(new Map([["/tf", { numMessages: 0 }]]));
+
+    // Then: The HUD should explain that TF is empty rather than silently failing alignment
+    expect(renderer.hudItems).toContainEqual(
+      expect.objectContaining({
+        displayType: "notice",
+        group: "VISIBLE_TOPIC_HEALTH",
+      }),
+    );
+    expect(renderer.hudItems.map((item) => item.getMessage())).toContain(
+      "Transform topics /tf have no messages.",
+    );
+
+    renderer.dispose();
+  });
+
   it("gets camera state from camera handler", () => {
     // Given: A renderer instance
     const renderer = new Renderer({ ...defaultRendererProps, canvas });

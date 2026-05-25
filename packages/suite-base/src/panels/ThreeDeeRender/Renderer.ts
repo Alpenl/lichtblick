@@ -1050,6 +1050,18 @@ export class Renderer extends EventEmitter<RendererEvents> implements IRenderer 
               });
             case "empty":
               return i18next.t("threeDee:visibleTopicEmpty", { topicName: issue.topicName });
+            case "transform-missing":
+              return i18next.t("threeDee:transformTopicsMissing", {
+                topicNames: issue.topicName,
+              });
+            case "transform-unsupported":
+              return i18next.t("threeDee:transformTopicsUnsupportedSchema", {
+                topicNames: issue.topicName,
+              });
+            case "transform-empty":
+              return i18next.t("threeDee:transformTopicsEmpty", {
+                topicNames: issue.topicName,
+              });
           }
         },
       });

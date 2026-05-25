@@ -7,14 +7,37 @@
 
 import { Topic, TopicStats } from "@lichtblick/suite";
 
+import { FRAME_TRANSFORMS_DATATYPES, FRAME_TRANSFORM_DATATYPES } from "./foxglove";
+import { TF_DATATYPES, TRANSFORM_STAMPED_DATATYPES } from "./ros";
 import { topicIsConvertibleToSchema } from "./topicIsConvertibleToSchema";
 
 export const VISIBLE_TOPIC_HEALTH_HUD_GROUP_ID = "VISIBLE_TOPIC_HEALTH";
 
+const CANONICAL_TRANSFORM_TOPICS = new Set(["/tf", "/tf_static"]);
+const SUPPORTED_TRANSFORM_SCHEMAS = new Set<string>([
+  ...FRAME_TRANSFORM_DATATYPES,
+  ...FRAME_TRANSFORMS_DATATYPES,
+  ...TF_DATATYPES,
+  ...TRANSFORM_STAMPED_DATATYPES,
+]);
+
 export type VisibleTopicHealthIssue = {
   topicName: string;
-  status: "missing" | "unsupported" | "empty";
+  status:
+    | "missing"
+    | "unsupported"
+    | "empty"
+    | "transform-missing"
+    | "transform-unsupported"
+    | "transform-empty";
 };
+
+function isTransformTopic(topic: Topic): boolean {
+  return (
+    CANONICAL_TRANSFORM_TOPICS.has(topic.name) ||
+    topicIsConvertibleToSchema(topic, SUPPORTED_TRANSFORM_SCHEMAS)
+  );
+}
 
 export function getVisibleTopicHealthIssues(args: {
   configTopics: Readonly<Record<string, { visible?: boolean } | undefined>>;
@@ -30,6 +53,7 @@ export function getVisibleTopicHealthIssues(args: {
 
   const supportedSchemaNames = new Set(schemaSubscriptions.keys());
   const issues: VisibleTopicHealthIssue[] = [];
+  let hasVisibleTransformDependentTopic = false;
 
   for (const [topicName, topicConfig] of Object.entries(configTopics)) {
     if (topicConfig?.visible !== true) {
@@ -49,9 +73,42 @@ export function getVisibleTopicHealthIssues(args: {
       continue;
     }
 
+    if (!isTransformTopic(topic)) {
+      hasVisibleTransformDependentTopic = true;
+    }
+
     if (topicStats?.get(topicName)?.numMessages === 0) {
       issues.push({ topicName, status: "empty" });
     }
+  }
+
+  if (!hasVisibleTransformDependentTopic) {
+    return issues;
+  }
+
+  const transformCandidates = [...topicsByName.values()].filter(isTransformTopic);
+  const supportedTransformTopics = transformCandidates.filter((topic) =>
+    topicIsConvertibleToSchema(topic, SUPPORTED_TRANSFORM_SCHEMAS),
+  );
+
+  if (transformCandidates.length === 0) {
+    issues.push({ topicName: "/tf or /tf_static", status: "transform-missing" });
+    return issues;
+  }
+
+  if (supportedTransformTopics.length === 0) {
+    issues.push({
+      topicName: transformCandidates.map((topic) => topic.name).join(", "),
+      status: "transform-unsupported",
+    });
+    return issues;
+  }
+
+  if (supportedTransformTopics.every((topic) => topicStats?.get(topic.name)?.numMessages === 0)) {
+    issues.push({
+      topicName: supportedTransformTopics.map((topic) => topic.name).join(", "),
+      status: "transform-empty",
+    });
   }
 
   return issues;
