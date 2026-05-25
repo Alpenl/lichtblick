@@ -179,6 +179,7 @@ export const threeDee = {
   transformTopicsMissing: "Transform topics {{topicNames}} are not available.",
   transformTopicsUnsupportedSchema: "Transform topics {{topicNames}} have unsupported schema.",
   transformTopicsEmpty: "Transform topics {{topicNames}} have no messages.",
+  transformTopicsRuntimeError: "Transform topics {{topicNames}} have runtime errors: {{errorMessage}}",
   imageAndCalibrationDNE: "Image and calibration topics do not exist.",
   waitingForCalibrationAndImages: "Waiting for messages…",
   waitingForCalibration: "Waiting for calibration messages…",

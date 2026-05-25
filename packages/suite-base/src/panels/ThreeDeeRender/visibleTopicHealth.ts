@@ -32,7 +32,8 @@ export type VisibleTopicHealthIssue = {
     | "display-frame-error"
     | "transform-missing"
     | "transform-unsupported"
-    | "transform-empty";
+    | "transform-empty"
+    | "transform-runtime-error";
   message?: string;
 };
 
@@ -51,6 +52,7 @@ export function getVisibleTopicHealthIssues(args: {
   topicSubscriptions: ReadonlyMap<string, unknown>;
   layerErrors?: {
     errorAtPath(path: readonly string[]): string | undefined;
+    aggregatedErrorAtPath?(path: readonly string[]): string | undefined;
   };
 }): VisibleTopicHealthIssue[] {
   const {
@@ -127,6 +129,15 @@ export function getVisibleTopicHealthIssues(args: {
     issues.push({
       topicName: supportedTransformTopics.map((topic) => topic.name).join(", "),
       status: "transform-empty",
+    });
+  }
+
+  const transformRuntimeError = layerErrors?.aggregatedErrorAtPath?.(["transforms"]);
+  if (transformRuntimeError) {
+    issues.push({
+      topicName: supportedTransformTopics.map((topic) => topic.name).join(", "),
+      status: "transform-runtime-error",
+      message: transformRuntimeError,
     });
   }
 

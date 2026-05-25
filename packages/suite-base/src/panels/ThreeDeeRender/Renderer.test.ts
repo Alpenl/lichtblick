@@ -637,6 +637,87 @@ describe("3D Renderer", () => {
     renderer.dispose();
   });
 
+  it("surfaces transform runtime errors as HUD notices for visible 3D scenes", () => {
+    // Given: A visible 3D topic that depends on TF alignment in the default comparison layout
+    const renderer = new Renderer({
+      ...defaultRendererProps,
+      canvas,
+      config: {
+        ...defaultRendererConfig,
+        topics: {
+          "/human/smplx/mesh": {
+            visible: true,
+          },
+        },
+      },
+    });
+
+    renderer.setTopics([
+      { name: "/human/smplx/mesh", schemaName: "foxglove.SceneUpdate" },
+      { name: "/tf", schemaName: "foxglove.FrameTransform" },
+    ]);
+
+    // When: TF ingestion reports a runtime tree error under the transforms branch
+    renderer.settings.errors.add(
+      ["transforms", "frame:base_link"],
+      "CYCLE_DETECTED",
+      "Transform tree cycle detected while resolving base_link",
+    );
+
+    // Then: The panel HUD should surface the TF runtime error inline
+    expect(renderer.hudItems).toContainEqual(
+      expect.objectContaining({
+        displayType: "notice",
+        group: "VISIBLE_TOPIC_HEALTH",
+      }),
+    );
+    expect(renderer.hudItems.map((item) => item.getMessage())).toContain(
+      "Transform topics /tf have runtime errors: Transform tree cycle detected while resolving base_link",
+    );
+
+    renderer.dispose();
+  });
+
+  it("removes transform runtime HUD notices once the TF error clears", () => {
+    // Given: A visible 3D scene currently showing a TF runtime error notice
+    const renderer = new Renderer({
+      ...defaultRendererProps,
+      canvas,
+      config: {
+        ...defaultRendererConfig,
+        topics: {
+          "/robot/eef/pose": {
+            visible: true,
+          },
+        },
+      },
+    });
+
+    renderer.setTopics([
+      { name: "/robot/eef/pose", schemaName: "foxglove.PoseInFrame" },
+      { name: "/tf", schemaName: "foxglove.FrameTransform" },
+    ]);
+    renderer.settings.errors.add(
+      ["transforms", "frame:base_link"],
+      "CYCLE_DETECTED",
+      "Transform tree cycle detected while resolving base_link",
+    );
+
+    expect(renderer.hudItems.map((item) => item.getMessage())).toContain(
+      "Transform topics /tf have runtime errors: Transform tree cycle detected while resolving base_link",
+    );
+
+    // When: The TF runtime issue is cleared after the bad transform is removed or corrected
+    renderer.settings.errors.remove(["transforms", "frame:base_link"], "CYCLE_DETECTED");
+
+    // Then: The stale HUD notice should disappear from the comparison surface
+    expect(renderer.hudItems.map((item) => item.getMessage())).not.toContain(
+      "Transform topics /tf have runtime errors: Transform tree cycle detected while resolving base_link",
+    );
+
+    renderer.dispose();
+  });
+
   it("surfaces visible topic runtime errors as HUD notices for 3D scenes", () => {
     // Given: A visible scene topic that participates in the default 3D comparison view
     const renderer = new Renderer({

@@ -43,6 +43,30 @@ export class NodeError {
     return node.errorMessage();
   }
 
+  public aggregatedErrorAtPath(path: Path): string | undefined {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    let node: NodeError | undefined = this;
+    for (const segment of path) {
+      node = node.children?.get(segment);
+      if (!node) {
+        return undefined;
+      }
+    }
+
+    const messages: string[] = [];
+    node.#collectErrorMessages(messages);
+    return messages.length > 0 ? messages.join(`\n`) : undefined;
+  }
+
+  #collectErrorMessages(messages: string[]): void {
+    if (this.errorsById && this.errorsById.size > 0) {
+      messages.push(...this.errorsById.values());
+    }
+    for (const child of this.children?.values() ?? []) {
+      child.#collectErrorMessages(messages);
+    }
+  }
+
   public clone(): NodeError {
     const clone = new NodeError(this.path);
     clone.errorsById = this.errorsById;

@@ -1082,6 +1082,11 @@ export class Renderer extends EventEmitter<RendererEvents> implements IRenderer 
               return i18next.t("threeDee:transformTopicsEmpty", {
                 topicNames: issue.topicName,
               });
+            case "transform-runtime-error":
+              return i18next.t("threeDee:transformTopicsRuntimeError", {
+                topicNames: issue.topicName,
+                errorMessage: issue.message,
+              });
           }
         },
       });
