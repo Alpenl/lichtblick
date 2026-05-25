@@ -181,6 +181,7 @@ export const defaultLayout: LayoutData =
       "UnifiedTfTree!tf": {
         topicPath: "/tf",
         expectedSchemaName: "foxglove.FrameTransform",
+        requiredFrameId: "base_link",
         lichtblickPanelTitle: "Unified TF Tree",
       },
       "SmplxParameters!smplx": {

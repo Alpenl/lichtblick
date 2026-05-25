@@ -95,6 +95,7 @@ describe("defaultLayout", () => {
     expect(defaultLayout.configById["UnifiedTfTree!tf"]).toMatchObject({
       topicPath: "/tf",
       expectedSchemaName: "foxglove.FrameTransform",
+      requiredFrameId: "base_link",
     });
     expect(defaultLayout.configById["SmplxParameters!smplx"]).toMatchObject({
       topicPath: "/human/smplx/parameters",

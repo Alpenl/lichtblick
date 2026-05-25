@@ -45,6 +45,7 @@ const useStyles = makeStyles()((theme) => ({
 type UnifiedTfTreePanelConfig = {
   topicPath: string;
   expectedSchemaName?: string;
+  requiredFrameId?: string;
   lichtblickPanelTitle?: string;
 };
 
@@ -65,6 +66,11 @@ type TransformIssue = {
 };
 
 type NumericRecord = Record<string, unknown>;
+type FrameReadiness = {
+  requiredFrameId?: string;
+  requiredFrameObserved: boolean;
+  observedFrameCount: number;
+};
 
 function selectTopicStats(ctx: MessagePipelineContext) {
   return ctx.playerState.activeData?.topicStats ?? EMPTY_TOPIC_STATS;
@@ -136,10 +142,42 @@ function formatVector(
   return fields.map((field) => `${field}=${formatFixed(vector[field] as number)}`).join(", ");
 }
 
-function buildSummaryEntries(message: NumericRecord): SummaryEntry[] {
+function getFrameIdValue(value: unknown): string | undefined {
+  return typeof value === "string" && value.length > 0 ? value : undefined;
+}
+
+function buildFrameReadiness(
+  topicMessages: ReadonlyArray<{ message: unknown }>,
+  requiredFrameId?: string,
+): FrameReadiness {
+  const observedFrames = new Set<string>();
+
+  for (const topicMessage of topicMessages) {
+    if (!isRecord(topicMessage.message)) {
+      continue;
+    }
+
+    const parentFrameId = getFrameIdValue(topicMessage.message.parent_frame_id);
+    const childFrameId = getFrameIdValue(topicMessage.message.child_frame_id);
+    if (parentFrameId) {
+      observedFrames.add(parentFrameId);
+    }
+    if (childFrameId) {
+      observedFrames.add(childFrameId);
+    }
+  }
+
+  return {
+    requiredFrameId,
+    requiredFrameObserved: requiredFrameId ? observedFrames.has(requiredFrameId) : false,
+    observedFrameCount: observedFrames.size,
+  };
+}
+
+function buildSummaryEntries(message: NumericRecord, frameReadiness: FrameReadiness): SummaryEntry[] {
   const timestamp = getTimestamp(message);
 
-  return [
+  const entries: SummaryEntry[] = [
     {
       key: "parent-frame",
       label: "Parent frame",
@@ -161,6 +199,26 @@ function buildSummaryEntries(message: NumericRecord): SummaryEntry[] {
       label: "Timestamp",
       value: timestamp ? formatTimeRaw(timestamp) : "Unavailable",
     },
+  ];
+
+  if (frameReadiness.requiredFrameId) {
+    entries.push(
+      {
+        key: "comparison-display-frame",
+        label: "Comparison display frame",
+        value: frameReadiness.requiredFrameObserved
+          ? `${frameReadiness.requiredFrameId} observed`
+          : `${frameReadiness.requiredFrameId} not observed`,
+      },
+      {
+        key: "observed-frames",
+        label: "Observed frames",
+        value: `${frameReadiness.observedFrameCount} frames in recent TF stream`,
+      },
+    );
+  }
+
+  entries.push(
     {
       key: "translation",
       label: "Translation",
@@ -171,7 +229,21 @@ function buildSummaryEntries(message: NumericRecord): SummaryEntry[] {
       label: "Rotation",
       value: formatVector(getRotation(message), ["x", "y", "z", "w"]),
     },
-  ];
+  );
+
+  return entries;
+}
+
+function compareMessageTimes(
+  left: { receiveTime?: { sec: number; nsec: number } },
+  right: { receiveTime?: { sec: number; nsec: number } },
+): number {
+  const leftSec = left.receiveTime?.sec ?? 0;
+  const rightSec = right.receiveTime?.sec ?? 0;
+  if (leftSec !== rightSec) {
+    return leftSec - rightSec;
+  }
+  return (left.receiveTime?.nsec ?? 0) - (right.receiveTime?.nsec ?? 0);
 }
 
 function collectInvalidFields(
@@ -184,7 +256,7 @@ function collectInvalidFields(
   );
 }
 
-function buildTransformIssues(message: NumericRecord): TransformIssue[] {
+function buildTransformIssues(message: NumericRecord, frameReadiness: FrameReadiness): TransformIssue[] {
   const issues: TransformIssue[] = [];
   const missingFields: string[] = [];
 
@@ -214,6 +286,17 @@ function buildTransformIssues(message: NumericRecord): TransformIssue[] {
     });
   }
 
+  if (
+    frameReadiness.requiredFrameId &&
+    frameReadiness.observedFrameCount > 0 &&
+    !frameReadiness.requiredFrameObserved
+  ) {
+    issues.push({
+      summary: "Comparison display frame is unavailable.",
+      details: `${frameReadiness.requiredFrameId} was not observed in the most recent TF messages`,
+    });
+  }
+
   return issues;
 }
 
@@ -222,7 +305,7 @@ function UnifiedTfTreePanel(_props: UnifiedTfTreePanelProps): React.JSX.Element 
   const { openSiblingPanel } = usePanelContext();
   const { topics, datatypes } = useDataSourceInfo();
   const topicStats = useMessagePipeline(selectTopicStats);
-  const { topicPath, expectedSchemaName } = _props.config;
+  const { topicPath, expectedSchemaName, requiredFrameId } = _props.config;
 
   const topicName = useMemo(() => parseMessagePath(topicPath)?.topicName, [topicPath]);
   const topic = useMemo(
@@ -244,23 +327,37 @@ function UnifiedTfTreePanel(_props: UnifiedTfTreePanelProps): React.JSX.Element 
 
   const messagesByTopic = useMessagesByTopic({
     topics: topicName ? [topicName] : [],
-    historySize: 1,
+    historySize: 50,
   });
-  const latestMessage = topicName ? messagesByTopic[topicName]?.[0] : undefined;
+  const topicMessages = topicName ? (messagesByTopic[topicName] ?? []) : [];
+  const latestMessage = useMemo(
+    () =>
+      topicMessages.reduce<typeof topicMessages[number] | undefined>((latest, candidate) => {
+        if (!latest) {
+          return candidate;
+        }
+        return compareMessageTimes(candidate, latest) > 0 ? candidate : latest;
+      }, undefined),
+    [topicMessages],
+  );
+  const frameReadiness = useMemo(
+    () => buildFrameReadiness(topicMessages, requiredFrameId),
+    [requiredFrameId, topicMessages],
+  );
   const summaryEntries = useMemo(() => {
     const payload = latestMessage?.message;
     if (!isRecord(payload)) {
       return [];
     }
-    return buildSummaryEntries(payload);
-  }, [latestMessage]);
+    return buildSummaryEntries(payload, frameReadiness);
+  }, [frameReadiness, latestMessage]);
   const transformIssues = useMemo(() => {
     const payload = latestMessage?.message;
     if (!isRecord(payload)) {
       return [];
     }
-    return buildTransformIssues(payload);
-  }, [latestMessage]);
+    return buildTransformIssues(payload, frameReadiness);
+  }, [frameReadiness, latestMessage]);
 
   const openRawPayload = useCallback(() => {
     if (!topicName) {
@@ -355,6 +452,7 @@ function UnifiedTfTreePanel(_props: UnifiedTfTreePanelProps): React.JSX.Element 
 export const defaultConfig: UnifiedTfTreePanelConfig = {
   topicPath: "/tf",
   expectedSchemaName: "foxglove.FrameTransform",
+  requiredFrameId: "base_link",
   lichtblickPanelTitle: "Unified TF Tree",
 };
 

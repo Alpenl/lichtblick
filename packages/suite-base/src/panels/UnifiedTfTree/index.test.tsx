@@ -108,6 +108,10 @@ describe("UnifiedTfTreePanel", () => {
     expect(screen.getByText("base_link")).toBeInTheDocument();
     expect(screen.getByText("Timestamp")).toBeInTheDocument();
     expect(screen.getByText("12.300000000")).toBeInTheDocument();
+    expect(screen.getByText("Comparison display frame")).toBeInTheDocument();
+    expect(screen.getByText("base_link observed")).toBeInTheDocument();
+    expect(screen.getByText("Observed frames")).toBeInTheDocument();
+    expect(screen.getByText("2 frames in recent TF stream")).toBeInTheDocument();
     expect(screen.getByText("Translation")).toBeInTheDocument();
     expect(screen.getByText("x=1.250, y=-0.500, z=0.000")).toBeInTheDocument();
     expect(screen.getByText("Rotation")).toBeInTheDocument();
@@ -191,6 +195,50 @@ describe("UnifiedTfTreePanel", () => {
     expect(screen.getByText("Transform components are invalid.")).toBeInTheDocument();
     expect(
       screen.getByText("expected finite numbers for translation.y, rotation.w"),
+    ).toBeInTheDocument();
+  });
+
+  it("surfaces comparison display-frame warnings when base_link is absent from the recent TF stream", async () => {
+    renderPanel({
+      messages: [
+        {
+          topic: "/tf",
+          schemaName: "foxglove.FrameTransform",
+          receiveTime: { sec: 12, nsec: 345000000 },
+          sizeInBytes: 128,
+          message: {
+            timestamp: { sec: 12, nsec: 300000000 },
+            parent_frame_id: "world",
+            child_frame_id: "camera_frame",
+            translation: { x: 1.25, y: -0.5, z: 0 },
+            rotation: { x: 0, y: 0, z: 0.70710678, w: 0.70710678 },
+          },
+        },
+        {
+          topic: "/tf",
+          schemaName: "foxglove.FrameTransform",
+          receiveTime: { sec: 12, nsec: 200000000 },
+          sizeInBytes: 128,
+          message: {
+            timestamp: { sec: 12, nsec: 100000000 },
+            parent_frame_id: "map",
+            child_frame_id: "object_frame",
+            translation: { x: 0.25, y: 0.5, z: 0.75 },
+            rotation: { x: 0, y: 0, z: 0, w: 1 },
+          },
+        },
+      ],
+      topicStats: new Map([["/tf", { numMessages: 2 }]]),
+    });
+
+    expect(await screen.findByText("Unified TF tree summary")).toBeInTheDocument();
+    expect(screen.getByText("Comparison display frame")).toBeInTheDocument();
+    expect(screen.getByText("base_link not observed")).toBeInTheDocument();
+    expect(screen.getByText("Observed frames")).toBeInTheDocument();
+    expect(screen.getByText("4 frames in recent TF stream")).toBeInTheDocument();
+    expect(screen.getByText("Comparison display frame is unavailable.")).toBeInTheDocument();
+    expect(
+      screen.getByText("base_link was not observed in the most recent TF messages"),
     ).toBeInTheDocument();
   });
 });
