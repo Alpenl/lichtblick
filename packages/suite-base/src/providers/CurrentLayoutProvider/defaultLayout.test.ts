@@ -20,7 +20,6 @@ describe("defaultLayout", () => {
     expect(Object.keys(defaultLayout.configById)).toEqual(
       expect.arrayContaining([
         expect.stringMatching(/^3D!/),
-        expect.stringMatching(/^Image!/),
         expect.stringMatching(/^FixedCameraCalibration!/),
         expect.stringMatching(/^FixedCameraVideo!/),
         expect.stringMatching(/^EgoViewVideo!/),
@@ -43,32 +42,18 @@ describe("defaultLayout", () => {
     );
   });
 
-  it("preconfigures the fixed camera, egoview, and depth image tabs", () => {
-    expect(defaultLayout.configById["Image!fixed"]).toMatchObject({
-      imageMode: {
-        imageTopic: "/mvp/camera/fixed/compressed",
-        calibrationTopic: "/mvp/camera/fixed/camera_info",
-      },
-    });
-    expect(defaultLayout.configById["Image!egoview"]).toMatchObject({
-      imageMode: {
-        imageTopic: "/mvp/camera/egoview/compressed",
-      },
-    });
-    expect(defaultLayout.configById["Image!depth"]).toMatchObject({
-      imageMode: {
-        imageTopic: "/mvp/camera/fixed/depth",
-        calibrationTopic: "/mvp/camera/fixed/camera_info",
-      },
-    });
+  it("preconfigures the fixed camera, egoview, and depth demo tabs with guided MVP panels", () => {
     expect(defaultLayout.configById["Tab!vision"]).toMatchObject({
       activeTabIdx: 0,
       tabs: [
-        { title: "Fixed Camera", layout: "Image!fixed" },
-        { title: "EgoView", layout: "Image!egoview" },
-        { title: "Depth", layout: "Image!depth" },
+        { title: "Fixed Camera", layout: "FixedCameraVideo!fixed" },
+        { title: "EgoView", layout: "EgoViewVideo!egoview" },
+        { title: "Depth", layout: "DepthImage!depth" },
       ],
     });
+    expect(defaultLayout.configById["Image!fixed"]).toBeUndefined();
+    expect(defaultLayout.configById["Image!egoview"]).toBeUndefined();
+    expect(defaultLayout.configById["Image!depth"]).toBeUndefined();
   });
 
   it("preconfigures human and robot parameter inspection tabs", () => {

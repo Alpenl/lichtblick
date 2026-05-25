@@ -304,40 +304,20 @@ export const defaultLayout: LayoutData =
           },
         ],
       },
-      "Image!fixed": {
-        imageMode: {
-          imageTopic: "/mvp/camera/fixed/compressed",
-          calibrationTopic: "/mvp/camera/fixed/camera_info",
-        },
-        lichtblickPanelTitle: "Fixed Camera",
-      },
-      "Image!egoview": {
-        imageMode: {
-          imageTopic: "/mvp/camera/egoview/compressed",
-        },
-        lichtblickPanelTitle: "EgoView",
-      },
-      "Image!depth": {
-        imageMode: {
-          imageTopic: "/mvp/camera/fixed/depth",
-          calibrationTopic: "/mvp/camera/fixed/camera_info",
-        },
-        lichtblickPanelTitle: "Depth",
-      },
       "Tab!vision": {
         activeTabIdx: 0,
         tabs: [
           {
             title: "Fixed Camera",
-            layout: "Image!fixed",
+            layout: "FixedCameraVideo!fixed",
           },
           {
             title: "EgoView",
-            layout: "Image!egoview",
+            layout: "EgoViewVideo!egoview",
           },
           {
             title: "Depth",
-            layout: "Image!depth",
+            layout: "DepthImage!depth",
           },
         ],
       },
