@@ -316,4 +316,206 @@ describe("PlaybackControls", () => {
       time: { sec: 10, nsec: 0 },
     });
   });
+
+  it("jumps to the previous and next demo cues from playback controls", async () => {
+    const seek = jest.fn();
+    const broadcastSpy = jest.spyOn(BroadcastManager.getInstance(), "postMessage");
+
+    render(
+      <MockCurrentLayoutProvider>
+        <SeedMvpCueState
+          sharedState={{
+            demoCues: {
+              ready: true,
+              reason: "Cue sheet is ready",
+              recommendedWindow: {
+                start: { sec: 10, nsec: 0 },
+                end: { sec: 20, nsec: 0 },
+                duration: { sec: 10, nsec: 0 },
+              },
+              checkpoints: [
+                {
+                  key: "start",
+                  label: "Segment start",
+                  time: { sec: 10, nsec: 0 },
+                  focusLabel: "Human/object/robot sync",
+                },
+                {
+                  key: "midpoint",
+                  label: "Segment midpoint",
+                  time: { sec: 15, nsec: 0 },
+                  focusLabel: "Retarget stability",
+                },
+                {
+                  key: "end",
+                  label: "Segment end",
+                  time: { sec: 20, nsec: 0 },
+                  focusLabel: "Robot contact",
+                },
+              ],
+            },
+            criticalWarnings: [],
+            blockedSurfaces: [],
+            blockedVisionSurfaces: [],
+          }}
+        />
+        <MockMessagePipelineProvider
+          activeData={{
+            startTime: { sec: 10, nsec: 0 },
+            currentTime: { sec: 12, nsec: 0 },
+            endTime: { sec: 20, nsec: 0 },
+            isPlaying: false,
+          }}
+        >
+          <PlaybackControls
+            play={jest.fn()}
+            pause={jest.fn()}
+            seek={seek}
+            playUntil={jest.fn()}
+            getTimeInfo={getTimeInfo}
+            isPlaying={false}
+          />
+        </MockMessagePipelineProvider>
+      </MockCurrentLayoutProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Previous demo cue" })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Previous demo cue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next demo cue" }));
+
+    expect(seek).toHaveBeenNthCalledWith(1, { sec: 10, nsec: 0 });
+    expect(seek).toHaveBeenNthCalledWith(2, { sec: 15, nsec: 0 });
+    expect(broadcastSpy).toHaveBeenNthCalledWith(1, {
+      type: "seek",
+      time: { sec: 10, nsec: 0 },
+    });
+    expect(broadcastSpy).toHaveBeenNthCalledWith(2, {
+      type: "seek",
+      time: { sec: 15, nsec: 0 },
+    });
+  });
+
+  it("disables demo cue navigation buttons at the playback range boundaries", async () => {
+    const getTimeInfoAtStart = () => ({
+      startTime: { sec: 10, nsec: 0 },
+      currentTime: { sec: 10, nsec: 0 },
+      endTime: { sec: 20, nsec: 0 },
+    });
+    const getTimeInfoAtEnd = () => ({
+      startTime: { sec: 10, nsec: 0 },
+      currentTime: { sec: 20, nsec: 0 },
+      endTime: { sec: 20, nsec: 0 },
+    });
+
+    const { rerender } = render(
+      <MockCurrentLayoutProvider>
+        <SeedMvpCueState
+          sharedState={{
+            demoCues: {
+              ready: true,
+              reason: "Cue sheet is ready",
+              checkpoints: [
+                {
+                  key: "start",
+                  label: "Segment start",
+                  time: { sec: 10, nsec: 0 },
+                  focusLabel: "Human/object/robot sync",
+                },
+                {
+                  key: "end",
+                  label: "Segment end",
+                  time: { sec: 20, nsec: 0 },
+                  focusLabel: "Robot contact",
+                },
+              ],
+            },
+            criticalWarnings: [],
+            blockedSurfaces: [],
+            blockedVisionSurfaces: [],
+          }}
+        />
+        <MockMessagePipelineProvider
+          activeData={{
+            startTime: { sec: 10, nsec: 0 },
+            currentTime: { sec: 10, nsec: 0 },
+            endTime: { sec: 20, nsec: 0 },
+            isPlaying: false,
+          }}
+        >
+          <PlaybackControls
+            play={jest.fn()}
+            pause={jest.fn()}
+            seek={jest.fn()}
+            playUntil={jest.fn()}
+            getTimeInfo={getTimeInfoAtStart}
+            isPlaying={false}
+          />
+        </MockMessagePipelineProvider>
+      </MockCurrentLayoutProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Previous demo cue" })).toBeInTheDocument();
+    });
+
+    expect(screen.getByRole("button", { name: "Previous demo cue" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Next demo cue" })).not.toBeDisabled();
+
+    rerender(
+      <MockCurrentLayoutProvider>
+        <SeedMvpCueState
+          sharedState={{
+            demoCues: {
+              ready: true,
+              reason: "Cue sheet is ready",
+              checkpoints: [
+                {
+                  key: "start",
+                  label: "Segment start",
+                  time: { sec: 10, nsec: 0 },
+                  focusLabel: "Human/object/robot sync",
+                },
+                {
+                  key: "end",
+                  label: "Segment end",
+                  time: { sec: 20, nsec: 0 },
+                  focusLabel: "Robot contact",
+                },
+              ],
+            },
+            criticalWarnings: [],
+            blockedSurfaces: [],
+            blockedVisionSurfaces: [],
+          }}
+        />
+        <MockMessagePipelineProvider
+          activeData={{
+            startTime: { sec: 10, nsec: 0 },
+            currentTime: { sec: 20, nsec: 0 },
+            endTime: { sec: 20, nsec: 0 },
+            isPlaying: false,
+          }}
+        >
+          <PlaybackControls
+            play={jest.fn()}
+            pause={jest.fn()}
+            seek={jest.fn()}
+            playUntil={jest.fn()}
+            getTimeInfo={getTimeInfoAtEnd}
+            isPlaying={false}
+          />
+        </MockMessagePipelineProvider>
+      </MockCurrentLayoutProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Next demo cue" })).toBeDisabled();
+    });
+
+    expect(screen.getByRole("button", { name: "Previous demo cue" })).not.toBeDisabled();
+    expect(screen.getByRole("button", { name: "Next demo cue" })).toBeDisabled();
+  });
 });

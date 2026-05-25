@@ -54,6 +54,7 @@ import {
 import { EventsStore, useEvents } from "@lichtblick/suite-base/context/EventsContext";
 import {
   MVP_COVERAGE_PANEL_TYPE,
+  MvpCoverageCheckpoint,
   MvpCoverageBlockedSurface,
   MvpCoverageSharedState,
 } from "@lichtblick/suite-base/panels/MvpCoverage/sharedState";
@@ -70,6 +71,7 @@ import { RepeatAdapter } from "./RepeatAdapter";
 import Scrubber from "./Scrubber";
 
 const selectPresence = (ctx: MessagePipelineContext) => ctx.playerState.presence;
+const selectCurrentTime = (ctx: MessagePipelineContext) => ctx.playerState.activeData?.currentTime;
 const selectEventsSupported = (store: EventsStore) => store.eventsSupported;
 const selectPlaybackRepeat = (store: WorkspaceContextStore) => store.playbackControls.repeat;
 const selectMvpCoverageState = (state: LayoutState) =>
@@ -124,6 +126,7 @@ export default function PlaybackControls({
   getTimeInfo,
 }: PlaybackControlsProps): React.JSX.Element {
   const presence = useMessagePipeline(selectPresence);
+  const currentTime = useMessagePipeline(selectCurrentTime);
 
   const { classes, cx } = useStyles();
   const repeat = useWorkspaceStore(selectPlaybackRepeat);
@@ -190,6 +193,13 @@ export default function PlaybackControls({
 
   const disableControls = presence === PlayerPresence.ERROR;
   const recommendedWindow = mvpCoverageState?.demoCues?.recommendedWindow;
+  const demoCheckpoints = useMemo<readonly MvpCoverageCheckpoint[]>(
+    () =>
+      [...(mvpCoverageState?.demoCues?.checkpoints ?? [])].sort((left, right) =>
+        compare(left.time, right.time),
+      ),
+    [mvpCoverageState],
+  );
   const playbackStatusBadges = useMemo<PlaybackStatusBadge[]>(() => {
     const badges: PlaybackStatusBadge[] = [];
 
@@ -248,17 +258,48 @@ export default function PlaybackControls({
 
     return badges;
   }, [mvpCoverageState]);
+  const seekToTime = useCallback(
+    (time: Time) => {
+      seek(time);
+      BroadcastManager.getInstance().postMessage({
+        type: "seek",
+        time,
+      });
+    },
+    [seek],
+  );
   const jumpToRecommendedSegment = useCallback(() => {
     if (!recommendedWindow) {
       return;
     }
 
-    seek(recommendedWindow.start);
-    BroadcastManager.getInstance().postMessage({
-      type: "seek",
-      time: recommendedWindow.start,
-    });
-  }, [recommendedWindow, seek]);
+    seekToTime(recommendedWindow.start);
+  }, [recommendedWindow, seekToTime]);
+  const previousDemoCue = useMemo(() => {
+    if (!currentTime) {
+      return undefined;
+    }
+
+    return [...demoCheckpoints].reverse().find((cue) => compare(cue.time, currentTime) < 0);
+  }, [currentTime, demoCheckpoints]);
+  const nextDemoCue = useMemo(() => {
+    if (!currentTime) {
+      return undefined;
+    }
+
+    return demoCheckpoints.find((cue) => compare(cue.time, currentTime) > 0);
+  }, [currentTime, demoCheckpoints]);
+
+  const jumpToDemoCue = useCallback(
+    (cue: MvpCoverageCheckpoint | undefined) => {
+      if (!cue) {
+        return;
+      }
+
+      seekToTime(cue.time);
+    },
+    [seekToTime],
+  );
 
   return (
     <>
@@ -360,6 +401,30 @@ export default function PlaybackControls({
                 disabled={disableControls}
               >
                 Jump to demo segment
+              </Button>
+            ) : undefined}
+            {demoCheckpoints.length > 0 ? (
+              <Button
+                size="small"
+                variant="outlined"
+                onClick={() => {
+                  jumpToDemoCue(previousDemoCue);
+                }}
+                disabled={disableControls || !previousDemoCue}
+              >
+                Previous demo cue
+              </Button>
+            ) : undefined}
+            {demoCheckpoints.length > 0 ? (
+              <Button
+                size="small"
+                variant="outlined"
+                onClick={() => {
+                  jumpToDemoCue(nextDemoCue);
+                }}
+                disabled={disableControls || !nextDemoCue}
+              >
+                Next demo cue
               </Button>
             ) : undefined}
           </Stack>
