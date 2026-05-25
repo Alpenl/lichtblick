@@ -470,6 +470,98 @@ describe("ThreeDeeRender", () => {
     });
   });
 
+  it("renders a vision readiness banner for blocked MVP vision surfaces", async () => {
+    const customRendererInstance = createMockRenderer();
+    jest.mocked(Renderer).mockImplementationOnce(() => customRendererInstance as any);
+    const mockContext = createMockContext({
+      initialState: {
+        imageMode: {
+          imageTopic: "/mvp/camera/fixed/compressed",
+          calibrationTopic: "/mvp/camera/fixed/camera_info",
+        },
+      },
+    });
+    const props = setup({ interfaceMode: "image" }, mockContext);
+
+    const { getByTestId, queryByTestId } = render(<ThreeDeeRender {...props} />);
+
+    expect(queryByTestId("vision-readiness-banner")).not.toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(mockContext.onRender).toBeDefined();
+    });
+
+    act(() => {
+      mockContext.onRender!(
+        {
+          sharedPanelState: {
+            MvpCoverage: {
+              blockedVisionSurfaces: [
+                {
+                  label: "Vision / Fixed Camera",
+                  missingTopics: [],
+                  invalidTopics: [],
+                  emptyTopics: ["/mvp/camera/fixed/camera_info"],
+                },
+              ],
+            },
+          },
+        },
+        jest.fn(),
+      );
+    });
+
+    await waitFor(() => {
+      expect(getByTestId("vision-readiness-banner")).toHaveTextContent("Vision / Fixed Camera");
+      expect(getByTestId("vision-readiness-banner")).toHaveTextContent(
+        "empty /mvp/camera/fixed/camera_info",
+      );
+    });
+  });
+
+  it("does not render a vision readiness banner when the blocked surface does not match the current image panel", async () => {
+    const customRendererInstance = createMockRenderer();
+    jest.mocked(Renderer).mockImplementationOnce(() => customRendererInstance as any);
+    const mockContext = createMockContext({
+      initialState: {
+        imageMode: {
+          imageTopic: "/custom/debug",
+        },
+      },
+    });
+    const props = setup({ interfaceMode: "image" }, mockContext);
+
+    const { queryByTestId } = render(<ThreeDeeRender {...props} />);
+
+    await waitFor(() => {
+      expect(mockContext.onRender).toBeDefined();
+    });
+
+    act(() => {
+      mockContext.onRender!(
+        {
+          sharedPanelState: {
+            MvpCoverage: {
+              blockedVisionSurfaces: [
+                {
+                  label: "Vision / Depth",
+                  missingTopics: [],
+                  invalidTopics: [],
+                  emptyTopics: ["/mvp/camera/fixed/camera_info"],
+                },
+              ],
+            },
+          },
+        },
+        jest.fn(),
+      );
+    });
+
+    await waitFor(() => {
+      expect(queryByTestId("vision-readiness-banner")).not.toBeInTheDocument();
+    });
+  });
+
   describe("transfom topic preloading", () => {
     const mockUnsubscribe = jest.fn();
     const createPreloadingContext = (overrides?: {

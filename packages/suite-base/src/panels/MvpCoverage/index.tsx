@@ -117,6 +117,9 @@ function MvpCoveragePanel(): React.JSX.Element {
       blockedSurfaces: summary.layoutReadiness.blockedSurfaces.filter((surface) =>
         surface.label.startsWith("Comparison / "),
       ),
+      blockedVisionSurfaces: summary.layoutReadiness.blockedSurfaces.filter((surface) =>
+        surface.label.startsWith("Vision / "),
+      ),
     }),
     [summary.criticalWarnings, summary.demoCues, summary.layoutReadiness.blockedSurfaces],
   );

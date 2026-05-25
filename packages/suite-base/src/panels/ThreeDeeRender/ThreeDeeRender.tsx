@@ -83,6 +83,23 @@ const MVP_COMPARISON_SURFACE_TOPICS = [
   },
 ] as const;
 
+const MVP_VISION_SURFACE_CONFIGS = [
+  {
+    label: "Vision / Fixed Camera",
+    imageTopic: "/mvp/camera/fixed/compressed",
+    calibrationTopic: "/mvp/camera/fixed/camera_info",
+  },
+  {
+    label: "Vision / EgoView",
+    imageTopic: "/mvp/camera/egoview/compressed",
+  },
+  {
+    label: "Vision / Depth",
+    imageTopic: "/mvp/camera/fixed/depth",
+    calibrationTopic: "/mvp/camera/fixed/camera_info",
+  },
+] as const;
+
 function describeBlockedSurface(surface: MvpCoverageBlockedSurface): string {
   const details: string[] = [];
 
@@ -117,6 +134,23 @@ function getComparisonSurfaceLabel(
     ) {
       return surface.label;
     }
+  }
+
+  return undefined;
+}
+
+function getVisionSurfaceLabel(args: {
+  imageTopic?: string;
+  calibrationTopic?: string;
+}): string | undefined {
+  for (const surface of MVP_VISION_SURFACE_CONFIGS) {
+    if (surface.imageTopic !== args.imageTopic) {
+      continue;
+    }
+    if (surface.calibrationTopic && surface.calibrationTopic !== args.calibrationTopic) {
+      continue;
+    }
+    return surface.label;
   }
 
   return undefined;
@@ -295,6 +329,21 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
         ? mvpCoverageState?.blockedSurfaces?.find((surface) => surface.label === comparisonSurfaceLabel)
         : undefined,
     [comparisonSurfaceLabel, mvpCoverageState?.blockedSurfaces],
+  );
+  const visionSurfaceLabel = useMemo(
+    () =>
+      getVisionSurfaceLabel({
+        imageTopic: config.imageMode.imageTopic,
+        calibrationTopic: config.imageMode.calibrationTopic,
+      }),
+    [config.imageMode.calibrationTopic, config.imageMode.imageTopic],
+  );
+  const blockedVisionSurface = useMemo(
+    () =>
+      visionSurfaceLabel
+        ? mvpCoverageState?.blockedVisionSurfaces?.find((surface) => surface.label === visionSurfaceLabel)
+        : undefined,
+    [mvpCoverageState?.blockedVisionSurfaces, visionSurfaceLabel],
   );
 
   // Config cameraState
@@ -1045,6 +1094,12 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
           <div className={classes.comparisonReadinessBanner} data-testid="comparison-readiness-banner">
             <div>{blockedComparisonSurface.label}</div>
             <div>{describeBlockedSurface(blockedComparisonSurface)}</div>
+          </div>
+        )}
+        {interfaceMode === "image" && blockedVisionSurface && (
+          <div className={classes.comparisonReadinessBanner} data-testid="vision-readiness-banner">
+            <div>{blockedVisionSurface.label}</div>
+            <div>{describeBlockedSurface(blockedVisionSurface)}</div>
           </div>
         )}
         <RendererContext.Provider value={renderer}>

@@ -95,6 +95,10 @@ describe("MvpCoveragePanel", () => {
     expect(screen.getByText(/Inspection \/ Fixed Camera Video/)).toBeInTheDocument();
     expect(screen.getByText(/Inspection \/ EgoView Video/)).toBeInTheDocument();
     expect(screen.getByText(/Inspection \/ Depth Image/)).toBeInTheDocument();
+    expect(screen.getByTestId("mvp-shared-cue-state")).toHaveTextContent('"blockedVisionSurfaces"');
+    expect(screen.getByTestId("mvp-shared-cue-state")).toHaveTextContent("Vision / Fixed Camera");
+    expect(screen.getByTestId("mvp-shared-cue-state")).toHaveTextContent("Vision / EgoView");
+    expect(screen.getByTestId("mvp-shared-cue-state")).toHaveTextContent("Vision / Depth");
   });
 
   it("shows a ready state when the full contract is present", async () => {
