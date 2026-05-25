@@ -194,6 +194,7 @@ describe("MvpCoveragePanel", () => {
     expect(screen.getAllByText(/Fixed camera calibration/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Unified TF tree/).length).toBeGreaterThan(0);
     expect(screen.getByText("Empty topics")).toBeInTheDocument();
+    expect(screen.getByText(/Inspection \/ Unified TF Tree/)).toBeInTheDocument();
     expect(screen.getAllByText("/mvp/camera/fixed/camera_info").length).toBeGreaterThan(0);
     expect(screen.getAllByText(/empty \/mvp\/camera\/fixed\/camera_info/).length).toBeGreaterThan(0);
   });

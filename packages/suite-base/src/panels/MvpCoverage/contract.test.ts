@@ -242,6 +242,22 @@ describe("summarizeMvpCoverage", () => {
     );
   });
 
+  it("marks the unified TF tree inspection surface blocked when the TF topic is missing", () => {
+    const result = summarizeMvpCoverage([
+      { name: "/mvp/camera/fixed/compressed", schemaName: "foxglove.CompressedImage" },
+      { name: "/mvp/camera/fixed/camera_info", schemaName: "foxglove.CameraCalibration" },
+    ]);
+
+    expect(result.layoutReadiness.blockedSurfaces).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          label: "Inspection / Unified TF Tree",
+          missingTopics: ["/tf"],
+        }),
+      ]),
+    );
+  });
+
   it("reports empty topics and raises critical warnings when calibration or tf cannot be trusted", () => {
     const result = summarizeMvpCoverage(
       [

@@ -256,6 +256,10 @@ const MVP_LAYOUT_SURFACES = [
     topics: ["/mvp/camera/fixed/depth", "/mvp/camera/fixed/camera_info"],
   },
   {
+    label: "Inspection / Unified TF Tree",
+    topics: ["/tf"],
+  },
+  {
     label: "Inspection / SMPL-X Mesh",
     topics: ["/human/smplx/mesh"],
   },

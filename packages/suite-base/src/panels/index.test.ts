@@ -175,6 +175,19 @@ describe("getBuiltin", () => {
     );
   });
 
+  it("registers the unified TF tree summary panel in the built-in catalog", () => {
+    const t = ((key: string) => key) as unknown as TFunction<"panels">;
+
+    expect(getBuiltin(t)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          title: "Unified TF Tree",
+          type: "UnifiedTfTree",
+        }),
+      ]),
+    );
+  });
+
   it("registers the robot mesh summary panel in the built-in catalog", () => {
     const t = ((key: string) => key) as unknown as TFunction<"panels">;
 

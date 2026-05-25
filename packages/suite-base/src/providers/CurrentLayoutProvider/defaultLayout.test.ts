@@ -25,6 +25,7 @@ describe("defaultLayout", () => {
         expect.stringMatching(/^FixedCameraVideo!/),
         expect.stringMatching(/^EgoViewVideo!/),
         expect.stringMatching(/^DepthImage!/),
+        expect.stringMatching(/^UnifiedTfTree!/),
         expect.stringMatching(/^SmplxParameters!/),
         expect.stringMatching(/^SmplxMesh!/),
         expect.stringMatching(/^SmplxKeypoints!/),
@@ -91,6 +92,10 @@ describe("defaultLayout", () => {
       calibrationTopicPath: "/mvp/camera/fixed/camera_info",
       calibrationExpectedSchemaName: "foxglove.CameraCalibration",
     });
+    expect(defaultLayout.configById["UnifiedTfTree!tf"]).toMatchObject({
+      topicPath: "/tf",
+      expectedSchemaName: "foxglove.FrameTransform",
+    });
     expect(defaultLayout.configById["SmplxParameters!smplx"]).toMatchObject({
       topicPath: "/human/smplx/parameters",
       expectedSchemaName: "genrobot.SmplxParameters",
@@ -139,6 +144,7 @@ describe("defaultLayout", () => {
         { title: "Fixed Camera Video", layout: "FixedCameraVideo!fixed" },
         { title: "EgoView Video", layout: "EgoViewVideo!egoview" },
         { title: "Depth Image", layout: "DepthImage!depth" },
+        { title: "Unified TF Tree", layout: "UnifiedTfTree!tf" },
         { title: "SMPL-X Parameters", layout: "SmplxParameters!smplx" },
         { title: "SMPL-X Mesh", layout: "SmplxMesh!mesh" },
         { title: "SMPL-X Keypoints", layout: "SmplxKeypoints!keypoints" },

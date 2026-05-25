@@ -178,6 +178,11 @@ export const defaultLayout: LayoutData =
         calibrationExpectedSchemaName: "foxglove.CameraCalibration",
         lichtblickPanelTitle: "Depth Image",
       },
+      "UnifiedTfTree!tf": {
+        topicPath: "/tf",
+        expectedSchemaName: "foxglove.FrameTransform",
+        lichtblickPanelTitle: "Unified TF Tree",
+      },
       "SmplxParameters!smplx": {
         topicPath: "/human/smplx/parameters",
         expectedSchemaName: "genrobot.SmplxParameters",
@@ -247,6 +252,10 @@ export const defaultLayout: LayoutData =
           {
             title: "Depth Image",
             layout: "DepthImage!depth",
+          },
+          {
+            title: "Unified TF Tree",
+            layout: "UnifiedTfTree!tf",
           },
           {
             title: "SMPL-X Parameters",
