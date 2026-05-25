@@ -240,6 +240,10 @@ const MVP_LAYOUT_SURFACES = [
     topics: ["/human/smplx/parameters"],
   },
   {
+    label: "Inspection / Fixed Camera Calibration",
+    topics: ["/mvp/camera/fixed/camera_info"],
+  },
+  {
     label: "Inspection / SMPL-X Mesh",
     topics: ["/human/smplx/mesh"],
   },

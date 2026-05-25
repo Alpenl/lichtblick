@@ -91,6 +91,7 @@ describe("MvpCoveragePanel", () => {
     expect(screen.getByText("1 / 15 required topics present")).toBeInTheDocument();
     expect(screen.getByText("Missing topics")).toBeInTheDocument();
     expect(screen.getByText("Fixed camera video · expected foxglove.CompressedImage")).toBeInTheDocument();
+    expect(screen.getByText(/Inspection \/ Fixed Camera Calibration/)).toBeInTheDocument();
   });
 
   it("shows a ready state when the full contract is present", async () => {

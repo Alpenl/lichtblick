@@ -176,6 +176,22 @@ describe("summarizeMvpCoverage", () => {
     );
   });
 
+  it("marks the fixed camera calibration inspection surface blocked when calibration is missing", () => {
+    const result = summarizeMvpCoverage([
+      { name: "/mvp/camera/fixed/compressed", schemaName: "foxglove.CompressedImage" },
+      { name: "/tf", schemaName: "foxglove.FrameTransform" },
+    ]);
+
+    expect(result.layoutReadiness.blockedSurfaces).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          label: "Inspection / Fixed Camera Calibration",
+          missingTopics: ["/mvp/camera/fixed/camera_info"],
+        }),
+      ]),
+    );
+  });
+
   it("reports empty topics and raises critical warnings when calibration or tf cannot be trusted", () => {
     const result = summarizeMvpCoverage(
       [

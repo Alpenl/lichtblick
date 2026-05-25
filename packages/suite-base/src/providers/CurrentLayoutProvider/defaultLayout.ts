@@ -154,6 +154,11 @@ export const defaultLayout: LayoutData =
           },
         },
       },
+      "FixedCameraCalibration!fixed": {
+        topicPath: "/mvp/camera/fixed/camera_info",
+        expectedSchemaName: "foxglove.CameraCalibration",
+        lichtblickPanelTitle: "Fixed Camera Calibration",
+      },
       "SmplxParameters!smplx": {
         topicPath: "/human/smplx/parameters",
         expectedSchemaName: "genrobot.SmplxParameters",
@@ -208,6 +213,10 @@ export const defaultLayout: LayoutData =
       "Tab!inspection": {
         activeTabIdx: 0,
         tabs: [
+          {
+            title: "Fixed Camera Calibration",
+            layout: "FixedCameraCalibration!fixed",
+          },
           {
             title: "SMPL-X Parameters",
             layout: "SmplxParameters!smplx",

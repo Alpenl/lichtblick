@@ -21,6 +21,7 @@ describe("defaultLayout", () => {
       expect.arrayContaining([
         expect.stringMatching(/^3D!/),
         expect.stringMatching(/^Image!/),
+        expect.stringMatching(/^FixedCameraCalibration!/),
         expect.stringMatching(/^SmplxParameters!/),
         expect.stringMatching(/^SmplxMesh!/),
         expect.stringMatching(/^SmplxKeypoints!/),
@@ -67,6 +68,10 @@ describe("defaultLayout", () => {
   });
 
   it("preconfigures human and robot parameter inspection tabs", () => {
+    expect(defaultLayout.configById["FixedCameraCalibration!fixed"]).toMatchObject({
+      topicPath: "/mvp/camera/fixed/camera_info",
+      expectedSchemaName: "foxglove.CameraCalibration",
+    });
     expect(defaultLayout.configById["SmplxParameters!smplx"]).toMatchObject({
       topicPath: "/human/smplx/parameters",
       expectedSchemaName: "genrobot.SmplxParameters",
@@ -111,6 +116,7 @@ describe("defaultLayout", () => {
     expect(defaultLayout.configById["Tab!inspection"]).toMatchObject({
       activeTabIdx: 0,
       tabs: [
+        { title: "Fixed Camera Calibration", layout: "FixedCameraCalibration!fixed" },
         { title: "SMPL-X Parameters", layout: "SmplxParameters!smplx" },
         { title: "SMPL-X Mesh", layout: "SmplxMesh!mesh" },
         { title: "SMPL-X Keypoints", layout: "SmplxKeypoints!keypoints" },

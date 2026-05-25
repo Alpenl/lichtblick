@@ -100,6 +100,13 @@ export const getBuiltin: (t: TFunction<"panels">) => PanelInfo[] = (t) => [
     module: async () => await import("./MvpCoverage"),
   },
   {
+    title: "Fixed Camera Calibration",
+    type: "FixedCameraCalibration",
+    description: "Summarize the latest fixed camera calibration payload and surface inspection health issues.",
+    thumbnail: parametersThumbnail,
+    module: async () => await import("./FixedCameraCalibration"),
+  },
+  {
     title: "SMPL-X Parameters",
     type: "SmplxParameters",
     description: "Summarize the latest SMPL-X parameter payload and surface inspection health issues.",

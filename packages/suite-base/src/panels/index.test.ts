@@ -123,6 +123,19 @@ describe("getBuiltin", () => {
     );
   });
 
+  it("registers the fixed camera calibration summary panel in the built-in catalog", () => {
+    const t = ((key: string) => key) as unknown as TFunction<"panels">;
+
+    expect(getBuiltin(t)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          title: "Fixed Camera Calibration",
+          type: "FixedCameraCalibration",
+        }),
+      ]),
+    );
+  });
+
   it("registers the robot mesh summary panel in the built-in catalog", () => {
     const t = ((key: string) => key) as unknown as TFunction<"panels">;
 
