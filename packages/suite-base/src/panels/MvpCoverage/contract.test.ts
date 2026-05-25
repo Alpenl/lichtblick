@@ -192,6 +192,22 @@ describe("summarizeMvpCoverage", () => {
     );
   });
 
+  it("marks the fixed camera video inspection surface blocked when the video topic is missing", () => {
+    const result = summarizeMvpCoverage([
+      { name: "/mvp/camera/fixed/camera_info", schemaName: "foxglove.CameraCalibration" },
+      { name: "/tf", schemaName: "foxglove.FrameTransform" },
+    ]);
+
+    expect(result.layoutReadiness.blockedSurfaces).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          label: "Inspection / Fixed Camera Video",
+          missingTopics: ["/mvp/camera/fixed/compressed"],
+        }),
+      ]),
+    );
+  });
+
   it("marks the depth image inspection surface blocked when the depth topic is missing", () => {
     const result = summarizeMvpCoverage([
       { name: "/mvp/camera/fixed/compressed", schemaName: "foxglove.CompressedImage" },

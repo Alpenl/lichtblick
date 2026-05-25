@@ -136,6 +136,19 @@ describe("getBuiltin", () => {
     );
   });
 
+  it("registers the fixed camera video summary panel in the built-in catalog", () => {
+    const t = ((key: string) => key) as unknown as TFunction<"panels">;
+
+    expect(getBuiltin(t)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          title: "Fixed Camera Video",
+          type: "FixedCameraVideo",
+        }),
+      ]),
+    );
+  });
+
   it("registers the depth image summary panel in the built-in catalog", () => {
     const t = ((key: string) => key) as unknown as TFunction<"panels">;
 

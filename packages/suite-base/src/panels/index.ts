@@ -107,6 +107,14 @@ export const getBuiltin: (t: TFunction<"panels">) => PanelInfo[] = (t) => [
     module: async () => await import("./FixedCameraCalibration"),
   },
   {
+    title: "Fixed Camera Video",
+    type: "FixedCameraVideo",
+    description:
+      "Summarize the latest fixed camera video payload alongside calibration dependency issues.",
+    thumbnail: parametersThumbnail,
+    module: async () => await import("./FixedCameraVideo"),
+  },
+  {
     title: "Depth Image",
     type: "DepthImage",
     description:

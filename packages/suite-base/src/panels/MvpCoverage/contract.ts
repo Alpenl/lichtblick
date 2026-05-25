@@ -244,6 +244,10 @@ const MVP_LAYOUT_SURFACES = [
     topics: ["/mvp/camera/fixed/camera_info"],
   },
   {
+    label: "Inspection / Fixed Camera Video",
+    topics: ["/mvp/camera/fixed/compressed", "/mvp/camera/fixed/camera_info"],
+  },
+  {
     label: "Inspection / Depth Image",
     topics: ["/mvp/camera/fixed/depth", "/mvp/camera/fixed/camera_info"],
   },

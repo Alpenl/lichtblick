@@ -159,6 +159,13 @@ export const defaultLayout: LayoutData =
         expectedSchemaName: "foxglove.CameraCalibration",
         lichtblickPanelTitle: "Fixed Camera Calibration",
       },
+      "FixedCameraVideo!fixed": {
+        topicPath: "/mvp/camera/fixed/compressed",
+        expectedSchemaName: "foxglove.CompressedImage",
+        calibrationTopicPath: "/mvp/camera/fixed/camera_info",
+        calibrationExpectedSchemaName: "foxglove.CameraCalibration",
+        lichtblickPanelTitle: "Fixed Camera Video",
+      },
       "DepthImage!depth": {
         topicPath: "/mvp/camera/fixed/depth",
         expectedSchemaName: "foxglove.RawImage",
@@ -223,6 +230,10 @@ export const defaultLayout: LayoutData =
           {
             title: "Fixed Camera Calibration",
             layout: "FixedCameraCalibration!fixed",
+          },
+          {
+            title: "Fixed Camera Video",
+            layout: "FixedCameraVideo!fixed",
           },
           {
             title: "Depth Image",
