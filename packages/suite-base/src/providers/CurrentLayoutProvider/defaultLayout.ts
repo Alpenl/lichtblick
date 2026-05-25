@@ -23,6 +23,48 @@ export const defaultLayout: LayoutData =
   ({
     configById: {
       "3D!18i6zy7": {
+        followTf: "base_link",
+        cameraState: {
+          distance: 6,
+          perspective: true,
+          phi: 50,
+          target: [0, 0, 0],
+          targetOffset: [0, 1, 0],
+          targetOrientation: [0, 0, 0, 1],
+          thetaOffset: 35,
+          fovy: 45,
+          near: 0.01,
+          far: 5000,
+        },
+        scene: {
+          syncCamera: true,
+        },
+        topics: {
+          "/human/smplx/mesh": {
+            visible: true,
+          },
+          "/human/smplx/keypoints": {
+            visible: true,
+          },
+          "/human/mano/left/mesh": {
+            visible: true,
+          },
+          "/human/mano/right/mesh": {
+            visible: true,
+          },
+          "/object/main/pose": {
+            visible: true,
+          },
+          "/object/main/mesh": {
+            visible: true,
+          },
+          "/robot/dexhand/mesh": {
+            visible: true,
+          },
+          "/robot/eef/pose": {
+            visible: true,
+          },
+        },
         layers: {
           "845139cb-26bc-40b3-8161-8ab60af4baf5": {
             visible: true,
