@@ -147,19 +147,29 @@ describe("UnifiedTfTreePanel", () => {
       ]),
     });
 
-    expect(
-      await screen.findByText(
+    const emptyState = await screen.findByText((content) =>
+      content.includes(
         "Configured topic /tf uses schema foxglove.SceneUpdate, expected foxglove.FrameTransform.",
       ),
-    ).toBeInTheDocument();
+    );
+
+    expect(emptyState).toHaveTextContent(
+      "Unified TF inspection and comparison frame tracking stay blocked until this topic resolves to foxglove.FrameTransform.",
+    );
   });
 
-  it("shows an empty-topic state instead of waiting when TF is configured but has no messages", async () => {
+  it("shows an empty-topic state with TF impact guidance instead of waiting when TF is configured but has no messages", async () => {
     renderPanel({
       topicStats: new Map([["/tf", { numMessages: 0 }]]),
     });
 
-    expect(await screen.findByText("Topic /tf has no messages.")).toBeInTheDocument();
+    const emptyState = await screen.findByText((content) =>
+      content.includes("Topic /tf has no messages."),
+    );
+
+    expect(emptyState).toHaveTextContent(
+      "Unified TF inspection stays blank, and comparison frame tracking cannot confirm base_link alignment until TF messages arrive.",
+    );
   });
 
   it("shows a waiting state while the TF topic is healthy but no message has arrived", async () => {

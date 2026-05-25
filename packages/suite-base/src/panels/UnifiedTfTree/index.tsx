@@ -72,6 +72,20 @@ type FrameReadiness = {
   observedFrameCount: number;
 };
 
+function getTopicHealthMessage(
+  topicHealthIssue: { status: string; message: string },
+  expectedSchemaName?: string,
+  requiredFrameId?: string,
+): string {
+  if (topicHealthIssue.status !== "empty") {
+    const expectedTarget = expectedSchemaName ?? "the expected TF schema";
+    return `${topicHealthIssue.message}\nUnified TF inspection and comparison frame tracking stay blocked until this topic resolves to ${expectedTarget}.`;
+  }
+
+  const requiredFrameLabel = requiredFrameId ?? "the comparison display frame";
+  return `${topicHealthIssue.message}\nUnified TF inspection stays blank, and comparison frame tracking cannot confirm ${requiredFrameLabel} alignment until TF messages arrive.`;
+}
+
 function selectTopicStats(ctx: MessagePipelineContext) {
   return ctx.playerState.activeData?.topicStats ?? EMPTY_TOPIC_STATS;
 }
@@ -389,7 +403,9 @@ function UnifiedTfTreePanel(_props: UnifiedTfTreePanelProps): React.JSX.Element 
     return (
       <>
         <PanelToolbar />
-        <EmptyState>{topicHealthIssue.message}</EmptyState>
+        <EmptyState>
+          {getTopicHealthMessage(topicHealthIssue, expectedSchemaName, requiredFrameId)}
+        </EmptyState>
       </>
     );
   }
