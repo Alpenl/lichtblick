@@ -157,11 +157,14 @@ describe("RobotMeshPanel", () => {
       ]),
     });
 
-    expect(
-      await screen.findByText(
+    const emptyState = await screen.findByText((content) =>
+      content.includes(
         "Configured topic /robot/dexhand/mesh uses schema foxglove.PoseInFrame, expected foxglove.SceneUpdate.",
       ),
-    ).toBeInTheDocument();
+    );
+    expect(emptyState).toHaveTextContent(
+      "Comparison and inspection views stay blocked until this topic resolves to foxglove.SceneUpdate.",
+    );
   });
 
   it("shows a waiting state while the robot mesh topic is healthy but no message has arrived", async () => {

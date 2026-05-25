@@ -106,9 +106,13 @@ type ModelResourceRow = {
   isEmpty: boolean;
 };
 
-function getTopicHealthMessage(topicHealthIssue: { status: string; message: string }): string {
+function getTopicHealthMessage(
+  topicHealthIssue: { status: string; message: string },
+  expectedSchemaName?: string,
+): string {
   if (topicHealthIssue.status !== "empty") {
-    return topicHealthIssue.message;
+    const expectedTarget = expectedSchemaName ?? "the expected scene update schema";
+    return `${topicHealthIssue.message}\nComparison and inspection views stay blocked until this topic resolves to ${expectedTarget}.`;
   }
 
   return `${topicHealthIssue.message}\nComparison and inspection views stay blank until this topic publishes scene entities.`;
@@ -365,7 +369,7 @@ export function SceneUpdateSummaryPanel({
     return (
       <>
         <PanelToolbar />
-        <EmptyState>{getTopicHealthMessage(topicHealthIssue)}</EmptyState>
+        <EmptyState>{getTopicHealthMessage(topicHealthIssue, expectedSchemaName)}</EmptyState>
       </>
     );
   }

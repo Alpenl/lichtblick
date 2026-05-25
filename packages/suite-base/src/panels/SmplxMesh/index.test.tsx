@@ -157,11 +157,14 @@ describe("SmplxMeshPanel", () => {
       ]),
     });
 
-    expect(
-      await screen.findByText(
+    const emptyState = await screen.findByText((content) =>
+      content.includes(
         "Configured topic /human/smplx/mesh uses schema foxglove.PoseInFrame, expected foxglove.SceneUpdate.",
       ),
-    ).toBeInTheDocument();
+    );
+    expect(emptyState).toHaveTextContent(
+      "Comparison and inspection views stay blocked until this topic resolves to foxglove.SceneUpdate.",
+    );
   });
 
   it("shows an empty-topic state with comparison impact guidance when the SMPL-X mesh topic has no messages", async () => {

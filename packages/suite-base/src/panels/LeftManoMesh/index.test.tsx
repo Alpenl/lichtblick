@@ -157,11 +157,14 @@ describe("LeftManoMeshPanel", () => {
       ]),
     });
 
-    expect(
-      await screen.findByText(
+    const emptyState = await screen.findByText((content) =>
+      content.includes(
         "Configured topic /human/mano/left/mesh uses schema foxglove.PoseInFrame, expected foxglove.SceneUpdate.",
       ),
-    ).toBeInTheDocument();
+    );
+    expect(emptyState).toHaveTextContent(
+      "Comparison and inspection views stay blocked until this topic resolves to foxglove.SceneUpdate.",
+    );
   });
 
   it("shows a waiting state while the left MANO mesh topic is healthy but no message has arrived", async () => {

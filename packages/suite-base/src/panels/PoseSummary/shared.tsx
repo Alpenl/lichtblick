@@ -86,9 +86,13 @@ type PoseQuaternion = {
   w: number;
 };
 
-function getTopicHealthMessage(topicHealthIssue: { status: string; message: string }): string {
+function getTopicHealthMessage(
+  topicHealthIssue: { status: string; message: string },
+  expectedSchemaName?: string,
+): string {
   if (topicHealthIssue.status !== "empty") {
-    return topicHealthIssue.message;
+    const expectedTarget = expectedSchemaName ?? "the expected pose schema";
+    return `${topicHealthIssue.message}\nPose overlays and comparison cues stay blocked until this topic resolves to ${expectedTarget}.`;
   }
 
   return `${topicHealthIssue.message}\nPose overlays and comparison cues stay blank until this topic publishes pose messages.`;
@@ -337,7 +341,7 @@ export function PoseSummaryPanel({
     return (
       <>
         <PanelToolbar />
-        <EmptyState>{getTopicHealthMessage(topicHealthIssue)}</EmptyState>
+        <EmptyState>{getTopicHealthMessage(topicHealthIssue, expectedSchemaName)}</EmptyState>
       </>
     );
   }

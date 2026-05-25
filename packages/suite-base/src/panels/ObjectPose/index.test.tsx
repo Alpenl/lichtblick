@@ -144,11 +144,14 @@ describe("ObjectPosePanel", () => {
       ]),
     });
 
-    expect(
-      await screen.findByText(
+    const emptyState = await screen.findByText((content) =>
+      content.includes(
         "Configured topic /object/main/pose uses schema foxglove.SceneUpdate, expected foxglove.PoseInFrame.",
       ),
-    ).toBeInTheDocument();
+    );
+    expect(emptyState).toHaveTextContent(
+      "Pose overlays and comparison cues stay blocked until this topic resolves to foxglove.PoseInFrame.",
+    );
   });
 
   it("shows a waiting state while the object pose topic is healthy but no message has arrived", async () => {

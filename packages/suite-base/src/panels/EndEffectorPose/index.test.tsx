@@ -144,11 +144,14 @@ describe("EndEffectorPosePanel", () => {
       ]),
     });
 
-    expect(
-      await screen.findByText(
+    const emptyState = await screen.findByText((content) =>
+      content.includes(
         "Configured topic /robot/eef/pose uses schema foxglove.SceneUpdate, expected foxglove.PoseInFrame.",
       ),
-    ).toBeInTheDocument();
+    );
+    expect(emptyState).toHaveTextContent(
+      "Pose overlays and comparison cues stay blocked until this topic resolves to foxglove.PoseInFrame.",
+    );
   });
 
   it("shows an empty-topic state with pose impact guidance when the end-effector topic has no messages", async () => {
