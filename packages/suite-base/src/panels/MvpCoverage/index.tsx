@@ -181,6 +181,57 @@ function buildDemoCueSheet(summary: ReturnType<typeof summarizeMvpCoverage>): st
   return lines.join("\n").trimEnd();
 }
 
+function buildDemoAssetChecklist(summary: ReturnType<typeof summarizeMvpCoverage>): string {
+  const lines = ["MVP demo asset checklist"];
+
+  if (summary.demoCues.recommendedWindow) {
+    lines.push(
+      `Recommended segment: ${formatTimeRaw(summary.demoCues.recommendedWindow.start)} -> ${formatTimeRaw(summary.demoCues.recommendedWindow.end)} (${formatDuration(summary.demoCues.recommendedWindow.duration)})`,
+    );
+  } else {
+    lines.push(`Recommended segment unavailable: ${summary.demoCues.reason}`);
+  }
+  lines.push("");
+
+  const startCue = summary.demoCues.checkpoints[0];
+  const midpointCue = summary.demoCues.checkpoints[1];
+  const endCue = summary.demoCues.checkpoints[summary.demoCues.checkpoints.length - 1];
+
+  appendCueSheetSection(lines, "Screenshot targets", [
+    startCue ? `Opening overview: ${startCue.label} at ${formatTimeRaw(startCue.time)}` : "",
+    midpointCue
+      ? `Human comparison: ${midpointCue.label} at ${formatTimeRaw(midpointCue.time)}`
+      : "",
+    midpointCue
+      ? `Object comparison: ${midpointCue.label} at ${formatTimeRaw(midpointCue.time)}`
+      : "",
+    endCue ? `Robot comparison: ${endCue.label} at ${formatTimeRaw(endCue.time)}` : "",
+    startCue ? `Vision reference: ${startCue.label} at ${formatTimeRaw(startCue.time)}` : "",
+  ].filter(Boolean));
+
+  appendCueSheetSection(lines, "Recording targets", [
+    summary.demoCues.recommendedWindow
+      ? `Full demo segment: ${formatTimeRaw(summary.demoCues.recommendedWindow.start)} -> ${formatTimeRaw(summary.demoCues.recommendedWindow.end)} (${formatDuration(summary.demoCues.recommendedWindow.duration)})`
+      : "",
+    ...summary.demoCues.checkpoints.map(
+      (cue) => `Clip ${cue.label}: ${cue.focusLabel} at ${formatTimeRaw(cue.time)}`,
+    ),
+  ].filter(Boolean));
+
+  appendCueSheetSection(lines, "Risk notes", [
+    ...(summary.criticalWarnings.length > 0
+      ? summary.criticalWarnings.map((warning) => `${warning.label}: ${warning.reason}`)
+      : ["No critical sync risks detected."]),
+    ...(summary.layoutReadiness.blockedSurfaces.length > 0
+      ? summary.layoutReadiness.blockedSurfaces.map(
+          (surface) => `${surface.label}: ${describeBlockedSurface(surface)}`,
+        )
+      : ["No blocked demo surfaces."]),
+  ]);
+
+  return lines.join("\n").trimEnd();
+}
+
 function MvpCoveragePanel(): React.JSX.Element {
   const { classes } = useStyles();
   const { topics, startTime } = useDataSourceInfo();
@@ -194,6 +245,7 @@ function MvpCoveragePanel(): React.JSX.Element {
     [summary.stageCoverage],
   );
   const demoCueSheet = useMemo(() => buildDemoCueSheet(summary), [summary]);
+  const demoAssetChecklist = useMemo(() => buildDemoAssetChecklist(summary), [summary]);
   const sharedCueState = useMemo<MvpCoverageSharedState>(
     () => ({
       demoCues: {
@@ -290,9 +342,14 @@ function MvpCoveragePanel(): React.JSX.Element {
         <Stack className={classes.card} gap={1}>
           <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1}>
             <Typography variant="subtitle2">Demo cue sheet</Typography>
-            <CopyButton size="small" getText={() => demoCueSheet}>
-              Copy demo cue sheet
-            </CopyButton>
+            <Stack direction="row" gap={1}>
+              <CopyButton size="small" getText={() => demoCueSheet}>
+                Copy demo cue sheet
+              </CopyButton>
+              <CopyButton size="small" getText={() => demoAssetChecklist}>
+                Copy demo asset checklist
+              </CopyButton>
+            </Stack>
           </Stack>
           {summary.demoCues.ready && summary.demoCues.recommendedWindow ? (
             <>

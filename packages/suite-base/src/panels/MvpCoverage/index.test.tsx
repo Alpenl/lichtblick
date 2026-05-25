@@ -311,4 +311,35 @@ describe("MvpCoveragePanel", () => {
     expect(cueSheet).toContain("- Segment midpoint: Comparison bundle at 15.000000000");
     expect(cueSheet).toContain("- Segment end: Inspection bundle at 20.000000000");
   });
+
+  it("copies a demo asset checklist aligned to the recommended segment and checkpoints", async () => {
+    const user = userEvent.setup();
+
+    renderMvpCoverage({
+      topics: FULL_MVP_TOPICS,
+      topicStats: FULL_MVP_TOPIC_STATS,
+      activeData: {
+        startTime: { sec: 1, nsec: 0 },
+        currentTime: { sec: 1, nsec: 0 },
+        endTime: { sec: 2, nsec: 0 },
+      },
+    });
+
+    await user.click(await screen.findByRole("button", { name: "Copy demo asset checklist" }));
+
+    expect(clipboard.copy).toHaveBeenCalledTimes(1);
+    const checklist = (clipboard.copy as jest.Mock).mock.calls[0]?.[0] as string;
+    expect(checklist).toContain("MVP demo asset checklist");
+    expect(checklist).toContain("Recommended segment: 10.000000000 -> 20.000000000 (0:00:10.000)");
+    expect(checklist).toContain("Screenshot targets");
+    expect(checklist).toContain("- Opening overview: Segment start at 10.000000000");
+    expect(checklist).toContain("- Human comparison: Segment midpoint at 15.000000000");
+    expect(checklist).toContain("- Robot comparison: Segment end at 20.000000000");
+    expect(checklist).toContain("Recording targets");
+    expect(checklist).toContain("- Full demo segment: 10.000000000 -> 20.000000000 (0:00:10.000)");
+    expect(checklist).toContain("- Clip Segment midpoint: Comparison bundle at 15.000000000");
+    expect(checklist).toContain("Risk notes");
+    expect(checklist).toContain("- No critical sync risks detected.");
+    expect(checklist).toContain("- No blocked demo surfaces.");
+  });
 });
