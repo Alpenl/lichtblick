@@ -156,6 +156,19 @@ describe("SmplxParametersPanel", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows an empty-topic state with inspection impact guidance when the SMPL-X topic has no messages", async () => {
+    renderPanel({
+      topicStats: new Map([["/human/smplx/parameters", { numMessages: 0 }]]),
+    });
+
+    const emptyState = await screen.findByText((content) =>
+      content.includes("Topic /human/smplx/parameters has no messages."),
+    );
+    expect(emptyState).toHaveTextContent(
+      "SMPL-X parameter inspection stays blank until this topic publishes parameter vectors.",
+    );
+  });
+
   it("shows a waiting state while the SMPL-X topic is healthy but no message has arrived", async () => {
     renderPanel({
       topicStats: new Map(),

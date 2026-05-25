@@ -131,6 +131,14 @@ type VectorSizeIssue = {
   details: string;
 };
 
+function getTopicHealthMessage(topicHealthIssue: { status: string; message: string }): string {
+  if (topicHealthIssue.status !== "empty") {
+    return topicHealthIssue.message;
+  }
+
+  return `${topicHealthIssue.message}\nSMPL-X parameter inspection stays blank until this topic publishes parameter vectors.`;
+}
+
 function selectTopicStats(ctx: MessagePipelineContext) {
   return ctx.playerState.activeData?.topicStats ?? EMPTY_TOPIC_STATS;
 }
@@ -337,7 +345,7 @@ function SmplxParametersPanel(_props: SmplxParametersPanelProps): React.JSX.Elem
     return (
       <>
         <PanelToolbar />
-        <EmptyState>{topicHealthIssue.message}</EmptyState>
+        <EmptyState>{getTopicHealthMessage(topicHealthIssue)}</EmptyState>
       </>
     );
   }

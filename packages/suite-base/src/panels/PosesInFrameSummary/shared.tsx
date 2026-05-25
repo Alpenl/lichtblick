@@ -109,6 +109,14 @@ type PoseQuaternion = {
   w: number;
 };
 
+function getTopicHealthMessage(topicHealthIssue: { status: string; message: string }): string {
+  if (topicHealthIssue.status !== "empty") {
+    return topicHealthIssue.message;
+  }
+
+  return `${topicHealthIssue.message}\nKeypoint overlays stay blank until this topic publishes pose arrays.`;
+}
+
 function selectTopicStats(ctx: MessagePipelineContext) {
   return ctx.playerState.activeData?.topicStats ?? EMPTY_TOPIC_STATS;
 }
@@ -388,7 +396,7 @@ export function PosesInFrameSummaryPanel({
     return (
       <>
         <PanelToolbar />
-        <EmptyState>{topicHealthIssue.message}</EmptyState>
+        <EmptyState>{getTopicHealthMessage(topicHealthIssue)}</EmptyState>
       </>
     );
   }

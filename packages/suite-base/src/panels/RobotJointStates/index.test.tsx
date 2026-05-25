@@ -157,6 +157,19 @@ describe("RobotJointStatesPanel", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows an empty-topic state with inspection impact guidance when the robot joint topic has no messages", async () => {
+    renderPanel({
+      topicStats: new Map([["/robot/dexhand/joint_states", { numMessages: 0 }]]),
+    });
+
+    const emptyState = await screen.findByText((content) =>
+      content.includes("Topic /robot/dexhand/joint_states has no messages."),
+    );
+    expect(emptyState).toHaveTextContent(
+      "Robot joint inspection stays blank until this topic publishes joint arrays.",
+    );
+  });
+
   it("shows a waiting state while the robot joint state topic is healthy but no message has arrived", async () => {
     renderPanel({
       topicStats: new Map(),

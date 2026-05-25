@@ -102,6 +102,14 @@ type JointArrayIssue = {
   details: string;
 };
 
+function getTopicHealthMessage(topicHealthIssue: { status: string; message: string }): string {
+  if (topicHealthIssue.status !== "empty") {
+    return topicHealthIssue.message;
+  }
+
+  return `${topicHealthIssue.message}\nRobot joint inspection stays blank until this topic publishes joint arrays.`;
+}
+
 function selectTopicStats(ctx: MessagePipelineContext) {
   return ctx.playerState.activeData?.topicStats ?? EMPTY_TOPIC_STATS;
 }
@@ -355,7 +363,7 @@ function RobotJointStatesPanel({
     return (
       <>
         <PanelToolbar />
-        <EmptyState>{topicHealthIssue.message}</EmptyState>
+        <EmptyState>{getTopicHealthMessage(topicHealthIssue)}</EmptyState>
       </>
     );
   }

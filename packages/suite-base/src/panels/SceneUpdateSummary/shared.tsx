@@ -106,6 +106,14 @@ type ModelResourceRow = {
   isEmpty: boolean;
 };
 
+function getTopicHealthMessage(topicHealthIssue: { status: string; message: string }): string {
+  if (topicHealthIssue.status !== "empty") {
+    return topicHealthIssue.message;
+  }
+
+  return `${topicHealthIssue.message}\nComparison and inspection views stay blank until this topic publishes scene entities.`;
+}
+
 function selectTopicStats(ctx: MessagePipelineContext) {
   return ctx.playerState.activeData?.topicStats ?? EMPTY_TOPIC_STATS;
 }
@@ -357,7 +365,7 @@ export function SceneUpdateSummaryPanel({
     return (
       <>
         <PanelToolbar />
-        <EmptyState>{topicHealthIssue.message}</EmptyState>
+        <EmptyState>{getTopicHealthMessage(topicHealthIssue)}</EmptyState>
       </>
     );
   }

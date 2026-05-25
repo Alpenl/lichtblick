@@ -163,6 +163,19 @@ describe("FixedCameraCalibrationPanel", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows an empty-topic state with calibration impact guidance when camera_info has no messages", async () => {
+    renderPanel({
+      topicStats: new Map([["/mvp/camera/fixed/camera_info", { numMessages: 0 }]]),
+    });
+
+    const emptyState = await screen.findByText((content) =>
+      content.includes("Topic /mvp/camera/fixed/camera_info has no messages."),
+    );
+    expect(emptyState).toHaveTextContent(
+      "Fixed camera and depth views stay blocked until camera calibration messages arrive.",
+    );
+  });
+
   it("shows a waiting state while the calibration topic is healthy but no message has arrived", async () => {
     renderPanel({
       topicStats: new Map(),

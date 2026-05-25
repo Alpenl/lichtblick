@@ -157,6 +157,19 @@ describe("SmplxKeypointsPanel", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows an empty-topic state with overlay impact guidance when the keypoint topic has no messages", async () => {
+    renderPanel({
+      topicStats: new Map([["/human/smplx/keypoints", { numMessages: 0 }]]),
+    });
+
+    const emptyState = await screen.findByText((content) =>
+      content.includes("Topic /human/smplx/keypoints has no messages."),
+    );
+    expect(emptyState).toHaveTextContent(
+      "Keypoint overlays stay blank until this topic publishes pose arrays.",
+    );
+  });
+
   it("shows a waiting state while the keypoint topic is healthy but no message has arrived", async () => {
     renderPanel({
       topicStats: new Map(),

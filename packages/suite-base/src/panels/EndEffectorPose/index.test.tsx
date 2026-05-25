@@ -151,6 +151,19 @@ describe("EndEffectorPosePanel", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows an empty-topic state with pose impact guidance when the end-effector topic has no messages", async () => {
+    renderPanel({
+      topicStats: new Map([["/robot/eef/pose", { numMessages: 0 }]]),
+    });
+
+    const emptyState = await screen.findByText((content) =>
+      content.includes("Topic /robot/eef/pose has no messages."),
+    );
+    expect(emptyState).toHaveTextContent(
+      "Pose overlays and comparison cues stay blank until this topic publishes pose messages.",
+    );
+  });
+
   it("shows a waiting state while the end-effector pose topic is healthy but no message has arrived", async () => {
     renderPanel({
       topicStats: new Map(),

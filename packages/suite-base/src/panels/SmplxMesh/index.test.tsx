@@ -164,6 +164,19 @@ describe("SmplxMeshPanel", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows an empty-topic state with comparison impact guidance when the SMPL-X mesh topic has no messages", async () => {
+    renderPanel({
+      topicStats: new Map([["/human/smplx/mesh", { numMessages: 0 }]]),
+    });
+
+    const emptyState = await screen.findByText((content) =>
+      content.includes("Topic /human/smplx/mesh has no messages."),
+    );
+    expect(emptyState).toHaveTextContent(
+      "Comparison and inspection views stay blank until this topic publishes scene entities.",
+    );
+  });
+
   it("shows a waiting state while the SMPL-X mesh topic is healthy but no message has arrived", async () => {
     renderPanel({
       topicStats: new Map(),

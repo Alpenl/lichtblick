@@ -63,6 +63,14 @@ type CalibrationIssue = {
   details: string;
 };
 
+function getTopicHealthMessage(topicHealthIssue: { status: string; message: string }): string {
+  if (topicHealthIssue.status !== "empty") {
+    return topicHealthIssue.message;
+  }
+
+  return `${topicHealthIssue.message}\nFixed camera and depth views stay blocked until camera calibration messages arrive.`;
+}
+
 function selectTopicStats(ctx: MessagePipelineContext) {
   return ctx.playerState.activeData?.topicStats ?? EMPTY_TOPIC_STATS;
 }
@@ -260,7 +268,7 @@ function FixedCameraCalibrationPanel(_props: FixedCameraCalibrationPanelProps): 
     return (
       <>
         <PanelToolbar />
-        <EmptyState>{topicHealthIssue.message}</EmptyState>
+        <EmptyState>{getTopicHealthMessage(topicHealthIssue)}</EmptyState>
       </>
     );
   }
