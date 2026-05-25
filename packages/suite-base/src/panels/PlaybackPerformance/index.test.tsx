@@ -10,6 +10,7 @@ import userEvent from "@testing-library/user-event";
 
 import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
 import { useCurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
+import { PlayerPresence } from "@lichtblick/suite-base/players/types";
 import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
 
 import PlaybackPerformance, { UnconnectedPlaybackPerformance } from "./index";
@@ -128,6 +129,49 @@ describe("PlaybackPerformance", () => {
 
     expect(screen.getByText("1.0 MiB current · 4.0 MiB peak")).toBeInTheDocument();
     expect(screen.getByText("3.0 MiB current · 3.0 MiB peak")).toBeInTheDocument();
+  });
+
+  it("captures first active frame latency after loading starts", async () => {
+    const { rerender } = render(
+      <UnconnectedPlaybackPerformance
+        timestamp={1000}
+        presence={PlayerPresence.INITIALIZING}
+      />,
+    );
+
+    rerender(
+      <UnconnectedPlaybackPerformance
+        timestamp={1500}
+        presence={PlayerPresence.BUFFERING}
+      />,
+    );
+
+    rerender(
+      <UnconnectedPlaybackPerformance
+        timestamp={2500}
+        presence={PlayerPresence.PRESENT}
+        activeData={{
+          startTime: { sec: 10, nsec: 0 },
+          currentTime: { sec: 10, nsec: 0 },
+          endTime: { sec: 20, nsec: 0 },
+          isPlaying: false,
+          speed: 1,
+          totalBytesReceived: 0,
+          messages: [],
+        }}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Load timing")).toBeInTheDocument();
+    });
+
+    const loadTimingSection = screen.getByText("Load timing").parentElement;
+    expect(loadTimingSection).not.toBeNull();
+
+    const loadTiming = within(loadTimingSection!);
+    expect(loadTiming.getByText("First active frame")).toBeInTheDocument();
+    expect(loadTiming.getByText("1.50 s after load start")).toBeInTheDocument();
   });
 
   it("summarizes runtime extrema across playback updates", async () => {

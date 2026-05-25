@@ -31,7 +31,7 @@ import {
   MvpCoverageBlockedSurface,
   MvpCoverageSharedState,
 } from "@lichtblick/suite-base/panels/MvpCoverage/sharedState";
-import { PlayerStateActiveData } from "@lichtblick/suite-base/players/types";
+import { PlayerPresence, PlayerStateActiveData } from "@lichtblick/suite-base/players/types";
 import { formatDuration } from "@lichtblick/suite-base/util/formatTime";
 import { formatTimeRaw } from "@lichtblick/suite-base/util/time";
 
@@ -110,10 +110,15 @@ function formatRuntimeExtremaValue(
   return `${point.value.toFixed(decimalPlaces)}${suffix} at ${formatTimeRaw(point.playbackTime)}`;
 }
 
+function formatLoadTimingSummary(durationMs: number): string {
+  return `${(durationMs / 1000).toFixed(2)} s after load start`;
+}
+
 type UnconnectedPlaybackPerformanceProps = Immutable<{
   timestamp: number;
   activeData?: PlayerStateActiveData;
   memoryInfo?: Readonly<Record<string, number>>;
+  presence?: PlayerPresence;
   mvpCoverageState?: MvpCoverageSharedState;
   pausePlayback?: () => void;
   seekPlayback?: (time: Time) => void;
@@ -123,6 +128,7 @@ export function UnconnectedPlaybackPerformance({
   timestamp,
   activeData,
   memoryInfo,
+  presence,
   mvpCoverageState,
   pausePlayback,
   seekPlayback,
@@ -131,9 +137,31 @@ export function UnconnectedPlaybackPerformance({
     React.useRef<Immutable<{ timestamp: number; activeData: PlayerStateActiveData } | undefined>>();
   const peakMemoryInfo = React.useRef<Record<string, number>>({});
   const peakTotalMemoryBytes = React.useRef(0);
+  const loadStartTimestamp = React.useRef<number | undefined>();
+  const firstActiveFrameDurationMs = React.useRef<number | undefined>();
   const lastPlaybackInfo = playbackInfo.current;
   if (activeData && playbackInfo.current?.activeData !== activeData) {
     playbackInfo.current = { timestamp, activeData };
+  }
+
+  const isWaitingForFirstActiveFrame =
+    !activeData &&
+    (presence === PlayerPresence.INITIALIZING || presence === PlayerPresence.BUFFERING);
+
+  if (isWaitingForFirstActiveFrame) {
+    if (
+      loadStartTimestamp.current == undefined ||
+      firstActiveFrameDurationMs.current != undefined
+    ) {
+      loadStartTimestamp.current = timestamp;
+      firstActiveFrameDurationMs.current = undefined;
+    }
+  } else if (
+    activeData &&
+    loadStartTimestamp.current != undefined &&
+    firstActiveFrameDurationMs.current == undefined
+  ) {
+    firstActiveFrameDurationMs.current = timestamp - loadStartTimestamp.current;
   }
 
   const perfPoints = React.useRef<{
@@ -250,6 +278,19 @@ export function UnconnectedPlaybackPerformance({
     ].flatMap((entry) => (entry.value && entry.playbackTime ? [entry] : []));
   }, [activeData, timestamp]);
 
+  const loadTimingEntries = React.useMemo(() => {
+    if (firstActiveFrameDurationMs.current == undefined) {
+      return [];
+    }
+
+    return [
+      {
+        label: "First active frame",
+        summary: formatLoadTimingSummary(firstActiveFrameDurationMs.current),
+      },
+    ];
+  }, [activeData, presence, timestamp]);
+
   return (
     <Stack flex="auto">
       <PanelToolbar />
@@ -347,6 +388,19 @@ export function UnconnectedPlaybackPerformance({
             ))}
           </Stack>
         ) : undefined}
+        {loadTimingEntries.length > 0 ? (
+          <Stack gap={0.5}>
+            <Typography variant="subtitle2">Load timing</Typography>
+            {loadTimingEntries.map((entry) => (
+              <Stack key={entry.label} gap={0.25}>
+                <Typography variant="body2">{entry.label}</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {entry.summary}
+                </Typography>
+              </Stack>
+            ))}
+          </Stack>
+        ) : undefined}
         {runtimeExtremaEntries.length > 0 ? (
           <Stack gap={0.5}>
             <Typography variant="subtitle2">Runtime extrema</Typography>
@@ -410,6 +464,9 @@ function PlaybackPerformance() {
   const activeData = useMessagePipeline(
     React.useCallback(({ playerState }) => playerState.activeData, []),
   );
+  const presence = useMessagePipeline(
+    React.useCallback(({ playerState }) => playerState.presence, []),
+  );
   const memoryInfo = useMessagePipeline(
     React.useCallback(({ playerState }) => playerState.progress.memoryInfo, []),
   );
@@ -421,6 +478,7 @@ function PlaybackPerformance() {
       timestamp={timestamp}
       activeData={activeData}
       memoryInfo={memoryInfo}
+      presence={presence}
       mvpCoverageState={mvpCoverageState}
       pausePlayback={pausePlayback}
       seekPlayback={seekPlayback}
