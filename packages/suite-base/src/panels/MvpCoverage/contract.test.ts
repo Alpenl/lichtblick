@@ -52,6 +52,32 @@ describe("summarizeMvpCoverage", () => {
         }),
       ]),
     );
+    expect(result.demoCues.ready).toBe(true);
+    expect(result.demoCues.recommendedWindow).toEqual({
+      start: { sec: 10, nsec: 0 },
+      end: { sec: 20, nsec: 0 },
+      duration: { sec: 10, nsec: 0 },
+    });
+    expect(result.demoCues.checkpoints).toEqual([
+      expect.objectContaining({
+        key: "start",
+        label: "Segment start",
+        time: { sec: 10, nsec: 0 },
+        focusLabel: "Vision bundle",
+      }),
+      expect.objectContaining({
+        key: "midpoint",
+        label: "Segment midpoint",
+        time: { sec: 15, nsec: 0 },
+        focusLabel: "Comparison bundle",
+      }),
+      expect.objectContaining({
+        key: "end",
+        label: "Segment end",
+        time: { sec: 20, nsec: 0 },
+        focusLabel: "Inspection bundle",
+      }),
+    ]);
   });
 
   it("reports missing topics and schema mismatches", () => {
@@ -216,6 +242,8 @@ describe("summarizeMvpCoverage", () => {
     );
     expect(result.demoReadiness.ready).toBe(false);
     expect(result.demoReadiness.reason).toContain("Timing evidence");
+    expect(result.demoCues.ready).toBe(false);
+    expect(result.demoCues.checkpoints).toEqual([]);
   });
 
   it("marks the demo as not ready when the default surfaces do not share an overlap window", () => {
@@ -248,5 +276,7 @@ describe("summarizeMvpCoverage", () => {
     );
     expect(result.demoReadiness.ready).toBe(false);
     expect(result.demoReadiness.reason).toContain("shared playback window");
+    expect(result.demoCues.ready).toBe(false);
+    expect(result.demoCues.checkpoints).toEqual([]);
   });
 });

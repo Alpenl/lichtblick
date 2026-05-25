@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { Time, compare, subtract as subtractTimes } from "@lichtblick/rostime";
+import { Time, compare, fromNanoSec, subtract as subtractTimes, toNanoSec } from "@lichtblick/rostime";
 import { formatDuration } from "@lichtblick/suite-base/util/formatTime";
 import { formatTimeRaw } from "@lichtblick/suite-base/util/time";
 
@@ -62,6 +62,21 @@ export type MvpCoverageResult = {
       overlapStart?: Time;
       overlapEnd?: Time;
       overlapDuration?: Time;
+    }>;
+  };
+  demoCues: {
+    ready: boolean;
+    reason: string;
+    recommendedWindow?: {
+      start: Time;
+      end: Time;
+      duration: Time;
+    };
+    checkpoints: Array<{
+      key: "start" | "midpoint" | "end";
+      label: string;
+      time: Time;
+      focusLabel: string;
     }>;
   };
   matched: MvpTopicContract[];
@@ -263,6 +278,9 @@ const MVP_TIMELINE_GROUPS = [
     topics: MVP_TOPIC_CONTRACT.map((contract) => contract.topic),
   },
 ] as const;
+
+const MVP_DEMO_CUE_UNLOCK_REASON =
+  "Demo cue sheet will unlock after the milestone 1 overlap window is proven";
 
 function buildTopicIndex(topics: readonly Pick<Topic, "name" | "schemaName">[]) {
   return new Map(topics.map((topic) => [topic.name, topic.schemaName]));
@@ -480,6 +498,50 @@ export function summarizeMvpCoverage(
     demoReason = demoTimelineGroup.reason;
   }
 
+  const demoCues: MvpCoverageResult["demoCues"] =
+    demoTimelineGroup.status === "ready" &&
+    demoTimelineGroup.overlapStart != undefined &&
+    demoTimelineGroup.overlapEnd != undefined &&
+    demoTimelineGroup.overlapDuration != undefined
+      ? {
+          ready: true,
+          reason: "Milestone 1 overlap window proven",
+          recommendedWindow: {
+            start: demoTimelineGroup.overlapStart,
+            end: demoTimelineGroup.overlapEnd,
+            duration: demoTimelineGroup.overlapDuration,
+          },
+          checkpoints: [
+            {
+              key: "start",
+              label: "Segment start",
+              time: demoTimelineGroup.overlapStart,
+              focusLabel: "Vision bundle",
+            },
+            {
+              key: "midpoint",
+              label: "Segment midpoint",
+              time: fromNanoSec(
+                (toNanoSec(demoTimelineGroup.overlapStart) +
+                  toNanoSec(demoTimelineGroup.overlapEnd)) /
+                  2n,
+              ),
+              focusLabel: "Comparison bundle",
+            },
+            {
+              key: "end",
+              label: "Segment end",
+              time: demoTimelineGroup.overlapEnd,
+              focusLabel: "Inspection bundle",
+            },
+          ],
+        }
+      : {
+          ready: false,
+          reason: MVP_DEMO_CUE_UNLOCK_REASON,
+          checkpoints: [],
+        };
+
   return {
     coverage: {
       required: MVP_TOPIC_CONTRACT.length,
@@ -497,6 +559,7 @@ export function summarizeMvpCoverage(
     },
     criticalWarnings,
     timelineReadiness,
+    demoCues,
     matched,
     missing,
     empty,

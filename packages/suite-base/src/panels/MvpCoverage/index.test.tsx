@@ -5,6 +5,7 @@
 
 import "@testing-library/jest-dom";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
 import type { Topic } from "@lichtblick/suite-base/players/types";
@@ -97,6 +98,10 @@ describe("MvpCoveragePanel", () => {
     expect(screen.getByText("Shared playback windows")).toBeInTheDocument();
     expect(screen.getByText("Milestone 1 demo")).toBeInTheDocument();
     expect(screen.getAllByText(/10\.000000000 -> 20\.000000000/).length).toBeGreaterThan(0);
+    expect(screen.getByText("Demo cue sheet")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Jump to segment start" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Jump to segment midpoint" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Jump to segment end" })).toBeInTheDocument();
   });
 
   it("shows grouped pipeline readiness when the dataset is incomplete", async () => {
@@ -196,5 +201,34 @@ describe("MvpCoveragePanel", () => {
     expect(screen.getByText("Milestone 1 demo")).toBeInTheDocument();
     expect(screen.getAllByText(/Timing evidence missing/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/\/robot\/dexhand\/joint_states/).length).toBeGreaterThan(0);
+    expect(screen.getByText("Demo cue sheet")).toBeInTheDocument();
+    expect(screen.getByText(/Demo cue sheet will unlock after the milestone 1 overlap window is proven/)).toBeInTheDocument();
+  });
+
+  it("seeks to a cue time when a demo jump button is clicked", async () => {
+    const pausePlayback = jest.fn();
+    const seekPlayback = jest.fn();
+    const user = userEvent.setup();
+
+    render(
+      <MockMessagePipelineProvider
+        topics={FULL_MVP_TOPICS}
+        topicStats={FULL_MVP_TOPIC_STATS}
+        pausePlayback={pausePlayback}
+        seekPlayback={seekPlayback}
+        activeData={{
+          startTime: { sec: 1, nsec: 0 },
+          currentTime: { sec: 1, nsec: 0 },
+          endTime: { sec: 2, nsec: 0 },
+        }}
+      >
+        <MvpCoveragePanel />
+      </MockMessagePipelineProvider>,
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Jump to segment midpoint" }));
+
+    expect(pausePlayback).toHaveBeenCalledTimes(1);
+    expect(seekPlayback).toHaveBeenCalledWith({ sec: 15, nsec: 0 });
   });
 });

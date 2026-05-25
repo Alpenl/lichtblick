@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { Divider, Typography } from "@mui/material";
+import { Button, Divider, Typography } from "@mui/material";
 import { useMemo } from "react";
 import { makeStyles } from "tss-react/mui";
 
@@ -15,6 +15,8 @@ import Panel from "@lichtblick/suite-base/components/Panel";
 import PanelToolbar from "@lichtblick/suite-base/components/PanelToolbar";
 import Stack from "@lichtblick/suite-base/components/Stack";
 import { TopicStats } from "@lichtblick/suite-base/players/types";
+import { formatDuration } from "@lichtblick/suite-base/util/formatTime";
+import { formatTimeRaw } from "@lichtblick/suite-base/util/time";
 
 import { MVP_TOPIC_CONTRACT, MvpStage, summarizeMvpCoverage } from "./contract";
 
@@ -93,6 +95,8 @@ function MvpCoveragePanel(): React.JSX.Element {
   const { classes } = useStyles();
   const { topics, startTime } = useDataSourceInfo();
   const topicStats = useMessagePipeline(selectTopicStats);
+  const pausePlayback = useMessagePipeline((ctx) => ctx.pausePlayback);
+  const seekPlayback = useMessagePipeline((ctx) => ctx.seekPlayback);
   const summary = useMemo(() => summarizeMvpCoverage(topics, topicStats), [topicStats, topics]);
   const stageCoverageEntries = useMemo(
     () => (["A", "B", "C"] as const).map((stage) => summary.stageCoverage[stage]),
@@ -160,6 +164,49 @@ function MvpCoveragePanel(): React.JSX.Element {
               </Stack>
             ))}
           />
+        </Stack>
+
+        <Stack className={classes.card} gap={1}>
+          <Typography variant="subtitle2">Demo cue sheet</Typography>
+          {summary.demoCues.ready && summary.demoCues.recommendedWindow ? (
+            <>
+              <Typography variant="caption" color="text.secondary">
+                Recommended segment {formatTimeRaw(summary.demoCues.recommendedWindow.start)} -&gt;{" "}
+                {formatTimeRaw(summary.demoCues.recommendedWindow.end)} (
+                {formatDuration(summary.demoCues.recommendedWindow.duration)})
+              </Typography>
+              {summary.demoCues.checkpoints.map((cue) => (
+                <Stack
+                  key={cue.key}
+                  direction="row"
+                  justifyContent="space-between"
+                  alignItems="center"
+                  gap={1}
+                >
+                  <Stack gap={0.25}>
+                    <Typography variant="body2">{cue.label}</Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {cue.focusLabel} at {formatTimeRaw(cue.time)}
+                    </Typography>
+                  </Stack>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    onClick={() => {
+                      pausePlayback?.();
+                      seekPlayback?.(cue.time);
+                    }}
+                  >
+                    {`Jump to ${cue.label.toLowerCase()}`}
+                  </Button>
+                </Stack>
+              ))}
+            </>
+          ) : (
+            <Typography variant="body2" color="text.secondary">
+              {summary.demoCues.reason}
+            </Typography>
+          )}
         </Stack>
 
         <Stack className={classes.card} gap={1}>
