@@ -27,9 +27,11 @@ export type VisibleTopicHealthIssue = {
     | "missing"
     | "unsupported"
     | "empty"
+    | "runtime-error"
     | "transform-missing"
     | "transform-unsupported"
     | "transform-empty";
+  message?: string;
 };
 
 function isTransformTopic(topic: Topic): boolean {
@@ -45,8 +47,18 @@ export function getVisibleTopicHealthIssues(args: {
   topicStats: ReadonlyMap<string, TopicStats> | undefined;
   schemaSubscriptions: ReadonlyMap<string, unknown>;
   topicSubscriptions: ReadonlyMap<string, unknown>;
+  layerErrors?: {
+    errorAtPath(path: readonly string[]): string | undefined;
+  };
 }): VisibleTopicHealthIssue[] {
-  const { configTopics, topicsByName, topicStats, schemaSubscriptions, topicSubscriptions } = args;
+  const {
+    configTopics,
+    topicsByName,
+    topicStats,
+    schemaSubscriptions,
+    topicSubscriptions,
+    layerErrors,
+  } = args;
   if (!topicsByName) {
     return [];
   }
@@ -79,6 +91,11 @@ export function getVisibleTopicHealthIssues(args: {
 
     if (topicStats?.get(topicName)?.numMessages === 0) {
       issues.push({ topicName, status: "empty" });
+    }
+
+    const runtimeError = layerErrors?.errorAtPath(["topics", topicName]);
+    if (runtimeError) {
+      issues.push({ topicName, status: "runtime-error", message: runtimeError });
     }
   }
 

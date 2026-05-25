@@ -436,6 +436,9 @@ export class Renderer extends EventEmitter<RendererEvents> implements IRenderer 
     }
 
     this.#watchDevicePixelRatio();
+    this.settings.errors.on("update", this.#onVisibleTopicHealthSourceChange);
+    this.settings.errors.on("remove", this.#onVisibleTopicHealthSourceChange);
+    this.settings.errors.on("clear", this.#onVisibleTopicHealthSourceChange);
 
     this.setCameraState(config.cameraState);
     this.animationFrame();
@@ -444,6 +447,10 @@ export class Renderer extends EventEmitter<RendererEvents> implements IRenderer 
   #onHUDItemsChange = () => {
     this.hudItems = this.hud.getHUDItems();
     this.emit("hudItemsChanged", this);
+  };
+
+  #onVisibleTopicHealthSourceChange = () => {
+    this.#updateVisibleTopicHealthHints();
   };
 
   #onDevicePixelRatioChange = () => {
@@ -467,6 +474,9 @@ export class Renderer extends EventEmitter<RendererEvents> implements IRenderer 
     this.removeAllListeners();
 
     this.settings.removeAllListeners();
+    this.settings.errors.off("update", this.#onVisibleTopicHealthSourceChange);
+    this.settings.errors.off("remove", this.#onVisibleTopicHealthSourceChange);
+    this.settings.errors.off("clear", this.#onVisibleTopicHealthSourceChange);
     this.input.removeAllListeners();
 
     for (const extension of this.sceneExtensions.values()) {
@@ -1033,6 +1043,7 @@ export class Renderer extends EventEmitter<RendererEvents> implements IRenderer 
       topicStats: this.topicStats,
       schemaSubscriptions: this.schemaSubscriptions,
       topicSubscriptions: this.topicSubscriptions,
+      layerErrors: this.settings.errors.errors,
     });
 
     for (const issue of issues) {
@@ -1050,6 +1061,11 @@ export class Renderer extends EventEmitter<RendererEvents> implements IRenderer 
               });
             case "empty":
               return i18next.t("threeDee:visibleTopicEmpty", { topicName: issue.topicName });
+            case "runtime-error":
+              return i18next.t("threeDee:visibleTopicRuntimeError", {
+                topicName: issue.topicName,
+                errorMessage: issue.message,
+              });
             case "transform-missing":
               return i18next.t("threeDee:transformTopicsMissing", {
                 topicNames: issue.topicName,

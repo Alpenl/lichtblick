@@ -637,6 +637,87 @@ describe("3D Renderer", () => {
     renderer.dispose();
   });
 
+  it("surfaces visible topic runtime errors as HUD notices for 3D scenes", () => {
+    // Given: A visible scene topic that participates in the default 3D comparison view
+    const renderer = new Renderer({
+      ...defaultRendererProps,
+      canvas,
+      config: {
+        ...defaultRendererConfig,
+        topics: {
+          "/object/main/mesh": {
+            visible: true,
+          },
+        },
+      },
+    });
+
+    renderer.setTopics([
+      { name: "/object/main/mesh", schemaName: "foxglove.SceneUpdate" },
+      { name: "/tf", schemaName: "foxglove.FrameTransform" },
+    ]);
+
+    // When: Runtime layer validation reports a mesh/model loading failure for that topic
+    renderer.settings.errors.add(
+      ["topics", "/object/main/mesh"],
+      "MODEL_FETCH_FAILED",
+      'Error loading model from "package://robot/object.glb": 404 Not Found',
+    );
+
+    // Then: The 3D HUD should surface the runtime error directly in the panel
+    expect(renderer.hudItems).toContainEqual(
+      expect.objectContaining({
+        displayType: "notice",
+        group: "VISIBLE_TOPIC_HEALTH",
+      }),
+    );
+    expect(renderer.hudItems.map((item) => item.getMessage())).toContain(
+      'Visible topic /object/main/mesh has runtime errors: Error loading model from "package://robot/object.glb": 404 Not Found',
+    );
+
+    renderer.dispose();
+  });
+
+  it("removes visible topic runtime HUD notices when the topic error clears", () => {
+    // Given: A visible scene topic that currently has a runtime error notice
+    const renderer = new Renderer({
+      ...defaultRendererProps,
+      canvas,
+      config: {
+        ...defaultRendererConfig,
+        topics: {
+          "/robot/dexhand/mesh": {
+            visible: true,
+          },
+        },
+      },
+    });
+
+    renderer.setTopics([
+      { name: "/robot/dexhand/mesh", schemaName: "foxglove.SceneUpdate" },
+      { name: "/tf", schemaName: "foxglove.FrameTransform" },
+    ]);
+    renderer.settings.errors.add(
+      ["topics", "/robot/dexhand/mesh"],
+      "MODEL_FETCH_FAILED",
+      'Error loading model from "package://robot/dexhand.glb": timeout',
+    );
+
+    expect(renderer.hudItems.map((item) => item.getMessage())).toContain(
+      'Visible topic /robot/dexhand/mesh has runtime errors: Error loading model from "package://robot/dexhand.glb": timeout',
+    );
+
+    // When: The runtime error is cleared after a successful retry or topic reset
+    renderer.settings.errors.remove(["topics", "/robot/dexhand/mesh"], "MODEL_FETCH_FAILED");
+
+    // Then: The stale HUD notice should disappear instead of lingering in the scene
+    expect(renderer.hudItems.map((item) => item.getMessage())).not.toContain(
+      'Visible topic /robot/dexhand/mesh has runtime errors: Error loading model from "package://robot/dexhand.glb": timeout',
+    );
+
+    renderer.dispose();
+  });
+
   it("gets camera state from camera handler", () => {
     // Given: A renderer instance
     const renderer = new Renderer({ ...defaultRendererProps, canvas });

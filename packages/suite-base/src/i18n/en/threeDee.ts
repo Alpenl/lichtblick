@@ -172,6 +172,7 @@ export const threeDee = {
   visibleTopicMissing: "Visible topic {{topicName}} does not exist.",
   visibleTopicUnsupportedSchema: "Visible topic {{topicName}} has unsupported schema.",
   visibleTopicEmpty: "Visible topic {{topicName}} has no messages.",
+  visibleTopicRuntimeError: "Visible topic {{topicName}} has runtime errors: {{errorMessage}}",
   transformTopicsMissing: "Transform topics {{topicNames}} are not available.",
   transformTopicsUnsupportedSchema: "Transform topics {{topicNames}} have unsupported schema.",
   transformTopicsEmpty: "Transform topics {{topicNames}} have no messages.",
