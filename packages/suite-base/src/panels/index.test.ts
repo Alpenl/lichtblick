@@ -97,6 +97,32 @@ describe("getBuiltin", () => {
     );
   });
 
+  it("registers the left MANO mesh summary panel in the built-in catalog", () => {
+    const t = ((key: string) => key) as unknown as TFunction<"panels">;
+
+    expect(getBuiltin(t)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          title: "Left MANO Mesh",
+          type: "LeftManoMesh",
+        }),
+      ]),
+    );
+  });
+
+  it("registers the right MANO mesh summary panel in the built-in catalog", () => {
+    const t = ((key: string) => key) as unknown as TFunction<"panels">;
+
+    expect(getBuiltin(t)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          title: "Right MANO Mesh",
+          type: "RightManoMesh",
+        }),
+      ]),
+    );
+  });
+
   it("registers the robot mesh summary panel in the built-in catalog", () => {
     const t = ((key: string) => key) as unknown as TFunction<"panels">;
 

@@ -169,6 +169,16 @@ export const defaultLayout: LayoutData =
         expectedSchemaName: "foxglove.PosesInFrame",
         lichtblickPanelTitle: "SMPL-X Keypoints",
       },
+      "LeftManoMesh!left": {
+        topicPath: "/human/mano/left/mesh",
+        expectedSchemaName: "foxglove.SceneUpdate",
+        lichtblickPanelTitle: "Left MANO Mesh",
+      },
+      "RightManoMesh!right": {
+        topicPath: "/human/mano/right/mesh",
+        expectedSchemaName: "foxglove.SceneUpdate",
+        lichtblickPanelTitle: "Right MANO Mesh",
+      },
       "ObjectPose!object": {
         topicPath: "/object/main/pose",
         expectedSchemaName: "foxglove.PoseInFrame",
@@ -209,6 +219,14 @@ export const defaultLayout: LayoutData =
           {
             title: "SMPL-X Keypoints",
             layout: "SmplxKeypoints!keypoints",
+          },
+          {
+            title: "Left MANO Mesh",
+            layout: "LeftManoMesh!left",
+          },
+          {
+            title: "Right MANO Mesh",
+            layout: "RightManoMesh!right",
           },
           {
             title: "Object Pose",

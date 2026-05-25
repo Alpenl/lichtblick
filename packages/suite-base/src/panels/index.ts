@@ -121,6 +121,20 @@ export const getBuiltin: (t: TFunction<"panels">) => PanelInfo[] = (t) => [
     module: async () => await import("./SmplxKeypoints"),
   },
   {
+    title: "Left MANO Mesh",
+    type: "LeftManoMesh",
+    description: "Summarize the latest left MANO mesh scene update and surface inspection health issues.",
+    thumbnail: parametersThumbnail,
+    module: async () => await import("./LeftManoMesh"),
+  },
+  {
+    title: "Right MANO Mesh",
+    type: "RightManoMesh",
+    description: "Summarize the latest right MANO mesh scene update and surface inspection health issues.",
+    thumbnail: parametersThumbnail,
+    module: async () => await import("./RightManoMesh"),
+  },
+  {
     title: "Object Pose",
     type: "ObjectPose",
     description: "Summarize the latest object pose payload and surface inspection health issues.",

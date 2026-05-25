@@ -248,6 +248,14 @@ const MVP_LAYOUT_SURFACES = [
     topics: ["/human/smplx/keypoints"],
   },
   {
+    label: "Inspection / Left MANO Mesh",
+    topics: ["/human/mano/left/mesh"],
+  },
+  {
+    label: "Inspection / Right MANO Mesh",
+    topics: ["/human/mano/right/mesh"],
+  },
+  {
     label: "Inspection / Object Pose",
     topics: ["/object/main/pose"],
   },
@@ -299,6 +307,8 @@ const MVP_TIMELINE_GROUPS = [
       "/human/smplx/parameters",
       "/human/smplx/mesh",
       "/human/smplx/keypoints",
+      "/human/mano/left/mesh",
+      "/human/mano/right/mesh",
       "/object/main/pose",
       "/object/main/mesh",
       "/robot/dexhand/mesh",

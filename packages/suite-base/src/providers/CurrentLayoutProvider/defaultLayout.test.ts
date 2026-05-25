@@ -24,6 +24,8 @@ describe("defaultLayout", () => {
         expect.stringMatching(/^SmplxParameters!/),
         expect.stringMatching(/^SmplxMesh!/),
         expect.stringMatching(/^SmplxKeypoints!/),
+        expect.stringMatching(/^LeftManoMesh!/),
+        expect.stringMatching(/^RightManoMesh!/),
         expect.stringMatching(/^ObjectPose!/),
         expect.stringMatching(/^ObjectMesh!/),
         expect.stringMatching(/^RobotMesh!/),
@@ -77,6 +79,14 @@ describe("defaultLayout", () => {
       topicPath: "/human/smplx/keypoints",
       expectedSchemaName: "foxglove.PosesInFrame",
     });
+    expect(defaultLayout.configById["LeftManoMesh!left"]).toMatchObject({
+      topicPath: "/human/mano/left/mesh",
+      expectedSchemaName: "foxglove.SceneUpdate",
+    });
+    expect(defaultLayout.configById["RightManoMesh!right"]).toMatchObject({
+      topicPath: "/human/mano/right/mesh",
+      expectedSchemaName: "foxglove.SceneUpdate",
+    });
     expect(defaultLayout.configById["ObjectPose!object"]).toMatchObject({
       topicPath: "/object/main/pose",
       expectedSchemaName: "foxglove.PoseInFrame",
@@ -104,6 +114,8 @@ describe("defaultLayout", () => {
         { title: "SMPL-X Parameters", layout: "SmplxParameters!smplx" },
         { title: "SMPL-X Mesh", layout: "SmplxMesh!mesh" },
         { title: "SMPL-X Keypoints", layout: "SmplxKeypoints!keypoints" },
+        { title: "Left MANO Mesh", layout: "LeftManoMesh!left" },
+        { title: "Right MANO Mesh", layout: "RightManoMesh!right" },
         { title: "Object Pose", layout: "ObjectPose!object" },
         { title: "Object Mesh", layout: "ObjectMesh!mesh" },
         { title: "Robot Mesh", layout: "RobotMesh!mesh" },

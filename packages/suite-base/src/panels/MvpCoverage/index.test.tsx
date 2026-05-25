@@ -149,6 +149,8 @@ describe("MvpCoveragePanel", () => {
     expect(screen.getByText(/Comparison \/ Human/)).toBeInTheDocument();
     expect(screen.getByText(/Inspection \/ SMPL-X Mesh/)).toBeInTheDocument();
     expect(screen.getByText(/Inspection \/ SMPL-X Keypoints/)).toBeInTheDocument();
+    expect(screen.getByText(/Inspection \/ Left MANO Mesh/)).toBeInTheDocument();
+    expect(screen.getByText(/Inspection \/ Right MANO Mesh/)).toBeInTheDocument();
     expect(screen.getByText(/Inspection \/ Object Pose/)).toBeInTheDocument();
     expect(screen.getByText(/Inspection \/ Object Mesh/)).toBeInTheDocument();
     expect(screen.getByText(/Inspection \/ Robot Mesh/)).toBeInTheDocument();
