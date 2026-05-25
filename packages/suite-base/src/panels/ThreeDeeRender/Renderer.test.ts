@@ -437,6 +437,103 @@ describe("3D Renderer", () => {
     renderer.dispose();
   });
 
+  it("surfaces missing visible 3D topics as HUD notices", () => {
+    // Given: A 3D renderer with a visible topic configured
+    const renderer = new Renderer({
+      ...defaultRendererProps,
+      canvas,
+      config: {
+        ...defaultRendererConfig,
+        topics: {
+          "/human/smplx/mesh": {
+            visible: true,
+          },
+        },
+      },
+    });
+
+    // When: The runtime topic list does not include the visible topic
+    renderer.setTopics([]);
+
+    // Then: A non-blocking HUD notice should explain the missing topic
+    expect(renderer.hudItems).toContainEqual(
+      expect.objectContaining({
+        displayType: "notice",
+        group: "VISIBLE_TOPIC_HEALTH",
+      }),
+    );
+    expect(renderer.hudItems.map((item) => item.getMessage())).toContain(
+      "Visible topic /human/smplx/mesh does not exist.",
+    );
+
+    renderer.dispose();
+  });
+
+  it("surfaces unsupported visible 3D topic schemas as HUD notices", () => {
+    // Given: A 3D renderer with a visible topic configured
+    const renderer = new Renderer({
+      ...defaultRendererProps,
+      canvas,
+      config: {
+        ...defaultRendererConfig,
+        topics: {
+          "/object/main/mesh": {
+            visible: true,
+          },
+        },
+      },
+    });
+
+    // When: The visible topic exists but does not map to any 3D subscription
+    renderer.setTopics([{ name: "/object/main/mesh", schemaName: "custom/UnsupportedMesh" }]);
+
+    // Then: A non-blocking HUD notice should explain the unsupported schema
+    expect(renderer.hudItems).toContainEqual(
+      expect.objectContaining({
+        displayType: "notice",
+        group: "VISIBLE_TOPIC_HEALTH",
+      }),
+    );
+    expect(renderer.hudItems.map((item) => item.getMessage())).toContain(
+      "Visible topic /object/main/mesh has unsupported schema.",
+    );
+
+    renderer.dispose();
+  });
+
+  it("surfaces empty visible 3D topics as HUD notices", () => {
+    // Given: A 3D renderer with a visible topic configured
+    const renderer = new Renderer({
+      ...defaultRendererProps,
+      canvas,
+      config: {
+        ...defaultRendererConfig,
+        topics: {
+          "/object/main/pose": {
+            visible: true,
+          },
+        },
+      },
+    });
+
+    // When: The visible topic exists, is supported, but has no messages
+    renderer.setTopics([{ name: "/object/main/pose", schemaName: "geometry_msgs/PoseStamped" }]);
+    renderer.setTopicStats(new Map([["/object/main/pose", { numMessages: 0 }]]));
+
+    // Then: A non-blocking HUD notice should explain the empty topic
+    expect(renderer.hudItems).toContainEqual(
+      expect.objectContaining({
+        displayType: "notice",
+        group: "VISIBLE_TOPIC_HEALTH",
+      }),
+    );
+    expect(renderer.hudItems.map((item) => item.getMessage())).toContain(
+      "Visible topic /object/main/pose has no messages.",
+    );
+
+    renderer.dispose();
+  });
+
   it("gets camera state from camera handler", () => {
     // Given: A renderer instance
     const renderer = new Renderer({ ...defaultRendererProps, canvas });

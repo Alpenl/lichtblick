@@ -93,6 +93,10 @@ import {
 } from "./ros";
 import { SelectEntry } from "./settings";
 import {
+  getVisibleTopicHealthIssues,
+  VISIBLE_TOPIC_HEALTH_HUD_GROUP_ID,
+} from "./visibleTopicHealth";
+import {
   AddTransformResult,
   CoordinateFrame,
   DEFAULT_MAX_CAPACITY_PER_FRAME,
@@ -738,6 +742,7 @@ export class Renderer extends EventEmitter<RendererEvents> implements IRenderer 
 
   public updateConfig(updateHandler: (draft: RendererConfig) => void): void {
     this.config = produce(this.config, updateHandler);
+    this.#updateVisibleTopicHealthHints();
     this.emit("configChange", this);
   }
 
@@ -993,6 +998,7 @@ export class Renderer extends EventEmitter<RendererEvents> implements IRenderer 
 
     // Rebuild topicsByName
     this.topicsByName = topics ? new Map(topics.map((topic) => [topic.name, topic])) : undefined;
+    this.#updateVisibleTopicHealthHints();
 
     this.emit("topicsChanged", this);
 
@@ -1007,10 +1013,46 @@ export class Renderer extends EventEmitter<RendererEvents> implements IRenderer 
       return;
     }
     this.topicStats = topicStats;
+    this.#updateVisibleTopicHealthHints();
     this.emit("topicStatsChanged", this);
 
     for (const extension of this.sceneExtensions.values()) {
       this.settings.setNodesForKey(extension.extensionId, extension.settingsNodes());
+    }
+  }
+
+  #updateVisibleTopicHealthHints(): void {
+    this.hud.removeGroup(VISIBLE_TOPIC_HEALTH_HUD_GROUP_ID);
+    if (this.interfaceMode !== "3d") {
+      return;
+    }
+
+    const issues = getVisibleTopicHealthIssues({
+      configTopics: this.config.topics,
+      topicsByName: this.topicsByName,
+      topicStats: this.topicStats,
+      schemaSubscriptions: this.schemaSubscriptions,
+      topicSubscriptions: this.topicSubscriptions,
+    });
+
+    for (const issue of issues) {
+      this.hud.addHUDItem({
+        id: `${VISIBLE_TOPIC_HEALTH_HUD_GROUP_ID}:${issue.status}:${issue.topicName}`,
+        group: VISIBLE_TOPIC_HEALTH_HUD_GROUP_ID,
+        displayType: "notice",
+        getMessage: () => {
+          switch (issue.status) {
+            case "missing":
+              return i18next.t("threeDee:visibleTopicMissing", { topicName: issue.topicName });
+            case "unsupported":
+              return i18next.t("threeDee:visibleTopicUnsupportedSchema", {
+                topicName: issue.topicName,
+              });
+            case "empty":
+              return i18next.t("threeDee:visibleTopicEmpty", { topicName: issue.topicName });
+          }
+        },
+      });
     }
   }
 
