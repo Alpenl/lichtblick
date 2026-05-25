@@ -140,6 +140,10 @@ describe("summarizeMvpCoverage", () => {
           label: "Inspection / Robot Joint States",
           missingTopics: ["/robot/dexhand/joint_states"],
         }),
+        expect.objectContaining({
+          label: "Inspection / End-Effector Pose",
+          missingTopics: ["/robot/eef/pose"],
+        }),
       ]),
     );
   });

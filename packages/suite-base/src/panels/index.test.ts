@@ -31,4 +31,17 @@ describe("getBuiltin", () => {
       ]),
     );
   });
+
+  it("registers the end-effector pose summary panel in the built-in catalog", () => {
+    const t = ((key: string) => key) as unknown as TFunction<"panels">;
+
+    expect(getBuiltin(t)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          title: "End-Effector Pose",
+          type: "EndEffectorPose",
+        }),
+      ]),
+    );
+  });
 });

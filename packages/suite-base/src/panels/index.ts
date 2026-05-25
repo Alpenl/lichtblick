@@ -121,6 +121,13 @@ export const getBuiltin: (t: TFunction<"panels">) => PanelInfo[] = (t) => [
     module: async () => await import("./RobotJointStates"),
   },
   {
+    title: "End-Effector Pose",
+    type: "EndEffectorPose",
+    description: "Summarize the latest retargeted end-effector pose payload and surface inspection health issues.",
+    thumbnail: parametersThumbnail,
+    module: async () => await import("./EndEffectorPose"),
+  },
+  {
     title: t("plot"),
     type: "Plot",
     description: t("plotDescription"),

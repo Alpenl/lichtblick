@@ -164,6 +164,11 @@ export const defaultLayout: LayoutData =
         expectedSchemaName: "genrobot.RobotJointState",
         lichtblickPanelTitle: "Robot Joint States",
       },
+      "EndEffectorPose!eef": {
+        topicPath: "/robot/eef/pose",
+        expectedSchemaName: "foxglove.PoseInFrame",
+        lichtblickPanelTitle: "End-Effector Pose",
+      },
       "PlaybackPerformance!baseline": {},
       "Tab!inspection": {
         activeTabIdx: 0,
@@ -175,6 +180,10 @@ export const defaultLayout: LayoutData =
           {
             title: "Robot Joint States",
             layout: "RobotJointStates!robot",
+          },
+          {
+            title: "End-Effector Pose",
+            layout: "EndEffectorPose!eef",
           },
           {
             title: "Playback Performance",
