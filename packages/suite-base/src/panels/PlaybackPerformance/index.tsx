@@ -64,6 +64,16 @@ type SnapshotRuntimeEntry = {
   value: string;
 };
 
+type PlaybackPerformanceSummaryInput = {
+  currentPlaybackTime?: Time;
+  demoCues?: MvpCoverageSharedState["demoCues"];
+  criticalWarnings?: MvpCoverageSharedState["criticalWarnings"];
+  blockedSurfaces?: MvpCoverageSharedState["blockedSurfaces"];
+  memoryInfoEntries: SnapshotSummaryEntry[];
+  loadTimingEntries: SnapshotSummaryEntry[];
+  runtimeExtremaEntries: SnapshotRuntimeEntry[];
+};
+
 function PlaybackPerformanceItem(props: PlaybackPerformanceItemProps): ReactElement {
   return (
     <Stack direction="row" alignItems="center" gap={1}>
@@ -136,6 +146,42 @@ function appendSnapshotSection(lines: string[], title: string, entries: string[]
   lines.push(...entries.map((entry) => `- ${entry}`));
 }
 
+function summarizeRecommendedSegment(
+  demoCues: MvpCoverageSharedState["demoCues"] | undefined,
+): string | undefined {
+  if (!demoCues?.recommendedWindow) {
+    return undefined;
+  }
+
+  return `${formatTimeRaw(demoCues.recommendedWindow.start)} -> ${formatTimeRaw(
+    demoCues.recommendedWindow.end,
+  )} (${formatDuration(demoCues.recommendedWindow.duration)})`;
+}
+
+function getFreezeReadiness({
+  demoCues,
+  criticalWarnings,
+  blockedSurfaces,
+  loadTimingEntries,
+  memoryInfoEntries,
+  runtimeExtremaEntries,
+}: PlaybackPerformanceSummaryInput): string {
+  if ((criticalWarnings?.length ?? 0) > 0 || (blockedSurfaces?.length ?? 0) > 0) {
+    return "Needs follow-up";
+  }
+
+  if (
+    demoCues?.recommendedWindow &&
+    loadTimingEntries.length > 0 &&
+    memoryInfoEntries.length > 0 &&
+    runtimeExtremaEntries.length > 0
+  ) {
+    return "Ready to review";
+  }
+
+  return "Baseline incomplete";
+}
+
 function buildPlaybackPerformanceSnapshot({
   currentPlaybackTime,
   demoCues,
@@ -144,26 +190,18 @@ function buildPlaybackPerformanceSnapshot({
   memoryInfoEntries,
   loadTimingEntries,
   runtimeExtremaEntries,
-}: {
-  currentPlaybackTime?: Time;
-  demoCues?: MvpCoverageSharedState["demoCues"];
-  criticalWarnings?: MvpCoverageSharedState["criticalWarnings"];
-  blockedSurfaces?: MvpCoverageSharedState["blockedSurfaces"];
-  memoryInfoEntries: SnapshotSummaryEntry[];
-  loadTimingEntries: SnapshotSummaryEntry[];
-  runtimeExtremaEntries: SnapshotRuntimeEntry[];
-}): string {
+}: PlaybackPerformanceSummaryInput): string {
   const lines = ["Playback performance snapshot"];
 
   if (currentPlaybackTime) {
     lines.push(`Playback time: ${formatTimeRaw(currentPlaybackTime)}`);
   }
 
-  if (demoCues?.recommendedWindow) {
+  const recommendedSegment = summarizeRecommendedSegment(demoCues);
+
+  if (recommendedSegment) {
     appendSnapshotSection(lines, "Recommended segment", [
-      `${formatTimeRaw(demoCues.recommendedWindow.start)} -> ${formatTimeRaw(
-        demoCues.recommendedWindow.end,
-      )} (${formatDuration(demoCues.recommendedWindow.duration)})`,
+      recommendedSegment,
       ...demoCues.checkpoints.map(
         (cue) => `${cue.label}: ${cue.focusLabel} at ${formatTimeRaw(cue.time)}`,
       ),
@@ -197,6 +235,79 @@ function buildPlaybackPerformanceSnapshot({
     "Runtime extrema",
     runtimeExtremaEntries.map((entry) => `${entry.label}: ${entry.value}`),
   );
+
+  return lines.join("\n");
+}
+
+function buildDemoFreezeSummary({
+  currentPlaybackTime,
+  demoCues,
+  criticalWarnings,
+  blockedSurfaces,
+  memoryInfoEntries,
+  loadTimingEntries,
+  runtimeExtremaEntries,
+}: PlaybackPerformanceSummaryInput): string {
+  const lines = ["MVP demo freeze summary"];
+
+  if (currentPlaybackTime) {
+    lines.push(`Playback time: ${formatTimeRaw(currentPlaybackTime)}`);
+  }
+
+  lines.push(
+    `Freeze readiness: ${getFreezeReadiness({
+      currentPlaybackTime,
+      demoCues,
+      criticalWarnings,
+      blockedSurfaces,
+      memoryInfoEntries,
+      loadTimingEntries,
+      runtimeExtremaEntries,
+    })}`,
+  );
+
+  const recommendedSegment = summarizeRecommendedSegment(demoCues);
+  if (recommendedSegment) {
+    lines.push(`Recommended segment: ${recommendedSegment}`);
+  } else if (demoCues?.reason) {
+    lines.push(`Recommended segment: unavailable (${demoCues.reason})`);
+  } else {
+    lines.push("Recommended segment: unavailable");
+  }
+
+  appendSnapshotSection(
+    lines,
+    "Key checkpoints",
+    demoCues?.checkpoints.map(
+      (cue) => `${cue.label}: ${cue.focusLabel} at ${formatTimeRaw(cue.time)}`,
+    ) ?? [],
+  );
+
+  const freezeBlockers = [
+    ...(criticalWarnings?.map((warning) => `Critical sync risk: ${warning.label}: ${warning.reason}`) ??
+      []),
+    ...(blockedSurfaces?.map(
+      (surface) => `Blocked surface: ${surface.label}: ${describeBlockedSurface(surface)}`,
+    ) ?? []),
+  ];
+  if (freezeBlockers.length > 0) {
+    appendSnapshotSection(lines, "Open freeze blockers", freezeBlockers);
+  } else {
+    lines.push("");
+    lines.push("Open freeze blockers: none");
+  }
+
+  const performanceBaseline = [
+    ...loadTimingEntries.map((entry) => `${entry.label}: ${entry.summary}`),
+    ...memoryInfoEntries.map((entry) => `${entry.label}: ${entry.summary}`),
+    ...runtimeExtremaEntries.map((entry) => `${entry.label}: ${entry.value}`),
+  ];
+  if (performanceBaseline.length > 0) {
+    appendSnapshotSection(lines, "Performance baseline", performanceBaseline);
+  } else {
+    lines.push("");
+    lines.push("Performance baseline: incomplete");
+  }
 
   return lines.join("\n");
 }
@@ -399,14 +510,38 @@ export function UnconnectedPlaybackPerformance({
       runtimeExtremaEntries,
     ],
   );
+  const demoFreezeSummary = React.useMemo(
+    () =>
+      buildDemoFreezeSummary({
+        currentPlaybackTime: activeData?.currentTime,
+        demoCues: mvpCoverageState?.demoCues,
+        criticalWarnings: mvpCoverageState?.criticalWarnings,
+        blockedSurfaces: mvpCoverageState?.blockedSurfaces,
+        memoryInfoEntries,
+        loadTimingEntries,
+        runtimeExtremaEntries,
+      }),
+    [
+      activeData?.currentTime,
+      loadTimingEntries,
+      memoryInfoEntries,
+      mvpCoverageState?.blockedSurfaces,
+      mvpCoverageState?.criticalWarnings,
+      mvpCoverageState?.demoCues,
+      runtimeExtremaEntries,
+    ],
+  );
 
   return (
     <Stack flex="auto">
       <PanelToolbar />
       <Stack flex="auto" justifyContent="center" gap={2} padding={1}>
-        <Stack direction="row" justifyContent="flex-end">
+        <Stack direction="row" justifyContent="flex-end" gap={1}>
           <CopyButton size="small" getText={() => performanceSnapshot}>
             Copy performance snapshot
+          </CopyButton>
+          <CopyButton size="small" getText={() => demoFreezeSummary}>
+            Copy demo freeze summary
           </CopyButton>
         </Stack>
         {mvpCoverageState?.demoCues ? (

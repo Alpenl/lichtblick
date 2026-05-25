@@ -532,4 +532,129 @@ describe("PlaybackPerformance", () => {
     expect(snapshot).toContain("- Slowest realtime: 0.50× realtime at 12.000000000");
     expect(snapshot).toContain("- Highest throughput: 8.0 Mbps at 11.000000000");
   });
+
+  it("copies a demo freeze summary with readiness, blockers, and baseline evidence", async () => {
+    const user = userEvent.setup();
+    const freezeCoverageState = {
+      demoCues: {
+        ready: true,
+        reason: "ready",
+        recommendedWindow: {
+          start: { sec: 10, nsec: 0 },
+          end: { sec: 20, nsec: 0 },
+          duration: { sec: 10, nsec: 0 },
+        },
+        checkpoints: [
+          {
+            key: "start" as const,
+            label: "Segment start",
+            time: { sec: 10, nsec: 0 },
+            focusLabel: "Human/object/robot sync",
+          },
+          {
+            key: "midpoint" as const,
+            label: "Segment midpoint",
+            time: { sec: 15, nsec: 0 },
+            focusLabel: "Retarget stability",
+          },
+        ],
+      },
+      criticalWarnings: [
+        {
+          label: "Fixed camera calibration",
+          reason: "empty /mvp/camera/fixed/camera_info blocks fixed camera and depth surfaces.",
+          topics: ["/mvp/camera/fixed/camera_info"],
+        },
+      ],
+      blockedSurfaces: [
+        {
+          label: "Comparison / Human",
+          missingTopics: ["/human/smplx/mesh"],
+          invalidTopics: [],
+          emptyTopics: ["/tf"],
+        },
+      ],
+    };
+    const initialMemoryInfo = {
+      "Preloaded messages": 4 * 1024 * 1024,
+      "Buffered messages": 2 * 1024 * 1024,
+    };
+    const reducedMemoryInfo = {
+      "Preloaded messages": 1 * 1024 * 1024,
+      "Buffered messages": 3 * 1024 * 1024,
+    };
+    const activeDataAt = (currentTimeSec: number, totalBytesReceived: number) => ({
+      startTime: { sec: 10, nsec: 0 },
+      currentTime: { sec: currentTimeSec, nsec: 0 },
+      endTime: { sec: 20, nsec: 0 },
+      isPlaying: true,
+      speed: 1,
+      lastSeekTime: 1,
+      totalBytesReceived,
+      messages: [],
+    });
+
+    const { rerender } = render(
+      <UnconnectedPlaybackPerformance
+        timestamp={1000}
+        presence={PlayerPresence.INITIALIZING}
+        memoryInfo={initialMemoryInfo}
+        mvpCoverageState={freezeCoverageState}
+      />,
+    );
+
+    rerender(
+      <UnconnectedPlaybackPerformance
+        timestamp={2500}
+        presence={PlayerPresence.PRESENT}
+        activeData={activeDataAt(10, 0)}
+        memoryInfo={initialMemoryInfo}
+        mvpCoverageState={freezeCoverageState}
+      />,
+    );
+
+    rerender(
+      <UnconnectedPlaybackPerformance
+        timestamp={3500}
+        presence={PlayerPresence.PRESENT}
+        activeData={activeDataAt(11, 1_000_000)}
+        memoryInfo={reducedMemoryInfo}
+        mvpCoverageState={freezeCoverageState}
+      />,
+    );
+
+    rerender(
+      <UnconnectedPlaybackPerformance
+        timestamp={5500}
+        presence={PlayerPresence.PRESENT}
+        activeData={activeDataAt(12, 1_250_000)}
+        memoryInfo={reducedMemoryInfo}
+        mvpCoverageState={freezeCoverageState}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Copy demo freeze summary" }));
+
+    expect(clipboard.copy).toHaveBeenCalledTimes(1);
+    const summary = (clipboard.copy as jest.Mock).mock.calls[0]?.[0] as string;
+    expect(summary).toContain("MVP demo freeze summary");
+    expect(summary).toContain("Playback time: 12.000000000");
+    expect(summary).toContain("Freeze readiness: Needs follow-up");
+    expect(summary).toContain(
+      "Recommended segment: 10.000000000 -> 20.000000000 (0:00:10.000)",
+    );
+    expect(summary).toContain("- Segment midpoint: Retarget stability at 15.000000000");
+    expect(summary).toContain("Open freeze blockers");
+    expect(summary).toContain(
+      "- Critical sync risk: Fixed camera calibration: empty /mvp/camera/fixed/camera_info blocks fixed camera and depth surfaces.",
+    );
+    expect(summary).toContain(
+      "- Blocked surface: Comparison / Human: missing /human/smplx/mesh · empty /tf",
+    );
+    expect(summary).toContain("Performance baseline");
+    expect(summary).toContain("- First active frame: 1.50 s after load start");
+    expect(summary).toContain("- Total player cache: 4.0 MiB current · 6.0 MiB peak");
+    expect(summary).toContain("- Slowest realtime: 0.50× realtime at 12.000000000");
+    expect(summary).toContain("- Highest throughput: 8.0 Mbps at 11.000000000");
+  });
 });
