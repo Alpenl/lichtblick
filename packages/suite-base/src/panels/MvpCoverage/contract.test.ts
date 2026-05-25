@@ -47,4 +47,24 @@ describe("summarizeMvpCoverage", () => {
       expect.arrayContaining([expect.objectContaining({ key: "fixed_camera_info" })]),
     );
   });
+
+  it("groups coverage by pipeline stage and reports the dataset as not demo-ready when stages are incomplete", () => {
+    const result = summarizeMvpCoverage([
+      { name: "/mvp/camera/fixed/compressed", schemaName: "foxglove.CompressedImage" },
+      { name: "/mvp/camera/fixed/camera_info", schemaName: "foxglove.CameraCalibration" },
+      { name: "/mvp/camera/egoview/compressed", schemaName: "foxglove.CompressedImage" },
+      { name: "/mvp/camera/fixed/depth", schemaName: "foxglove.RawImage" },
+      { name: "/tf", schemaName: "foxglove.FrameTransform" },
+      { name: "/human/smplx/parameters", schemaName: "genrobot.SmplxParameters" },
+    ]);
+
+    expect(result.stageCoverage).toEqual({
+      A: { label: "Pipeline A", required: 5, present: 5, ready: true },
+      B: { label: "Pipeline B", required: 7, present: 1, ready: false },
+      C: { label: "Pipeline C", required: 3, present: 0, ready: false },
+    });
+    expect(result.demoReadiness.ready).toBe(false);
+    expect(result.demoReadiness.reason).toContain("Pipeline B");
+    expect(result.demoReadiness.reason).toContain("Pipeline C");
+  });
 });

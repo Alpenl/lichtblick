@@ -82,6 +82,10 @@ function MvpCoveragePanel(): React.JSX.Element {
   const { classes } = useStyles();
   const { topics, startTime } = useDataSourceInfo();
   const summary = useMemo(() => summarizeMvpCoverage(topics), [topics]);
+  const stageCoverageEntries = useMemo(
+    () => (["A", "B", "C"] as const).map((stage) => summary.stageCoverage[stage]),
+    [summary.stageCoverage],
+  );
 
   if (!startTime) {
     return (
@@ -106,6 +110,21 @@ function MvpCoveragePanel(): React.JSX.Element {
             Validates the current `merged_episode.mcap` against the 15-channel MVP contract defined
             in `docs/项目/MVP阶段开工清单.md`.
           </Typography>
+        </Stack>
+
+        <Stack className={classes.card} gap={1}>
+          <Typography variant="subtitle2">Demo readiness</Typography>
+          <Typography
+            variant="body2"
+            color={summary.demoReadiness.ready ? "success.main" : "text.primary"}
+          >
+            {summary.demoReadiness.reason}
+          </Typography>
+          {stageCoverageEntries.map((stage) => (
+            <Typography key={stage.label} variant="body2">
+              {stage.label}: {stage.present} / {stage.required}
+            </Typography>
+          ))}
         </Stack>
 
         <Stack className={classes.card} gap={1}>

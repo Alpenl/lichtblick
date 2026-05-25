@@ -76,5 +76,37 @@ describe("MvpCoveragePanel", () => {
 
     expect(await screen.findByText("15 / 15 required topics present")).toBeInTheDocument();
     expect(screen.getByText("No schema mismatches detected")).toBeInTheDocument();
+    expect(screen.getByText("Demo readiness")).toBeInTheDocument();
+    expect(screen.getByText("Ready for milestone 1 demo")).toBeInTheDocument();
+    expect(screen.getByText("Pipeline A: 5 / 5")).toBeInTheDocument();
+    expect(screen.getByText("Pipeline B: 7 / 7")).toBeInTheDocument();
+    expect(screen.getByText("Pipeline C: 3 / 3")).toBeInTheDocument();
+  });
+
+  it("shows grouped pipeline readiness when the dataset is incomplete", async () => {
+    render(
+      <MockMessagePipelineProvider
+        topics={[
+          { name: "/mvp/camera/fixed/compressed", schemaName: "foxglove.CompressedImage" },
+          { name: "/mvp/camera/fixed/camera_info", schemaName: "foxglove.CameraCalibration" },
+          { name: "/mvp/camera/egoview/compressed", schemaName: "foxglove.CompressedImage" },
+          { name: "/mvp/camera/fixed/depth", schemaName: "foxglove.RawImage" },
+          { name: "/tf", schemaName: "foxglove.FrameTransform" },
+          { name: "/human/smplx/parameters", schemaName: "genrobot.SmplxParameters" },
+        ]}
+        activeData={{
+          startTime: { sec: 1, nsec: 0 },
+          currentTime: { sec: 1, nsec: 0 },
+          endTime: { sec: 2, nsec: 0 },
+        }}
+      >
+        <MvpCoveragePanel />
+      </MockMessagePipelineProvider>,
+    );
+
+    expect(await screen.findByText("Pipeline A: 5 / 5")).toBeInTheDocument();
+    expect(screen.getByText("Pipeline B: 1 / 7")).toBeInTheDocument();
+    expect(screen.getByText("Pipeline C: 0 / 3")).toBeInTheDocument();
+    expect(screen.getByText(/Missing required coverage in Pipeline B, Pipeline C/)).toBeInTheDocument();
   });
 });

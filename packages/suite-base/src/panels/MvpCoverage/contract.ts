@@ -18,6 +18,19 @@ export type MvpCoverageResult = {
     required: number;
     present: number;
   };
+  stageCoverage: Record<
+    MvpStage,
+    {
+      label: string;
+      required: number;
+      present: number;
+      ready: boolean;
+    }
+  >;
+  demoReadiness: {
+    ready: boolean;
+    reason: string;
+  };
   matched: MvpTopicContract[];
   missing: MvpTopicContract[];
   invalid: Array<
@@ -136,6 +149,12 @@ export const MVP_TOPIC_CONTRACT: readonly MvpTopicContract[] = [
   },
 ];
 
+const MVP_STAGE_LABELS: Record<MvpStage, string> = {
+  A: "Pipeline A",
+  B: "Pipeline B",
+  C: "Pipeline C",
+};
+
 function buildTopicIndex(topics: readonly Pick<Topic, "name" | "schemaName">[]) {
   return new Map(topics.map((topic) => [topic.name, topic.schemaName]));
 }
@@ -163,10 +182,52 @@ export function summarizeMvpCoverage(
     matched.push(contract);
   }
 
+  const stageCoverage = (["A", "B", "C"] as const).reduce<
+    Record<
+      MvpStage,
+      {
+        label: string;
+        required: number;
+        present: number;
+        ready: boolean;
+      }
+    >
+  >((accumulator, stage) => {
+    const stageContracts = MVP_TOPIC_CONTRACT.filter((contract) => contract.stage === stage);
+    const stagePresent = matched.filter((contract) => contract.stage === stage).length;
+    const required = stageContracts.length;
+
+    accumulator[stage] = {
+      label: MVP_STAGE_LABELS[stage],
+      required,
+      present: stagePresent,
+      ready: stagePresent === required,
+    };
+
+    return accumulator;
+  }, {} as MvpCoverageResult["stageCoverage"]);
+
+  const incompleteStages = (["A", "B", "C"] as const)
+    .filter((stage) => !stageCoverage[stage].ready)
+    .map((stage) => stageCoverage[stage].label);
+
+  const demoReady = incompleteStages.length === 0 && invalid.length === 0;
+  let demoReason = "Ready for milestone 1 demo";
+  if (incompleteStages.length > 0) {
+    demoReason = `Missing required coverage in ${incompleteStages.join(", ")}`;
+  } else if (invalid.length > 0) {
+    demoReason = "Schema mismatches must be resolved before the milestone 1 demo";
+  }
+
   return {
     coverage: {
       required: MVP_TOPIC_CONTRACT.length,
       present: matched.length,
+    },
+    stageCoverage,
+    demoReadiness: {
+      ready: demoReady,
+      reason: demoReason,
     },
     matched,
     missing,
