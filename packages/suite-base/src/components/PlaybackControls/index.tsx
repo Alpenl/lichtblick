@@ -27,7 +27,7 @@ import {
   Previous20Filled,
   Previous20Regular,
 } from "@fluentui/react-icons";
-import { Tooltip } from "@mui/material";
+import { Button, Tooltip } from "@mui/material";
 import { useCallback, useMemo, useState } from "react";
 
 import { Time, compare } from "@lichtblick/rostime";
@@ -189,6 +189,7 @@ export default function PlaybackControls({
   }, [pause]);
 
   const disableControls = presence === PlayerPresence.ERROR;
+  const recommendedWindow = mvpCoverageState?.demoCues?.recommendedWindow;
   const playbackStatusBadges = useMemo<PlaybackStatusBadge[]>(() => {
     const badges: PlaybackStatusBadge[] = [];
 
@@ -247,6 +248,17 @@ export default function PlaybackControls({
 
     return badges;
   }, [mvpCoverageState]);
+  const jumpToRecommendedSegment = useCallback(() => {
+    if (!recommendedWindow) {
+      return;
+    }
+
+    seek(recommendedWindow.start);
+    BroadcastManager.getInstance().postMessage({
+      type: "seek",
+      time: recommendedWindow.start,
+    });
+  }, [recommendedWindow, seek]);
 
   return (
     <>
@@ -340,6 +352,16 @@ export default function PlaybackControls({
               }}
               data-testid="seek-forward-button"
             />
+            {recommendedWindow ? (
+              <Button
+                size="small"
+                variant="outlined"
+                onClick={jumpToRecommendedSegment}
+                disabled={disableControls}
+              >
+                Jump to demo segment
+              </Button>
+            ) : undefined}
           </Stack>
           <Stack direction="row" flex={1} alignItems="center" justifyContent="flex-end" gap={0.5}>
             <SyncInstanceToggle />

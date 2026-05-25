@@ -4,14 +4,18 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import "@testing-library/jest-dom";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useEffect } from "react";
 
 import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
 import { useCurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
 import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
+import BroadcastManager from "@lichtblick/suite-base/util/broadcast/BroadcastManager";
+import MockBroadcastChannel from "@lichtblick/suite-base/util/broadcast/MockBroadcastChannel";
 
 import PlaybackControls from "./index";
+
+(global as any).BroadcastChannel = MockBroadcastChannel;
 
 jest.mock("@lichtblick/suite-base/context/BaseUserContext", () => ({
   useCurrentUser: () => ({ currentUserType: "unauthenticated" }),
@@ -100,6 +104,11 @@ function SeedMvpCueState({
 }
 
 describe("PlaybackControls", () => {
+  afterEach(() => {
+    BroadcastManager.getInstance().close();
+    BroadcastManager.setShouldSync({ shouldSync: false });
+  });
+
   const getTimeInfo = () => ({
     startTime: { sec: 10, nsec: 0 },
     currentTime: { sec: 12, nsec: 0 },
@@ -250,5 +259,61 @@ describe("PlaybackControls", () => {
     });
 
     expect(screen.queryByTestId("mvp-playback-status")).not.toBeInTheDocument();
+  });
+
+  it("jumps directly to the recommended MVP segment from playback controls", async () => {
+    const seek = jest.fn();
+    const broadcastSpy = jest.spyOn(BroadcastManager.getInstance(), "postMessage");
+
+    render(
+      <MockCurrentLayoutProvider>
+        <SeedMvpCueState
+          sharedState={{
+            demoCues: {
+              ready: true,
+              reason: "Cue sheet is ready",
+              recommendedWindow: {
+                start: { sec: 10, nsec: 0 },
+                end: { sec: 20, nsec: 0 },
+                duration: { sec: 10, nsec: 0 },
+              },
+              checkpoints: [],
+            },
+            criticalWarnings: [],
+            blockedSurfaces: [],
+            blockedVisionSurfaces: [],
+          }}
+        />
+        <MockMessagePipelineProvider
+          activeData={{
+            startTime: { sec: 10, nsec: 0 },
+            currentTime: { sec: 12, nsec: 0 },
+            endTime: { sec: 20, nsec: 0 },
+            isPlaying: false,
+          }}
+        >
+          <PlaybackControls
+            play={jest.fn()}
+            pause={jest.fn()}
+            seek={seek}
+            playUntil={jest.fn()}
+            getTimeInfo={getTimeInfo}
+            isPlaying={false}
+          />
+        </MockMessagePipelineProvider>
+      </MockCurrentLayoutProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Jump to demo segment" })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Jump to demo segment" }));
+
+    expect(seek).toHaveBeenCalledWith({ sec: 10, nsec: 0 });
+    expect(broadcastSpy).toHaveBeenCalledWith({
+      type: "seek",
+      time: { sec: 10, nsec: 0 },
+    });
   });
 });
