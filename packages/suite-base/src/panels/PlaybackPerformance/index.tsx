@@ -20,6 +20,7 @@ import { ReactElement } from "react";
 
 import { Time, subtract as subtractTimes, toSec } from "@lichtblick/rostime";
 import { Immutable } from "@lichtblick/suite";
+import CopyButton from "@lichtblick/suite-base/components/CopyButton";
 import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
 import Panel from "@lichtblick/suite-base/components/Panel";
 import PanelToolbar from "@lichtblick/suite-base/components/PanelToolbar";
@@ -50,6 +51,17 @@ type PlaybackPerformanceItemProps = {
 
 type PlaybackPerformancePoint = SparklinePoint & {
   playbackTime: Time;
+};
+
+type SnapshotSummaryEntry = {
+  label: string;
+  summary: string;
+};
+
+type SnapshotRuntimeEntry = {
+  label: string;
+  playbackTime: Time;
+  value: string;
 };
 
 function PlaybackPerformanceItem(props: PlaybackPerformanceItemProps): ReactElement {
@@ -112,6 +124,81 @@ function formatRuntimeExtremaValue(
 
 function formatLoadTimingSummary(durationMs: number): string {
   return `${(durationMs / 1000).toFixed(2)} s after load start`;
+}
+
+function appendSnapshotSection(lines: string[], title: string, entries: string[]): void {
+  if (entries.length === 0) {
+    return;
+  }
+
+  lines.push("");
+  lines.push(title);
+  lines.push(...entries.map((entry) => `- ${entry}`));
+}
+
+function buildPlaybackPerformanceSnapshot({
+  currentPlaybackTime,
+  demoCues,
+  criticalWarnings,
+  blockedSurfaces,
+  memoryInfoEntries,
+  loadTimingEntries,
+  runtimeExtremaEntries,
+}: {
+  currentPlaybackTime?: Time;
+  demoCues?: MvpCoverageSharedState["demoCues"];
+  criticalWarnings?: MvpCoverageSharedState["criticalWarnings"];
+  blockedSurfaces?: MvpCoverageSharedState["blockedSurfaces"];
+  memoryInfoEntries: SnapshotSummaryEntry[];
+  loadTimingEntries: SnapshotSummaryEntry[];
+  runtimeExtremaEntries: SnapshotRuntimeEntry[];
+}): string {
+  const lines = ["Playback performance snapshot"];
+
+  if (currentPlaybackTime) {
+    lines.push(`Playback time: ${formatTimeRaw(currentPlaybackTime)}`);
+  }
+
+  if (demoCues?.recommendedWindow) {
+    appendSnapshotSection(lines, "Recommended segment", [
+      `${formatTimeRaw(demoCues.recommendedWindow.start)} -> ${formatTimeRaw(
+        demoCues.recommendedWindow.end,
+      )} (${formatDuration(demoCues.recommendedWindow.duration)})`,
+      ...demoCues.checkpoints.map(
+        (cue) => `${cue.label}: ${cue.focusLabel} at ${formatTimeRaw(cue.time)}`,
+      ),
+    ]);
+  } else if (demoCues?.reason) {
+    appendSnapshotSection(lines, "Cue guidance", [demoCues.reason]);
+  }
+
+  appendSnapshotSection(
+    lines,
+    "Critical sync risks",
+    criticalWarnings?.map((warning) => `${warning.label}: ${warning.reason}`) ?? [],
+  );
+  appendSnapshotSection(
+    lines,
+    "Comparison surface readiness",
+    blockedSurfaces?.map((surface) => `${surface.label}: ${describeBlockedSurface(surface)}`) ?? [],
+  );
+  appendSnapshotSection(
+    lines,
+    "Load timing",
+    loadTimingEntries.map((entry) => `${entry.label}: ${entry.summary}`),
+  );
+  appendSnapshotSection(
+    lines,
+    "Player memory footprint",
+    memoryInfoEntries.map((entry) => `${entry.label}: ${entry.summary}`),
+  );
+  appendSnapshotSection(
+    lines,
+    "Runtime extrema",
+    runtimeExtremaEntries.map((entry) => `${entry.label}: ${entry.value}`),
+  );
+
+  return lines.join("\n");
 }
 
 type UnconnectedPlaybackPerformanceProps = Immutable<{
@@ -248,7 +335,7 @@ export function UnconnectedPlaybackPerformance({
     ];
   }, [memoryInfo]);
 
-  const runtimeExtremaEntries = React.useMemo(() => {
+  const runtimeExtremaEntries = React.useMemo<SnapshotRuntimeEntry[]>(() => {
     const slowestRealtime = _.minBy(perfPoints.current.speed, "value");
     const lowestFramerate = _.minBy(perfPoints.current.framerate, "value");
     const largestBagFrame = _.maxBy(perfPoints.current.bagTimeMs, "value");
@@ -278,7 +365,7 @@ export function UnconnectedPlaybackPerformance({
     ].flatMap((entry) => (entry.value && entry.playbackTime ? [entry] : []));
   }, [activeData, timestamp]);
 
-  const loadTimingEntries = React.useMemo(() => {
+  const loadTimingEntries = React.useMemo<SnapshotSummaryEntry[]>(() => {
     if (firstActiveFrameDurationMs.current == undefined) {
       return [];
     }
@@ -291,10 +378,37 @@ export function UnconnectedPlaybackPerformance({
     ];
   }, [activeData, presence, timestamp]);
 
+  const performanceSnapshot = React.useMemo(
+    () =>
+      buildPlaybackPerformanceSnapshot({
+        currentPlaybackTime: activeData?.currentTime,
+        demoCues: mvpCoverageState?.demoCues,
+        criticalWarnings: mvpCoverageState?.criticalWarnings,
+        blockedSurfaces: mvpCoverageState?.blockedSurfaces,
+        memoryInfoEntries,
+        loadTimingEntries,
+        runtimeExtremaEntries,
+      }),
+    [
+      activeData?.currentTime,
+      loadTimingEntries,
+      memoryInfoEntries,
+      mvpCoverageState?.blockedSurfaces,
+      mvpCoverageState?.criticalWarnings,
+      mvpCoverageState?.demoCues,
+      runtimeExtremaEntries,
+    ],
+  );
+
   return (
     <Stack flex="auto">
       <PanelToolbar />
       <Stack flex="auto" justifyContent="center" gap={2} padding={1}>
+        <Stack direction="row" justifyContent="flex-end">
+          <CopyButton size="small" getText={() => performanceSnapshot}>
+            Copy performance snapshot
+          </CopyButton>
+        </Stack>
         {mvpCoverageState?.demoCues ? (
           <Stack gap={1} paddingBottom={1}>
             <Typography variant="subtitle2">MVP performance baseline</Typography>

@@ -12,6 +12,7 @@ import MockMessagePipelineProvider from "@lichtblick/suite-base/components/Messa
 import { useCurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
 import { PlayerPresence } from "@lichtblick/suite-base/players/types";
 import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
+import clipboard from "@lichtblick/suite-base/util/clipboard";
 
 import PlaybackPerformance, { UnconnectedPlaybackPerformance } from "./index";
 
@@ -30,6 +31,10 @@ jest.mock("@lichtblick/suite-base/components/Sparkline", () => ({
   Sparkline: () => <div data-testid="sparkline" />,
 }));
 
+jest.mock("@lichtblick/suite-base/util/clipboard", () => ({
+  copy: jest.fn().mockResolvedValue(undefined),
+}));
+
 function SeedMvpCueState({
   sharedState,
 }: {
@@ -45,6 +50,10 @@ function SeedMvpCueState({
 }
 
 describe("PlaybackPerformance", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
   it("renders player memory usage from progress info", async () => {
     render(
       <MockCurrentLayoutProvider>
@@ -402,5 +411,125 @@ describe("PlaybackPerformance", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Comparison / Robot")).toBeInTheDocument();
     expect(screen.getByText("empty /tf")).toBeInTheDocument();
+  });
+
+  it("copies a performance snapshot with cue, timing, memory, and extrema summaries", async () => {
+    const user = userEvent.setup();
+    const snapshotCoverageState = {
+      demoCues: {
+        ready: true,
+        reason: "ready",
+        recommendedWindow: {
+          start: { sec: 10, nsec: 0 },
+          end: { sec: 20, nsec: 0 },
+          duration: { sec: 10, nsec: 0 },
+        },
+        checkpoints: [
+          {
+            key: "start" as const,
+            label: "Segment start",
+            time: { sec: 10, nsec: 0 },
+            focusLabel: "Human/object/robot sync",
+          },
+          {
+            key: "midpoint" as const,
+            label: "Segment midpoint",
+            time: { sec: 15, nsec: 0 },
+            focusLabel: "Retarget stability",
+          },
+        ],
+      },
+      criticalWarnings: [
+        {
+          label: "Fixed camera calibration",
+          reason: "empty /mvp/camera/fixed/camera_info blocks fixed camera and depth surfaces.",
+          topics: ["/mvp/camera/fixed/camera_info"],
+        },
+      ],
+      blockedSurfaces: [
+        {
+          label: "Comparison / Human",
+          missingTopics: ["/human/smplx/mesh"],
+          invalidTopics: [],
+          emptyTopics: ["/tf"],
+        },
+      ],
+    };
+    const initialMemoryInfo = {
+      "Preloaded messages": 4 * 1024 * 1024,
+      "Buffered messages": 2 * 1024 * 1024,
+    };
+    const reducedMemoryInfo = {
+      "Preloaded messages": 1 * 1024 * 1024,
+      "Buffered messages": 3 * 1024 * 1024,
+    };
+    const activeDataAt = (currentTimeSec: number, totalBytesReceived: number) => ({
+      startTime: { sec: 10, nsec: 0 },
+      currentTime: { sec: currentTimeSec, nsec: 0 },
+      endTime: { sec: 20, nsec: 0 },
+      isPlaying: true,
+      speed: 1,
+      lastSeekTime: 1,
+      totalBytesReceived,
+      messages: [],
+    });
+
+    const { rerender } = render(
+      <UnconnectedPlaybackPerformance
+        timestamp={1000}
+        presence={PlayerPresence.INITIALIZING}
+        memoryInfo={initialMemoryInfo}
+        mvpCoverageState={snapshotCoverageState}
+      />,
+    );
+
+    rerender(
+      <UnconnectedPlaybackPerformance
+        timestamp={2500}
+        presence={PlayerPresence.PRESENT}
+        activeData={activeDataAt(10, 0)}
+        memoryInfo={initialMemoryInfo}
+        mvpCoverageState={snapshotCoverageState}
+      />,
+    );
+
+    rerender(
+      <UnconnectedPlaybackPerformance
+        timestamp={3500}
+        presence={PlayerPresence.PRESENT}
+        activeData={activeDataAt(11, 1_000_000)}
+        memoryInfo={reducedMemoryInfo}
+        mvpCoverageState={snapshotCoverageState}
+      />,
+    );
+
+    rerender(
+      <UnconnectedPlaybackPerformance
+        timestamp={5500}
+        presence={PlayerPresence.PRESENT}
+        activeData={activeDataAt(12, 1_250_000)}
+        memoryInfo={reducedMemoryInfo}
+        mvpCoverageState={snapshotCoverageState}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Copy performance snapshot" }));
+
+    expect(clipboard.copy).toHaveBeenCalledTimes(1);
+    const snapshot = (clipboard.copy as jest.Mock).mock.calls[0]?.[0] as string;
+    expect(snapshot).toContain("Playback performance snapshot");
+    expect(snapshot).toContain("Playback time: 12.000000000");
+    expect(snapshot).toContain("Recommended segment");
+    expect(snapshot).toContain("- 10.000000000 -> 20.000000000 (0:00:10.000)");
+    expect(snapshot).toContain("- Segment midpoint: Retarget stability at 15.000000000");
+    expect(snapshot).toContain(
+      "- Fixed camera calibration: empty /mvp/camera/fixed/camera_info blocks fixed camera and depth surfaces.",
+    );
+    expect(snapshot).toContain("- Comparison / Human: missing /human/smplx/mesh · empty /tf");
+    expect(snapshot).toContain("- First active frame: 1.50 s after load start");
+    expect(snapshot).toContain("- Total player cache: 4.0 MiB current · 6.0 MiB peak");
+    expect(snapshot).toContain("- Buffered messages: 3.0 MiB current · 3.0 MiB peak");
+    expect(snapshot).toContain("- Slowest realtime: 0.50× realtime at 12.000000000");
+    expect(snapshot).toContain("- Highest throughput: 8.0 Mbps at 11.000000000");
   });
 });
