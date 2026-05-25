@@ -67,4 +67,29 @@ describe("summarizeMvpCoverage", () => {
     expect(result.demoReadiness.reason).toContain("Pipeline B");
     expect(result.demoReadiness.reason).toContain("Pipeline C");
   });
+
+  it("summarizes which default demo surfaces are blocked by missing or invalid topics", () => {
+    const result = summarizeMvpCoverage([
+      { name: "/mvp/camera/fixed/compressed", schemaName: "foxglove.CompressedImage" },
+      { name: "/mvp/camera/fixed/camera_info", schemaName: "foxglove.CameraCalibration" },
+      { name: "/mvp/camera/egoview/compressed", schemaName: "foxglove.CompressedImage" },
+      { name: "/mvp/camera/fixed/depth", schemaName: "foxglove.RawImage" },
+      { name: "/tf", schemaName: "foxglove.FrameTransform" },
+      { name: "/human/smplx/parameters", schemaName: "genrobot.SmplxParameters" },
+    ]);
+
+    expect(result.layoutReadiness.ready).toBe(false);
+    expect(result.layoutReadiness.blockedSurfaces).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          label: "Comparison / Human",
+          missingTopics: expect.arrayContaining(["/human/smplx/mesh", "/human/smplx/keypoints"]),
+        }),
+        expect.objectContaining({
+          label: "Inspection / Robot Joint States",
+          missingTopics: ["/robot/dexhand/joint_states"],
+        }),
+      ]),
+    );
+  });
 });

@@ -108,5 +108,8 @@ describe("MvpCoveragePanel", () => {
     expect(screen.getByText("Pipeline B: 1 / 7")).toBeInTheDocument();
     expect(screen.getByText("Pipeline C: 0 / 3")).toBeInTheDocument();
     expect(screen.getByText(/Missing required coverage in Pipeline B, Pipeline C/)).toBeInTheDocument();
+    expect(screen.getByText("Blocked demo surfaces")).toBeInTheDocument();
+    expect(screen.getByText(/Comparison \/ Human/)).toBeInTheDocument();
+    expect(screen.getByText(/Inspection \/ Robot Joint States/)).toBeInTheDocument();
   });
 });

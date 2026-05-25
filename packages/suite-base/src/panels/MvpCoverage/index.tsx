@@ -128,6 +128,31 @@ function MvpCoveragePanel(): React.JSX.Element {
         </Stack>
 
         <Stack className={classes.card} gap={1}>
+          <Section
+            title="Blocked demo surfaces"
+            emptyText="All default demo surfaces have the required topics."
+            items={summary.layoutReadiness.blockedSurfaces.map((surface) => {
+              const details: string[] = [];
+              if (surface.missingTopics.length > 0) {
+                details.push(`missing ${surface.missingTopics.join(", ")}`);
+              }
+              if (surface.invalidTopics.length > 0) {
+                details.push(`invalid ${surface.invalidTopics.join(", ")}`);
+              }
+
+              return (
+                <Stack key={surface.label} gap={0.25}>
+                  <Typography variant="body2">{surface.label}</Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {details.join(" · ")}
+                  </Typography>
+                </Stack>
+              );
+            })}
+          />
+        </Stack>
+
+        <Stack className={classes.card} gap={1}>
           <Typography variant="subtitle2">Canonical contract topics</Typography>
           {MVP_TOPIC_CONTRACT.map((entry) => (
             <div key={entry.key} className={classes.row}>

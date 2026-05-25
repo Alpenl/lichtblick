@@ -31,6 +31,14 @@ export type MvpCoverageResult = {
     ready: boolean;
     reason: string;
   };
+  layoutReadiness: {
+    ready: boolean;
+    blockedSurfaces: Array<{
+      label: string;
+      missingTopics: string[];
+      invalidTopics: string[];
+    }>;
+  };
   matched: MvpTopicContract[];
   missing: MvpTopicContract[];
   invalid: Array<
@@ -155,6 +163,46 @@ const MVP_STAGE_LABELS: Record<MvpStage, string> = {
   C: "Pipeline C",
 };
 
+const MVP_LAYOUT_SURFACES = [
+  {
+    label: "Comparison / Human",
+    topics: [
+      "/human/smplx/mesh",
+      "/human/smplx/keypoints",
+      "/human/mano/left/mesh",
+      "/human/mano/right/mesh",
+    ],
+  },
+  {
+    label: "Comparison / Object",
+    topics: ["/object/main/pose", "/object/main/mesh"],
+  },
+  {
+    label: "Comparison / Robot",
+    topics: ["/robot/dexhand/mesh", "/robot/eef/pose"],
+  },
+  {
+    label: "Vision / Fixed Camera",
+    topics: ["/mvp/camera/fixed/compressed", "/mvp/camera/fixed/camera_info"],
+  },
+  {
+    label: "Vision / EgoView",
+    topics: ["/mvp/camera/egoview/compressed"],
+  },
+  {
+    label: "Vision / Depth",
+    topics: ["/mvp/camera/fixed/depth", "/mvp/camera/fixed/camera_info"],
+  },
+  {
+    label: "Inspection / SMPL-X Parameters",
+    topics: ["/human/smplx/parameters"],
+  },
+  {
+    label: "Inspection / Robot Joint States",
+    topics: ["/robot/dexhand/joint_states"],
+  },
+] as const;
+
 function buildTopicIndex(topics: readonly Pick<Topic, "name" | "schemaName">[]) {
   return new Map(topics.map((topic) => [topic.name, topic.schemaName]));
 }
@@ -211,6 +259,14 @@ export function summarizeMvpCoverage(
     .filter((stage) => !stageCoverage[stage].ready)
     .map((stage) => stageCoverage[stage].label);
 
+  const missingTopicNames = new Set(missing.map((entry) => entry.topic));
+  const invalidTopicNames = new Set(invalid.map((entry) => entry.topic));
+  const blockedSurfaces = MVP_LAYOUT_SURFACES.map((surface) => ({
+    label: surface.label,
+    missingTopics: surface.topics.filter((topic) => missingTopicNames.has(topic)),
+    invalidTopics: surface.topics.filter((topic) => invalidTopicNames.has(topic)),
+  })).filter((surface) => surface.missingTopics.length > 0 || surface.invalidTopics.length > 0);
+
   const demoReady = incompleteStages.length === 0 && invalid.length === 0;
   let demoReason = "Ready for milestone 1 demo";
   if (incompleteStages.length > 0) {
@@ -228,6 +284,10 @@ export function summarizeMvpCoverage(
     demoReadiness: {
       ready: demoReady,
       reason: demoReason,
+    },
+    layoutReadiness: {
+      ready: blockedSurfaces.length === 0,
+      blockedSurfaces,
     },
     matched,
     missing,
