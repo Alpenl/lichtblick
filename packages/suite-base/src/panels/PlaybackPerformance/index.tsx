@@ -25,9 +25,20 @@ import Panel from "@lichtblick/suite-base/components/Panel";
 import PanelToolbar from "@lichtblick/suite-base/components/PanelToolbar";
 import { Sparkline, SparklinePoint } from "@lichtblick/suite-base/components/Sparkline";
 import Stack from "@lichtblick/suite-base/components/Stack";
+import { useCurrentLayoutSelector } from "@lichtblick/suite-base/context/CurrentLayoutContext";
+import {
+  MVP_COVERAGE_PANEL_TYPE,
+  MvpCoverageSharedState,
+} from "@lichtblick/suite-base/panels/MvpCoverage/sharedState";
 import { PlayerStateActiveData } from "@lichtblick/suite-base/players/types";
+import { formatDuration } from "@lichtblick/suite-base/util/formatTime";
+import { formatTimeRaw } from "@lichtblick/suite-base/util/time";
 
 const TIME_RANGE = 5000;
+const selectMvpCoverageState = (state: {
+  sharedPanelState?: Record<string, unknown>;
+}): MvpCoverageSharedState | undefined =>
+  state.sharedPanelState?.[MVP_COVERAGE_PANEL_TYPE] as MvpCoverageSharedState | undefined;
 
 type PlaybackPerformanceItemProps = {
   points: SparklinePoint[];
@@ -62,11 +73,13 @@ function PlaybackPerformanceItem(props: PlaybackPerformanceItemProps): ReactElem
 type UnconnectedPlaybackPerformanceProps = Immutable<{
   timestamp: number;
   activeData?: PlayerStateActiveData;
+  mvpCoverageState?: MvpCoverageSharedState;
 }>;
 
 function UnconnectedPlaybackPerformance({
   timestamp,
   activeData,
+  mvpCoverageState,
 }: UnconnectedPlaybackPerformanceProps): React.JSX.Element {
   const playbackInfo =
     React.useRef<Immutable<{ timestamp: number; activeData: PlayerStateActiveData } | undefined>>();
@@ -123,6 +136,25 @@ function UnconnectedPlaybackPerformance({
     <Stack flex="auto">
       <PanelToolbar />
       <Stack flex="auto" justifyContent="center" gap={2} padding={1}>
+        {mvpCoverageState?.demoCues?.recommendedWindow ? (
+          <Stack gap={1} paddingBottom={1}>
+            <Typography variant="subtitle2">MVP performance baseline</Typography>
+            <Typography variant="body2" color="text.secondary">
+              Observe recommended segment{" "}
+              {formatTimeRaw(mvpCoverageState.demoCues.recommendedWindow.start)} -&gt;{" "}
+              {formatTimeRaw(mvpCoverageState.demoCues.recommendedWindow.end)} (
+              {formatDuration(mvpCoverageState.demoCues.recommendedWindow.duration)})
+            </Typography>
+            {mvpCoverageState.demoCues.checkpoints.map((cue) => (
+              <Stack key={cue.key} gap={0.25}>
+                <Typography variant="body2">{cue.label}</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {cue.focusLabel} at {formatTimeRaw(cue.time)}
+                </Typography>
+              </Stack>
+            ))}
+          </Stack>
+        ) : undefined}
         <PlaybackPerformanceItem
           points={perfPoints.current.speed}
           maximum={1.6}
@@ -157,7 +189,14 @@ function PlaybackPerformance() {
   const activeData = useMessagePipeline(
     React.useCallback(({ playerState }) => playerState.activeData, []),
   );
-  return <UnconnectedPlaybackPerformance timestamp={timestamp} activeData={activeData} />;
+  const mvpCoverageState = useCurrentLayoutSelector(selectMvpCoverageState);
+  return (
+    <UnconnectedPlaybackPerformance
+      timestamp={timestamp}
+      activeData={activeData}
+      mvpCoverageState={mvpCoverageState}
+    />
+  );
 }
 
 PlaybackPerformance.panelType = "PlaybackPerformance";
