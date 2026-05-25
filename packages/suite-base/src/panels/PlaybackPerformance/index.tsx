@@ -95,6 +95,17 @@ function formatMemorySummary(currentBytes: number, peakBytes: number): string {
   return `${formatMiB(currentBytes)} current · ${formatMiB(peakBytes)} peak`;
 }
 
+function formatRuntimeExtremaValue(
+  point: SparklinePoint | undefined,
+  decimalPlaces: number,
+  suffix: string,
+): string | undefined {
+  if (!point) {
+    return undefined;
+  }
+  return `${point.value.toFixed(decimalPlaces)}${suffix}`;
+}
+
 type UnconnectedPlaybackPerformanceProps = Immutable<{
   timestamp: number;
   activeData?: PlayerStateActiveData;
@@ -189,6 +200,32 @@ export function UnconnectedPlaybackPerformance({
     ];
   }, [memoryInfo]);
 
+  const runtimeExtremaEntries = React.useMemo(() => {
+    const slowestRealtime = _.minBy(perfPoints.current.speed, "value");
+    const lowestFramerate = _.minBy(perfPoints.current.framerate, "value");
+    const largestBagFrame = _.maxBy(perfPoints.current.bagTimeMs, "value");
+    const highestThroughput = _.maxBy(perfPoints.current.megabitsPerSecond, "value");
+
+    return [
+      {
+        label: "Slowest realtime",
+        value: formatRuntimeExtremaValue(slowestRealtime, 2, "× realtime"),
+      },
+      {
+        label: "Lowest fps",
+        value: formatRuntimeExtremaValue(lowestFramerate, 1, " fps"),
+      },
+      {
+        label: "Largest bag frame",
+        value: formatRuntimeExtremaValue(largestBagFrame, 0, " ms"),
+      },
+      {
+        label: "Highest throughput",
+        value: formatRuntimeExtremaValue(highestThroughput, 1, " Mbps"),
+      },
+    ].flatMap((entry) => (entry.value ? [entry] : []));
+  }, [activeData, timestamp]);
+
   return (
     <Stack flex="auto">
       <PanelToolbar />
@@ -281,6 +318,19 @@ export function UnconnectedPlaybackPerformance({
                 <Typography variant="body2">{entry.label}</Typography>
                 <Typography variant="caption" color="text.secondary">
                   {entry.summary}
+                </Typography>
+              </Stack>
+            ))}
+          </Stack>
+        ) : undefined}
+        {runtimeExtremaEntries.length > 0 ? (
+          <Stack gap={0.5}>
+            <Typography variant="subtitle2">Runtime extrema</Typography>
+            {runtimeExtremaEntries.map((entry) => (
+              <Stack key={entry.label} gap={0.25}>
+                <Typography variant="body2">{entry.label}</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {entry.value}
                 </Typography>
               </Stack>
             ))}

@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import "@testing-library/jest-dom";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { useEffect } from "react";
 import userEvent from "@testing-library/user-event";
 
@@ -128,6 +128,73 @@ describe("PlaybackPerformance", () => {
 
     expect(screen.getByText("1.0 MiB current · 4.0 MiB peak")).toBeInTheDocument();
     expect(screen.getByText("3.0 MiB current · 3.0 MiB peak")).toBeInTheDocument();
+  });
+
+  it("summarizes runtime extrema across playback updates", async () => {
+    const { rerender } = render(
+      <UnconnectedPlaybackPerformance
+        timestamp={1000}
+        activeData={{
+          startTime: { sec: 10, nsec: 0 },
+          currentTime: { sec: 10, nsec: 0 },
+          endTime: { sec: 20, nsec: 0 },
+          isPlaying: true,
+          speed: 1,
+          lastSeekTime: 1,
+          totalBytesReceived: 0,
+          messages: [],
+        }}
+      />,
+    );
+
+    rerender(
+      <UnconnectedPlaybackPerformance
+        timestamp={2000}
+        activeData={{
+          startTime: { sec: 10, nsec: 0 },
+          currentTime: { sec: 11, nsec: 0 },
+          endTime: { sec: 20, nsec: 0 },
+          isPlaying: true,
+          speed: 1,
+          lastSeekTime: 1,
+          totalBytesReceived: 1_000_000,
+          messages: [],
+        }}
+      />,
+    );
+
+    rerender(
+      <UnconnectedPlaybackPerformance
+        timestamp={4000}
+        activeData={{
+          startTime: { sec: 10, nsec: 0 },
+          currentTime: { sec: 12, nsec: 0 },
+          endTime: { sec: 20, nsec: 0 },
+          isPlaying: true,
+          speed: 1,
+          lastSeekTime: 1,
+          totalBytesReceived: 1_250_000,
+          messages: [],
+        }}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Runtime extrema")).toBeInTheDocument();
+    });
+
+    const runtimeExtremaSection = screen.getByText("Runtime extrema").parentElement;
+    expect(runtimeExtremaSection).not.toBeNull();
+
+    const runtimeExtrema = within(runtimeExtremaSection!);
+    expect(runtimeExtrema.getByText("Slowest realtime")).toBeInTheDocument();
+    expect(runtimeExtrema.getByText("0.50× realtime")).toBeInTheDocument();
+    expect(runtimeExtrema.getByText("Lowest fps")).toBeInTheDocument();
+    expect(runtimeExtrema.getByText("0.5 fps")).toBeInTheDocument();
+    expect(runtimeExtrema.getByText("Largest bag frame")).toBeInTheDocument();
+    expect(runtimeExtrema.getByText("1000 ms")).toBeInTheDocument();
+    expect(runtimeExtrema.getByText("Highest throughput")).toBeInTheDocument();
+    expect(runtimeExtrema.getByText("8.0 Mbps")).toBeInTheDocument();
   });
 
   it("renders the shared MVP demo window and cue checkpoints from MvpCoverage state", async () => {
