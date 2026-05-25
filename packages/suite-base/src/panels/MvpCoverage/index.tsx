@@ -114,8 +114,11 @@ function MvpCoveragePanel(): React.JSX.Element {
         checkpoints: summary.demoCues.checkpoints,
       },
       criticalWarnings: summary.criticalWarnings,
+      blockedSurfaces: summary.layoutReadiness.blockedSurfaces.filter((surface) =>
+        surface.label.startsWith("Comparison / "),
+      ),
     }),
-    [summary.criticalWarnings, summary.demoCues],
+    [summary.criticalWarnings, summary.demoCues, summary.layoutReadiness.blockedSurfaces],
   );
 
   useEffect(() => {

@@ -28,6 +28,7 @@ import Stack from "@lichtblick/suite-base/components/Stack";
 import { useCurrentLayoutSelector } from "@lichtblick/suite-base/context/CurrentLayoutContext";
 import {
   MVP_COVERAGE_PANEL_TYPE,
+  MvpCoverageBlockedSurface,
   MvpCoverageSharedState,
 } from "@lichtblick/suite-base/panels/MvpCoverage/sharedState";
 import { PlayerStateActiveData } from "@lichtblick/suite-base/players/types";
@@ -68,6 +69,22 @@ function PlaybackPerformanceItem(props: PlaybackPerformanceItemProps): ReactElem
       </Stack>
     </Stack>
   );
+}
+
+function describeBlockedSurface(surface: MvpCoverageBlockedSurface): string {
+  const details: string[] = [];
+
+  if (surface.missingTopics.length > 0) {
+    details.push(`missing ${surface.missingTopics.join(", ")}`);
+  }
+  if (surface.invalidTopics.length > 0) {
+    details.push(`invalid ${surface.invalidTopics.join(", ")}`);
+  }
+  if (surface.emptyTopics.length > 0) {
+    details.push(`empty ${surface.emptyTopics.join(", ")}`);
+  }
+
+  return details.join(" · ");
 }
 
 type UnconnectedPlaybackPerformanceProps = Immutable<{
@@ -197,6 +214,25 @@ function UnconnectedPlaybackPerformance({
                     </Typography>
                   </Stack>
                 ))}
+              </Stack>
+            ) : undefined}
+            {mvpCoverageState.blockedSurfaces ? (
+              <Stack gap={0.5}>
+                <Typography variant="subtitle2">Comparison surface readiness</Typography>
+                {mvpCoverageState.blockedSurfaces.length > 0 ? (
+                  mvpCoverageState.blockedSurfaces.map((surface) => (
+                    <Stack key={surface.label} gap={0.25}>
+                      <Typography variant="body2">{surface.label}</Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        {describeBlockedSurface(surface)}
+                      </Typography>
+                    </Stack>
+                  ))
+                ) : (
+                  <Typography variant="caption" color="text.secondary">
+                    Human/object/robot comparison surfaces have the required topics and messages.
+                  </Typography>
+                )}
               </Stack>
             ) : undefined}
           </Stack>

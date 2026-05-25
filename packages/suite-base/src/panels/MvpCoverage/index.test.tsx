@@ -150,7 +150,7 @@ describe("MvpCoveragePanel", () => {
     expect(screen.getByText("Pipeline C: 0 present, 0 with messages, required 3")).toBeInTheDocument();
     expect(screen.getByText(/Missing required coverage in Pipeline B, Pipeline C/)).toBeInTheDocument();
     expect(screen.getByText("Blocked demo surfaces")).toBeInTheDocument();
-    expect(screen.getByText(/Comparison \/ Human/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Comparison \/ Human/).length).toBeGreaterThan(0);
     expect(screen.getByText(/Inspection \/ SMPL-X Mesh/)).toBeInTheDocument();
     expect(screen.getByText(/Inspection \/ SMPL-X Keypoints/)).toBeInTheDocument();
     expect(screen.getByText(/Inspection \/ Left MANO Mesh/)).toBeInTheDocument();
@@ -160,6 +160,10 @@ describe("MvpCoveragePanel", () => {
     expect(screen.getByText(/Inspection \/ Robot Mesh/)).toBeInTheDocument();
     expect(screen.getByText(/Inspection \/ Robot Joint States/)).toBeInTheDocument();
     expect(screen.getByText(/Inspection \/ End-Effector Pose/)).toBeInTheDocument();
+    expect(screen.getByTestId("mvp-shared-cue-state")).toHaveTextContent('"blockedSurfaces"');
+    expect(screen.getByTestId("mvp-shared-cue-state")).toHaveTextContent("Comparison / Human");
+    expect(screen.getByTestId("mvp-shared-cue-state")).toHaveTextContent("Comparison / Object");
+    expect(screen.getByTestId("mvp-shared-cue-state")).toHaveTextContent("Comparison / Robot");
   });
 
   it("shows empty-topic warnings for calibration and tf risks", async () => {

@@ -135,6 +135,20 @@ describe("PlaybackPerformance", () => {
                 topics: ["/tf"],
               },
             ],
+            blockedSurfaces: [
+              {
+                label: "Comparison / Human",
+                missingTopics: ["/human/smplx/mesh", "/human/smplx/keypoints"],
+                invalidTopics: [],
+                emptyTopics: ["/tf"],
+              },
+              {
+                label: "Comparison / Robot",
+                missingTopics: [],
+                invalidTopics: [],
+                emptyTopics: ["/tf"],
+              },
+            ],
           }}
         />
         <MockMessagePipelineProvider
@@ -170,5 +184,13 @@ describe("PlaybackPerformance", () => {
     expect(
       screen.queryByRole("button", { name: /Jump to segment/i }),
     ).not.toBeInTheDocument();
+
+    expect(screen.getByText("Comparison surface readiness")).toBeInTheDocument();
+    expect(screen.getByText("Comparison / Human")).toBeInTheDocument();
+    expect(
+      screen.getByText("missing /human/smplx/mesh, /human/smplx/keypoints · empty /tf"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Comparison / Robot")).toBeInTheDocument();
+    expect(screen.getByText("empty /tf")).toBeInTheDocument();
   });
 });

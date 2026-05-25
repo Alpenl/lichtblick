@@ -18,6 +18,13 @@ export type MvpCoverageCriticalWarning = {
   topics: readonly string[];
 };
 
+export type MvpCoverageBlockedSurface = {
+  label: string;
+  missingTopics: readonly string[];
+  invalidTopics: readonly string[];
+  emptyTopics: readonly string[];
+};
+
 export type MvpCoverageSharedState = {
   demoCues?: {
     ready: boolean;
@@ -30,4 +37,5 @@ export type MvpCoverageSharedState = {
     checkpoints: readonly MvpCoverageCheckpoint[];
   };
   criticalWarnings?: readonly MvpCoverageCriticalWarning[];
+  blockedSurfaces?: readonly MvpCoverageBlockedSurface[];
 };
