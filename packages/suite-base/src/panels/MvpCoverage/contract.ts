@@ -240,6 +240,10 @@ const MVP_LAYOUT_SURFACES = [
     topics: ["/human/smplx/parameters"],
   },
   {
+    label: "Inspection / Object Pose",
+    topics: ["/object/main/pose"],
+  },
+  {
     label: "Inspection / Robot Joint States",
     topics: ["/robot/dexhand/joint_states"],
   },
@@ -275,7 +279,12 @@ const MVP_TIMELINE_GROUPS = [
   },
   {
     label: "Inspection bundle",
-    topics: ["/human/smplx/parameters", "/robot/dexhand/joint_states", "/robot/eef/pose"],
+    topics: [
+      "/human/smplx/parameters",
+      "/object/main/pose",
+      "/robot/dexhand/joint_states",
+      "/robot/eef/pose",
+    ],
   },
   {
     label: "Milestone 1 demo",

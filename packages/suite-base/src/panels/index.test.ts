@@ -44,4 +44,17 @@ describe("getBuiltin", () => {
       ]),
     );
   });
+
+  it("registers the object pose summary panel in the built-in catalog", () => {
+    const t = ((key: string) => key) as unknown as TFunction<"panels">;
+
+    expect(getBuiltin(t)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          title: "Object Pose",
+          type: "ObjectPose",
+        }),
+      ]),
+    );
+  });
 });

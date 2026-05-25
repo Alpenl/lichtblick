@@ -159,6 +159,11 @@ export const defaultLayout: LayoutData =
         expectedSchemaName: "genrobot.SmplxParameters",
         lichtblickPanelTitle: "SMPL-X Parameters",
       },
+      "ObjectPose!object": {
+        topicPath: "/object/main/pose",
+        expectedSchemaName: "foxglove.PoseInFrame",
+        lichtblickPanelTitle: "Object Pose",
+      },
       "RobotJointStates!robot": {
         topicPath: "/robot/dexhand/joint_states",
         expectedSchemaName: "genrobot.RobotJointState",
@@ -176,6 +181,10 @@ export const defaultLayout: LayoutData =
           {
             title: "SMPL-X Parameters",
             layout: "SmplxParameters!smplx",
+          },
+          {
+            title: "Object Pose",
+            layout: "ObjectPose!object",
           },
           {
             title: "Robot Joint States",

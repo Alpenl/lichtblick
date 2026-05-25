@@ -137,6 +137,10 @@ describe("summarizeMvpCoverage", () => {
           missingTopics: expect.arrayContaining(["/human/smplx/mesh", "/human/smplx/keypoints"]),
         }),
         expect.objectContaining({
+          label: "Inspection / Object Pose",
+          missingTopics: ["/object/main/pose"],
+        }),
+        expect.objectContaining({
           label: "Inspection / Robot Joint States",
           missingTopics: ["/robot/dexhand/joint_states"],
         }),
