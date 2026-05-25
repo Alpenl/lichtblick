@@ -114,6 +114,13 @@ export const getBuiltin: (t: TFunction<"panels">) => PanelInfo[] = (t) => [
     module: async () => await import("./Parameters"),
   },
   {
+    title: "Robot Joint States",
+    type: "RobotJointStates",
+    description: "Summarize the latest robot joint state payload and surface inspection health issues.",
+    thumbnail: parametersThumbnail,
+    module: async () => await import("./RobotJointStates"),
+  },
+  {
     title: t("plot"),
     type: "Plot",
     description: t("plotDescription"),

@@ -159,7 +159,7 @@ export const defaultLayout: LayoutData =
         expectedSchemaName: "genrobot.SmplxParameters",
         lichtblickPanelTitle: "SMPL-X Parameters",
       },
-      "RawMessages!robot": {
+      "RobotJointStates!robot": {
         topicPath: "/robot/dexhand/joint_states",
         expectedSchemaName: "genrobot.RobotJointState",
         lichtblickPanelTitle: "Robot Joint States",
@@ -173,7 +173,7 @@ export const defaultLayout: LayoutData =
           },
           {
             title: "Robot Joint States",
-            layout: "RawMessages!robot",
+            layout: "RobotJointStates!robot",
           },
         ],
       },

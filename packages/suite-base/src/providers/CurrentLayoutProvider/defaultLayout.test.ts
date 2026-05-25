@@ -21,7 +21,8 @@ describe("defaultLayout", () => {
       expect.arrayContaining([
         expect.stringMatching(/^3D!/),
         expect.stringMatching(/^Image!/),
-        expect.stringMatching(/^RawMessages!/),
+        expect.stringMatching(/^SmplxParameters!/),
+        expect.stringMatching(/^RobotJointStates!/),
         expect.stringMatching(/^Tab!/),
         expect.stringMatching(/^MvpCoverage!/),
       ]),
@@ -61,7 +62,7 @@ describe("defaultLayout", () => {
       topicPath: "/human/smplx/parameters",
       expectedSchemaName: "genrobot.SmplxParameters",
     });
-    expect(defaultLayout.configById["RawMessages!robot"]).toMatchObject({
+    expect(defaultLayout.configById["RobotJointStates!robot"]).toMatchObject({
       topicPath: "/robot/dexhand/joint_states",
       expectedSchemaName: "genrobot.RobotJointState",
     });
@@ -69,7 +70,7 @@ describe("defaultLayout", () => {
       activeTabIdx: 0,
       tabs: [
         { title: "SMPL-X Parameters", layout: "SmplxParameters!smplx" },
-        { title: "Robot Joint States", layout: "RawMessages!robot" },
+        { title: "Robot Joint States", layout: "RobotJointStates!robot" },
       ],
     });
   });
