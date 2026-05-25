@@ -22,7 +22,7 @@ export const defaultLayout: LayoutData =
   staticDefaultLayout ??
   ({
     configById: {
-      "3D!18i6zy7": {
+      "3D!human": {
         followTf: "base_link",
         cameraState: {
           distance: 6,
@@ -52,12 +52,84 @@ export const defaultLayout: LayoutData =
           "/human/mano/right/mesh": {
             visible: true,
           },
+        },
+        layers: {
+          "845139cb-26bc-40b3-8161-8ab60af4baf5": {
+            visible: true,
+            frameLocked: true,
+            label: "Grid",
+            instanceId: "845139cb-26bc-40b3-8161-8ab60af4baf5",
+            layerId: "foxglove.Grid",
+            size: 10,
+            divisions: 10,
+            lineWidth: 1,
+            color: "#248eff",
+            position: [0, 0, 0],
+            rotation: [0, 0, 0],
+            order: 1,
+          },
+        },
+      },
+      "3D!object": {
+        followTf: "base_link",
+        cameraState: {
+          distance: 4,
+          perspective: true,
+          phi: 45,
+          target: [0, 0, 0],
+          targetOffset: [0, 1, 0],
+          targetOrientation: [0, 0, 0, 1],
+          thetaOffset: 15,
+          fovy: 45,
+          near: 0.01,
+          far: 5000,
+        },
+        scene: {
+          syncCamera: true,
+        },
+        topics: {
           "/object/main/pose": {
             visible: true,
           },
           "/object/main/mesh": {
             visible: true,
           },
+        },
+        layers: {
+          "845139cb-26bc-40b3-8161-8ab60af4baf5": {
+            visible: true,
+            frameLocked: true,
+            label: "Grid",
+            instanceId: "845139cb-26bc-40b3-8161-8ab60af4baf5",
+            layerId: "foxglove.Grid",
+            size: 10,
+            divisions: 10,
+            lineWidth: 1,
+            color: "#248eff",
+            position: [0, 0, 0],
+            rotation: [0, 0, 0],
+            order: 1,
+          },
+        },
+      },
+      "3D!robot": {
+        followTf: "base_link",
+        cameraState: {
+          distance: 5,
+          perspective: true,
+          phi: 55,
+          target: [0, 0, 0],
+          targetOffset: [0, 1, 0],
+          targetOrientation: [0, 0, 0, 1],
+          thetaOffset: -25,
+          fovy: 45,
+          near: 0.01,
+          far: 5000,
+        },
+        scene: {
+          syncCamera: true,
+        },
+        topics: {
           "/robot/dexhand/mesh": {
             visible: true,
           },
@@ -98,10 +170,20 @@ export const defaultLayout: LayoutData =
     playbackConfig: { ...defaultPlaybackConfig },
     layout: {
       first: {
-        first: "3D!18i6zy7",
+        first: {
+          first: "3D!human",
+          second: {
+            first: "3D!object",
+            second: "3D!robot",
+            direction: "row",
+            splitPercentage: 50,
+          },
+          direction: "row",
+          splitPercentage: 40,
+        },
         second: "Image!3mnp456",
         direction: "row",
-        splitPercentage: 62,
+        splitPercentage: 72,
       },
       second: {
         first: "MvpCoverage!mvpdemo",
