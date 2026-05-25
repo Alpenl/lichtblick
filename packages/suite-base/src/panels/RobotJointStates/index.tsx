@@ -102,9 +102,13 @@ type JointArrayIssue = {
   details: string;
 };
 
-function getTopicHealthMessage(topicHealthIssue: { status: string; message: string }): string {
+function getTopicHealthMessage(
+  topicHealthIssue: { status: string; message: string },
+  expectedSchemaName?: string,
+): string {
   if (topicHealthIssue.status !== "empty") {
-    return topicHealthIssue.message;
+    const expectedTarget = expectedSchemaName ?? "the expected joint-state schema";
+    return `${topicHealthIssue.message}\nRobot joint inspection stays blocked until this topic resolves to ${expectedTarget}.`;
   }
 
   return `${topicHealthIssue.message}\nRobot joint inspection stays blank until this topic publishes joint arrays.`;
@@ -363,7 +367,7 @@ function RobotJointStatesPanel({
     return (
       <>
         <PanelToolbar />
-        <EmptyState>{getTopicHealthMessage(topicHealthIssue)}</EmptyState>
+        <EmptyState>{getTopicHealthMessage(topicHealthIssue, expectedSchemaName)}</EmptyState>
       </>
     );
   }

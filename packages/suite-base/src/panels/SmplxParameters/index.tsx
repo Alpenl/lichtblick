@@ -131,9 +131,13 @@ type VectorSizeIssue = {
   details: string;
 };
 
-function getTopicHealthMessage(topicHealthIssue: { status: string; message: string }): string {
+function getTopicHealthMessage(
+  topicHealthIssue: { status: string; message: string },
+  expectedSchemaName?: string,
+): string {
   if (topicHealthIssue.status !== "empty") {
-    return topicHealthIssue.message;
+    const expectedTarget = expectedSchemaName ?? "the expected SMPL-X parameter schema";
+    return `${topicHealthIssue.message}\nSMPL-X parameter inspection stays blocked until this topic resolves to ${expectedTarget}.`;
   }
 
   return `${topicHealthIssue.message}\nSMPL-X parameter inspection stays blank until this topic publishes parameter vectors.`;
@@ -345,7 +349,7 @@ function SmplxParametersPanel(_props: SmplxParametersPanelProps): React.JSX.Elem
     return (
       <>
         <PanelToolbar />
-        <EmptyState>{getTopicHealthMessage(topicHealthIssue)}</EmptyState>
+        <EmptyState>{getTopicHealthMessage(topicHealthIssue, expectedSchemaName)}</EmptyState>
       </>
     );
   }

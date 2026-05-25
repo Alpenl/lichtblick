@@ -150,11 +150,14 @@ describe("RobotJointStatesPanel", () => {
       ]),
     });
 
-    expect(
-      await screen.findByText(
+    const emptyState = await screen.findByText((content) =>
+      content.includes(
         "Configured topic /robot/dexhand/joint_states uses schema foxglove.SceneUpdate, expected genrobot.RobotJointState.",
       ),
-    ).toBeInTheDocument();
+    );
+    expect(emptyState).toHaveTextContent(
+      "Robot joint inspection stays blocked until this topic resolves to genrobot.RobotJointState.",
+    );
   });
 
   it("shows an empty-topic state with inspection impact guidance when the robot joint topic has no messages", async () => {

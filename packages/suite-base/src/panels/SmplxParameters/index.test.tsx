@@ -149,11 +149,14 @@ describe("SmplxParametersPanel", () => {
       ]),
     });
 
-    expect(
-      await screen.findByText(
+    const emptyState = await screen.findByText((content) =>
+      content.includes(
         "Configured topic /human/smplx/parameters uses schema foxglove.SceneUpdate, expected genrobot.SmplxParameters.",
       ),
-    ).toBeInTheDocument();
+    );
+    expect(emptyState).toHaveTextContent(
+      "SMPL-X parameter inspection stays blocked until this topic resolves to genrobot.SmplxParameters.",
+    );
   });
 
   it("shows an empty-topic state with inspection impact guidance when the SMPL-X topic has no messages", async () => {

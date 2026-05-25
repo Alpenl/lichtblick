@@ -150,11 +150,14 @@ describe("SmplxKeypointsPanel", () => {
       ]),
     });
 
-    expect(
-      await screen.findByText(
+    const emptyState = await screen.findByText((content) =>
+      content.includes(
         "Configured topic /human/smplx/keypoints uses schema foxglove.PoseInFrame, expected foxglove.PosesInFrame.",
       ),
-    ).toBeInTheDocument();
+    );
+    expect(emptyState).toHaveTextContent(
+      "Keypoint overlays stay blocked until this topic resolves to foxglove.PosesInFrame.",
+    );
   });
 
   it("shows an empty-topic state with overlay impact guidance when the keypoint topic has no messages", async () => {
