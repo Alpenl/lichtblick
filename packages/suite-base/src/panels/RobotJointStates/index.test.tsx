@@ -110,6 +110,15 @@ describe("RobotJointStatesPanel", () => {
     expect(screen.getAllByText("4 values").length).toBeGreaterThanOrEqual(3);
     expect(screen.getByText("mode")).toBeInTheDocument();
     expect(screen.getByText("tracking")).toBeInTheDocument();
+    expect(screen.getByText("Joint preview")).toBeInTheDocument();
+    expect(screen.getByText("Position")).toBeInTheDocument();
+    expect(screen.getByText("Velocity")).toBeInTheDocument();
+    expect(screen.getByText("Effort")).toBeInTheDocument();
+    expect(screen.getByText("thumb_abd")).toBeInTheDocument();
+    expect(screen.getByText("thumb_mcp")).toBeInTheDocument();
+    expect(screen.getAllByText("0.100").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("1.500").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("0.010").length).toBeGreaterThan(0);
 
     await user.click(screen.getByRole("button", { name: "Open raw payload" }));
 
@@ -154,5 +163,29 @@ describe("RobotJointStatesPanel", () => {
     });
 
     expect(await screen.findByText("Waiting for next robot joint state message…")).toBeInTheDocument();
+  });
+
+  it("surfaces a warning when joint arrays are misaligned", async () => {
+    renderPanel({
+      messages: [
+        {
+          topic: "/robot/dexhand/joint_states",
+          schemaName: "genrobot.RobotJointState",
+          receiveTime: { sec: 12, nsec: 345000000 },
+          sizeInBytes: 128,
+          message: {
+            joint_names: ["thumb_abd", "thumb_mcp"],
+            positions: [0.1],
+            velocities: [1.5, 1.2],
+          },
+        },
+      ],
+      topicStats: new Map([["/robot/dexhand/joint_states", { numMessages: 1 }]]),
+    });
+
+    expect(await screen.findByText("Joint arrays are misaligned.")).toBeInTheDocument();
+    expect(
+      screen.getByText("joint_names=2, positions=1, velocities=2"),
+    ).toBeInTheDocument();
   });
 });

@@ -34,6 +34,9 @@ const PRIORITY_FIELDS = ["positions", "velocities", "efforts", "joint_names", "m
 
 const JOINT_NAME_KEYS = ["joint_names", "jointNames", "names"] as const;
 const POSITION_KEYS = ["positions", "position", "joint_positions", "jointPositions"] as const;
+const VELOCITY_KEYS = ["velocities", "velocity", "joint_velocities", "jointVelocities"] as const;
+const EFFORT_KEYS = ["efforts", "effort", "joint_efforts", "jointEfforts"] as const;
+const JOINT_PREVIEW_LIMIT = 5;
 
 const useStyles = makeStyles()((theme) => ({
   body: {
@@ -50,6 +53,21 @@ const useStyles = makeStyles()((theme) => ({
     gridTemplateColumns: "minmax(0, 160px) minmax(0, 1fr)",
     gap: theme.spacing(1.5),
     alignItems: "start",
+  },
+  previewHeader: {
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1.3fr) repeat(3, minmax(0, 1fr))",
+    gap: theme.spacing(1),
+    alignItems: "center",
+  },
+  previewRow: {
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1.3fr) repeat(3, minmax(0, 1fr))",
+    gap: theme.spacing(1),
+    alignItems: "center",
+    paddingTop: theme.spacing(0.5),
+    paddingBottom: theme.spacing(0.5),
+    borderTop: `1px solid ${theme.palette.divider}`,
   },
 }));
 
@@ -71,6 +89,19 @@ type SummaryEntry = {
   preview?: string;
 };
 
+type JointPreviewRow = {
+  key: string;
+  label: string;
+  position?: string;
+  velocity?: string;
+  effort?: string;
+};
+
+type JointArrayIssue = {
+  summary: string;
+  details: string;
+};
+
 function selectTopicStats(ctx: MessagePipelineContext) {
   return ctx.playerState.activeData?.topicStats ?? EMPTY_TOPIC_STATS;
 }
@@ -87,6 +118,26 @@ function getArrayField(message: Record<string, unknown>, keys: readonly string[]
     }
   }
   return undefined;
+}
+
+function getStringArrayField(
+  message: Record<string, unknown>,
+  keys: readonly string[],
+): string[] | undefined {
+  const value = getArrayField(message, keys);
+  return value && value.every((item) => typeof item === "string") ? value : undefined;
+}
+
+function getNumericArrayField(
+  message: Record<string, unknown>,
+  keys: readonly string[],
+): number[] | undefined {
+  const value = getArrayField(message, keys);
+  return value && value.every(isFiniteNumber) ? value : undefined;
+}
+
+function formatNumericValue(value: number | undefined): string | undefined {
+  return value != undefined ? value.toFixed(3) : undefined;
 }
 
 function summarizeValue(key: string, value: unknown): SummaryEntry | undefined {
@@ -147,8 +198,8 @@ function summarizeValue(key: string, value: unknown): SummaryEntry | undefined {
 
 function summarizeMessage(message: Record<string, unknown>): SummaryEntry[] {
   const summaryEntries: SummaryEntry[] = [];
-  const jointNames = getArrayField(message, JOINT_NAME_KEYS);
-  const positions = getArrayField(message, POSITION_KEYS);
+  const jointNames = getStringArrayField(message, JOINT_NAME_KEYS);
+  const positions = getNumericArrayField(message, POSITION_KEYS);
   const jointCount = jointNames?.length ?? positions?.length;
 
   if (jointCount != undefined) {
@@ -181,6 +232,50 @@ function summarizeMessage(message: Record<string, unknown>): SummaryEntry[] {
   }
 
   return summaryEntries;
+}
+
+function buildJointPreview(message: Record<string, unknown>): {
+  rows: JointPreviewRow[];
+  issue?: JointArrayIssue;
+} {
+  const jointNames = getStringArrayField(message, JOINT_NAME_KEYS);
+  const positions = getNumericArrayField(message, POSITION_KEYS);
+  const velocities = getNumericArrayField(message, VELOCITY_KEYS);
+  const efforts = getNumericArrayField(message, EFFORT_KEYS);
+
+  const availableLengths = [
+    jointNames ? (["joint_names", jointNames.length] as const) : undefined,
+    positions ? (["positions", positions.length] as const) : undefined,
+    velocities ? (["velocities", velocities.length] as const) : undefined,
+    efforts ? (["efforts", efforts.length] as const) : undefined,
+  ].filter((entry): entry is readonly [string, number] => entry != undefined);
+
+  const jointCount =
+    availableLengths.length > 0 ? Math.max(...availableLengths.map(([, length]) => length)) : 0;
+  const rows: JointPreviewRow[] = [];
+
+  for (let index = 0; index < Math.min(jointCount, JOINT_PREVIEW_LIMIT); index++) {
+    rows.push({
+      key: `${index}`,
+      label: jointNames?.[index] ?? `#${index}`,
+      position: formatNumericValue(positions?.[index]),
+      velocity: formatNumericValue(velocities?.[index]),
+      effort: formatNumericValue(efforts?.[index]),
+    });
+  }
+
+  const uniqueLengths = new Set(availableLengths.map(([, length]) => length));
+  const issue =
+    uniqueLengths.size > 1
+      ? {
+          summary: "Joint arrays are misaligned.",
+          details: availableLengths
+            .map(([label, length]) => `${label}=${length}`)
+            .join(", "),
+        }
+      : undefined;
+
+  return { rows, issue };
 }
 
 function RobotJointStatesPanel({
@@ -221,6 +316,13 @@ function RobotJointStatesPanel({
       return [];
     }
     return summarizeMessage(payload as Record<string, unknown>);
+  }, [latestMessage]);
+  const jointPreview = useMemo(() => {
+    const payload = latestMessage?.message;
+    if (payload == undefined || typeof payload !== "object" || Array.isArray(payload)) {
+      return { rows: [] };
+    }
+    return buildJointPreview(payload as Record<string, unknown>);
   }, [latestMessage]);
 
   const openRawPayload = useCallback(() => {
@@ -299,6 +401,48 @@ function RobotJointStatesPanel({
             </div>
           ))}
         </Stack>
+
+        {(jointPreview.issue || jointPreview.rows.length > 0) && (
+          <Stack className={classes.card} gap={1}>
+            <Typography variant="subtitle2">Joint preview</Typography>
+            {jointPreview.issue ? (
+              <Stack gap={0.25}>
+                <Typography variant="body2" color="warning.main">
+                  {jointPreview.issue.summary}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {jointPreview.issue.details}
+                </Typography>
+              </Stack>
+            ) : undefined}
+            {jointPreview.rows.length > 0 ? (
+              <>
+                <div className={classes.previewHeader}>
+                  <Typography variant="caption" color="text.secondary">
+                    Joint
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    Position
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    Velocity
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    Effort
+                  </Typography>
+                </div>
+                {jointPreview.rows.map((row) => (
+                  <div key={row.key} className={classes.previewRow}>
+                    <Typography variant="body2">{row.label}</Typography>
+                    <Typography variant="body2">{row.position ?? "-"}</Typography>
+                    <Typography variant="body2">{row.velocity ?? "-"}</Typography>
+                    <Typography variant="body2">{row.effort ?? "-"}</Typography>
+                  </div>
+                ))}
+              </>
+            ) : undefined}
+          </Stack>
+        )}
       </Stack>
     </>
   );
