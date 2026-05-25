@@ -34,6 +34,7 @@ import {
   getValueString,
   isSingleElemArray,
 } from "@lichtblick/suite-base/panels/RawMessagesCommon/utils";
+import { getTopicHealthMessage } from "@lichtblick/suite-base/panels/RawMessagesCommon/topicHealthMessage";
 import { VirtualizedTree } from "@lichtblick/suite-base/panels/RawMessagesVirtual/VirtualizedTree";
 
 const RawMessagesVirtual = (props: PropsRawMessagesVirtual): React.JSX.Element => {
@@ -176,7 +177,9 @@ const RawMessagesVirtual = (props: PropsRawMessagesVirtual): React.JSX.Element =
     }
 
     if (topicHealthIssue) {
-      return <EmptyState>{topicHealthIssue.message}</EmptyState>;
+      return (
+        <EmptyState>{getTopicHealthMessage(topicHealthIssue, config.expectedSchemaName)}</EmptyState>
+      );
     }
 
     if (!baseItem) {

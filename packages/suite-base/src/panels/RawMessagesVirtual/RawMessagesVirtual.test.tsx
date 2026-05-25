@@ -161,6 +161,70 @@ describe("Given RawMessagesVirtual", () => {
     });
   });
 
+  describe("When topic health blocks raw payload inspection", () => {
+    it("Then displays empty-topic guidance instead of the waiting state", () => {
+      // Given
+      mockUseSharedRawMessagesLogic.mockReturnValue(
+        createMockSharedLogic({
+          topicHealthIssue: {
+            status: "empty",
+            topicName: "/robot/dexhand/joint_states",
+            message: "Topic /robot/dexhand/joint_states has no messages.",
+          },
+        }),
+      );
+
+      const config: Partial<RawMessagesPanelConfig> = {
+        topicPath: "/robot/dexhand/joint_states",
+      };
+
+      // When
+      renderComponent(config);
+
+      // Then
+      const emptyState = screen.getByText((content) =>
+        content.includes("Topic /robot/dexhand/joint_states has no messages."),
+      );
+      expect(emptyState).toHaveTextContent(
+        "Raw payload inspection stays blank until this topic publishes messages.",
+      );
+      expect(screen.queryByText("Waiting for next message…")).not.toBeInTheDocument();
+    });
+
+    it("Then displays schema-mismatch guidance for configured MVP topics", () => {
+      // Given
+      mockUseSharedRawMessagesLogic.mockReturnValue(
+        createMockSharedLogic({
+          topicHealthIssue: {
+            status: "schema-mismatch",
+            topicName: "/human/smplx/parameters",
+            message:
+              "Configured topic /human/smplx/parameters uses schema foxglove.SceneUpdate, expected genrobot.SmplxParameters.",
+          },
+        }),
+      );
+
+      const config: Partial<RawMessagesPanelConfig> = {
+        topicPath: "/human/smplx/parameters",
+        expectedSchemaName: "genrobot.SmplxParameters",
+      };
+
+      // When
+      renderComponent(config);
+
+      // Then
+      const emptyState = screen.getByText((content) =>
+        content.includes(
+          "Configured topic /human/smplx/parameters uses schema foxglove.SceneUpdate, expected genrobot.SmplxParameters.",
+        ),
+      );
+      expect(emptyState).toHaveTextContent(
+        "Raw payload inspection stays blocked until this topic resolves to genrobot.SmplxParameters.",
+      );
+      expect(screen.queryByText("Waiting for next message…")).not.toBeInTheDocument();
+    });
+  });
+
   describe("When diff is enabled", () => {
     it("Then displays diff waiting message when base and diff items not available", () => {
       // Given

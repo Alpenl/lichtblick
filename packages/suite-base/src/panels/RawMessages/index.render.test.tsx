@@ -122,9 +122,12 @@ describe("RawMessages", () => {
       },
     });
 
-    expect(
-      screen.getByText("Configured topic /human/smplx/parameters does not exist."),
-    ).toBeInTheDocument();
+    const emptyState = screen.getByText((content) =>
+      content.includes("Configured topic /human/smplx/parameters does not exist."),
+    );
+    expect(emptyState).toHaveTextContent(
+      "Raw payload inspection stays blocked until this topic becomes available.",
+    );
     expect(screen.queryByText("Waiting for next message…")).not.toBeInTheDocument();
   });
 
@@ -142,9 +145,12 @@ describe("RawMessages", () => {
       },
     });
 
-    expect(
-      screen.getByText("Topic /robot/dexhand/joint_states has no messages."),
-    ).toBeInTheDocument();
+    const emptyState = screen.getByText((content) =>
+      content.includes("Topic /robot/dexhand/joint_states has no messages."),
+    );
+    expect(emptyState).toHaveTextContent(
+      "Raw payload inspection stays blank until this topic publishes messages.",
+    );
     expect(screen.queryByText("Waiting for next message…")).not.toBeInTheDocument();
   });
 
@@ -163,11 +169,14 @@ describe("RawMessages", () => {
       },
     });
 
-    expect(
-      screen.getByText(
+    const emptyState = screen.getByText((content) =>
+      content.includes(
         "Configured topic /human/smplx/parameters uses unsupported schema genrobot.SmplxParameters.",
       ),
-    ).toBeInTheDocument();
+    );
+    expect(emptyState).toHaveTextContent(
+      "Raw payload inspection stays blocked until this topic resolves to a supported schema.",
+    );
     expect(screen.queryByText("Waiting for next message…")).not.toBeInTheDocument();
   });
 
@@ -187,11 +196,14 @@ describe("RawMessages", () => {
       },
     });
 
-    expect(
-      screen.getByText(
+    const emptyState = screen.getByText((content) =>
+      content.includes(
         "Configured topic /human/smplx/parameters uses schema foxglove.SceneUpdate, expected genrobot.SmplxParameters.",
       ),
-    ).toBeInTheDocument();
+    );
+    expect(emptyState).toHaveTextContent(
+      "Raw payload inspection stays blocked until this topic resolves to genrobot.SmplxParameters.",
+    );
     expect(screen.queryByText("Waiting for next message…")).not.toBeInTheDocument();
   });
 });

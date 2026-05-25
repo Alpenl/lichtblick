@@ -25,6 +25,7 @@ import getDiff, {
   diffLabelsByLabelText,
 } from "@lichtblick/suite-base/panels/RawMessagesCommon/getDiff";
 import { useStylesRawMessages } from "@lichtblick/suite-base/panels/RawMessagesCommon/index.style";
+import { getTopicHealthMessage } from "@lichtblick/suite-base/panels/RawMessagesCommon/topicHealthMessage";
 import {
   diffLabels,
   DiffObject,
@@ -129,7 +130,9 @@ function RawMessages(props: PropsRawMessages) {
     }
 
     if (topicHealthIssue) {
-      return <EmptyState>{topicHealthIssue.message}</EmptyState>;
+      return (
+        <EmptyState>{getTopicHealthMessage(topicHealthIssue, config.expectedSchemaName)}</EmptyState>
+      );
     }
 
     if (!baseItem) {
