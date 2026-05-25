@@ -164,6 +164,7 @@ export const defaultLayout: LayoutData =
         expectedSchemaName: "genrobot.RobotJointState",
         lichtblickPanelTitle: "Robot Joint States",
       },
+      "PlaybackPerformance!baseline": {},
       "Tab!inspection": {
         activeTabIdx: 0,
         tabs: [
@@ -174,6 +175,10 @@ export const defaultLayout: LayoutData =
           {
             title: "Robot Joint States",
             layout: "RobotJointStates!robot",
+          },
+          {
+            title: "Playback Performance",
+            layout: "PlaybackPerformance!baseline",
           },
         ],
       },
