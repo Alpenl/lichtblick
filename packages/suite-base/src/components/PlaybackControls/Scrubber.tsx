@@ -72,13 +72,22 @@ const useStyles = makeStyles()((theme) => ({
     position: "absolute",
   },
   cueTick: {
+    appearance: "none",
     backgroundColor: theme.palette.info.main,
+    border: 0,
     borderRadius: 1,
+    cursor: "pointer",
     height: 12,
+    padding: 0,
+    pointerEvents: "auto",
     position: "absolute",
     top: 10,
     transform: "translate(-50%, 0)",
     width: 2,
+    "&:focus-visible": {
+      outline: `2px solid ${theme.palette.info.light}`,
+      outlineOffset: 2,
+    },
   },
   cueWindow: {
     backgroundColor: alpha(theme.palette.info.main, 0.24),
@@ -130,6 +139,17 @@ export default function Scrubber(props: Props): React.JSX.Element {
   const latestStartTime = useLatest(startTime);
   const latestEndTime = useLatest(endTime);
 
+  const seekToTime = useCallback(
+    (timeToSeek: Time) => {
+      onSeek(timeToSeek);
+      BroadcastManager.getInstance().postMessage({
+        type: "seek",
+        time: timeToSeek,
+      });
+    },
+    [onSeek],
+  );
+
   const onChange = useCallback(
     (fraction: number) => {
       if (!latestStartTime.current || !latestEndTime.current) {
@@ -139,13 +159,9 @@ export default function Scrubber(props: Props): React.JSX.Element {
         latestStartTime.current,
         fromSec(fraction * toSec(subtractTimes(latestEndTime.current, latestStartTime.current))),
       );
-      onSeek(timeToSeek);
-      BroadcastManager.getInstance().postMessage({
-        type: "seek",
-        time: timeToSeek,
-      });
+      seekToTime(timeToSeek);
     },
-    [onSeek, latestEndTime, latestStartTime],
+    [latestEndTime, latestStartTime, seekToTime],
   );
 
   const onHoverOver = useCallback(
@@ -339,11 +355,16 @@ export default function Scrubber(props: Props): React.JSX.Element {
             />
           ) : undefined}
           {demoCueMarkers.map((cue) => (
-            <div
+            <button
               key={cue.key}
+              type="button"
               className={classes.cueTick}
               data-testid={`mvp-demo-cue-${cue.key}`}
               style={{ left: `${cue.fraction * 100}%` }}
+              aria-label={`Jump to ${cue.label.toLowerCase()}`}
+              onClick={() => {
+                seekToTime(cue.time);
+              }}
               title={cue.label}
             />
           ))}

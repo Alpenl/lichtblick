@@ -4,15 +4,19 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import "@testing-library/jest-dom";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useEffect } from "react";
 
 import { Time } from "@lichtblick/rostime";
 import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
 import { useCurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
 import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
+import BroadcastManager from "@lichtblick/suite-base/util/broadcast/BroadcastManager";
+import MockBroadcastChannel from "@lichtblick/suite-base/util/broadcast/MockBroadcastChannel";
 
 import Scrubber from "./Scrubber";
+
+(global as any).BroadcastChannel = MockBroadcastChannel;
 
 jest.mock("@lichtblick/suite-base/context/TimelineInteractionStateContext", () => ({
   useClearHoverValue: () => jest.fn(),
@@ -63,6 +67,11 @@ function checkpoint(key: string, label: string, time: Time) {
 }
 
 describe("Scrubber", () => {
+  afterEach(() => {
+    BroadcastManager.getInstance().close();
+    BroadcastManager.setShouldSync({ shouldSync: false });
+  });
+
   it("renders the MVP recommended playback window within the active playback range", async () => {
     render(
       <MockCurrentLayoutProvider>
@@ -204,6 +213,47 @@ describe("Scrubber", () => {
     expect(screen.getByTestId("mvp-demo-cue-start")).toHaveStyle({ left: "0%" });
     expect(screen.getByTestId("mvp-demo-cue-midpoint")).toHaveStyle({ left: "50%" });
     expect(screen.getByTestId("mvp-demo-cue-end")).toHaveStyle({ left: "100%" });
+  });
+
+  it("lets users jump directly to a cue marker from the playback scrubber", async () => {
+    const onSeek = jest.fn();
+    const broadcastSpy = jest.spyOn(BroadcastManager.getInstance(), "postMessage");
+
+    render(
+      <MockCurrentLayoutProvider>
+        <SeedMvpCueState
+          sharedState={{
+            demoCues: {
+              checkpoints: [
+                checkpoint("start", "Segment start", { sec: 10, nsec: 0 }),
+                checkpoint("midpoint", "Segment midpoint", { sec: 15, nsec: 0 }),
+              ],
+            },
+          }}
+        />
+        <MockMessagePipelineProvider
+          activeData={{
+            startTime: { sec: 10, nsec: 0 },
+            currentTime: { sec: 12, nsec: 0 },
+            endTime: { sec: 20, nsec: 0 },
+          }}
+        >
+          <Scrubber onSeek={onSeek} />
+        </MockMessagePipelineProvider>
+      </MockCurrentLayoutProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("mvp-demo-cue-midpoint")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId("mvp-demo-cue-midpoint"));
+
+    expect(onSeek).toHaveBeenCalledWith({ sec: 15, nsec: 0 });
+    expect(broadcastSpy).toHaveBeenCalledWith({
+      type: "seek",
+      time: { sec: 15, nsec: 0 },
+    });
   });
 
   it("hides MVP cue markers that fall outside the active playback window", async () => {
