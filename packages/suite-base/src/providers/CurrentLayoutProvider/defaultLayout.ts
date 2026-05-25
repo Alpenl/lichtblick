@@ -164,6 +164,11 @@ export const defaultLayout: LayoutData =
         expectedSchemaName: "foxglove.PoseInFrame",
         lichtblickPanelTitle: "Object Pose",
       },
+      "ObjectMesh!mesh": {
+        topicPath: "/object/main/mesh",
+        expectedSchemaName: "foxglove.SceneUpdate",
+        lichtblickPanelTitle: "Object Mesh",
+      },
       "RobotJointStates!robot": {
         topicPath: "/robot/dexhand/joint_states",
         expectedSchemaName: "genrobot.RobotJointState",
@@ -185,6 +190,10 @@ export const defaultLayout: LayoutData =
           {
             title: "Object Pose",
             layout: "ObjectPose!object",
+          },
+          {
+            title: "Object Mesh",
+            layout: "ObjectMesh!mesh",
           },
           {
             title: "Robot Joint States",

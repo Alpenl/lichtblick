@@ -23,6 +23,7 @@ describe("defaultLayout", () => {
         expect.stringMatching(/^Image!/),
         expect.stringMatching(/^SmplxParameters!/),
         expect.stringMatching(/^ObjectPose!/),
+        expect.stringMatching(/^ObjectMesh!/),
         expect.stringMatching(/^RobotJointStates!/),
         expect.stringMatching(/^EndEffectorPose!/),
         expect.stringMatching(/^PlaybackPerformance!/),
@@ -69,6 +70,10 @@ describe("defaultLayout", () => {
       topicPath: "/object/main/pose",
       expectedSchemaName: "foxglove.PoseInFrame",
     });
+    expect(defaultLayout.configById["ObjectMesh!mesh"]).toMatchObject({
+      topicPath: "/object/main/mesh",
+      expectedSchemaName: "foxglove.SceneUpdate",
+    });
     expect(defaultLayout.configById["RobotJointStates!robot"]).toMatchObject({
       topicPath: "/robot/dexhand/joint_states",
       expectedSchemaName: "genrobot.RobotJointState",
@@ -83,6 +88,7 @@ describe("defaultLayout", () => {
       tabs: [
         { title: "SMPL-X Parameters", layout: "SmplxParameters!smplx" },
         { title: "Object Pose", layout: "ObjectPose!object" },
+        { title: "Object Mesh", layout: "ObjectMesh!mesh" },
         { title: "Robot Joint States", layout: "RobotJointStates!robot" },
         { title: "End-Effector Pose", layout: "EndEffectorPose!eef" },
         { title: "Playback Performance", layout: "PlaybackPerformance!baseline" },

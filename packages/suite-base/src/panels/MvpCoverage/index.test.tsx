@@ -148,6 +148,7 @@ describe("MvpCoveragePanel", () => {
     expect(screen.getByText("Blocked demo surfaces")).toBeInTheDocument();
     expect(screen.getByText(/Comparison \/ Human/)).toBeInTheDocument();
     expect(screen.getByText(/Inspection \/ Object Pose/)).toBeInTheDocument();
+    expect(screen.getByText(/Inspection \/ Object Mesh/)).toBeInTheDocument();
     expect(screen.getByText(/Inspection \/ Robot Joint States/)).toBeInTheDocument();
     expect(screen.getByText(/Inspection \/ End-Effector Pose/)).toBeInTheDocument();
   });

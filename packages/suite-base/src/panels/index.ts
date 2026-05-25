@@ -114,6 +114,13 @@ export const getBuiltin: (t: TFunction<"panels">) => PanelInfo[] = (t) => [
     module: async () => await import("./ObjectPose"),
   },
   {
+    title: "Object Mesh",
+    type: "ObjectMesh",
+    description: "Summarize the latest object mesh scene update and surface inspection health issues.",
+    thumbnail: parametersThumbnail,
+    module: async () => await import("./ObjectMesh"),
+  },
+  {
     title: t("parameters"),
     type: "Parameters",
     description: t("parametersDescription"),
