@@ -300,6 +300,17 @@ export default function PlaybackControls({
     },
     [seekToTime],
   );
+  const playToNextDemoCue = useCallback(() => {
+    if (!playUntil || !nextDemoCue) {
+      return;
+    }
+
+    playUntil(nextDemoCue.time);
+    BroadcastManager.getInstance().postMessage({
+      type: "playUntil",
+      time: nextDemoCue.time,
+    });
+  }, [nextDemoCue, playUntil]);
 
   return (
     <>
@@ -401,6 +412,16 @@ export default function PlaybackControls({
                 disabled={disableControls}
               >
                 Jump to demo segment
+              </Button>
+            ) : undefined}
+            {playUntil && demoCheckpoints.length > 0 ? (
+              <Button
+                size="small"
+                variant="outlined"
+                onClick={playToNextDemoCue}
+                disabled={disableControls || !nextDemoCue}
+              >
+                Play to next demo cue
               </Button>
             ) : undefined}
             {demoCheckpoints.length > 0 ? (
