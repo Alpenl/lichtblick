@@ -57,7 +57,7 @@ describe("defaultLayout", () => {
   });
 
   it("preconfigures human and robot parameter inspection tabs", () => {
-    expect(defaultLayout.configById["RawMessages!smplx"]).toMatchObject({
+    expect(defaultLayout.configById["SmplxParameters!smplx"]).toMatchObject({
       topicPath: "/human/smplx/parameters",
       expectedSchemaName: "genrobot.SmplxParameters",
     });
@@ -68,7 +68,7 @@ describe("defaultLayout", () => {
     expect(defaultLayout.configById["Tab!inspection"]).toMatchObject({
       activeTabIdx: 0,
       tabs: [
-        { title: "SMPL-X Parameters", layout: "RawMessages!smplx" },
+        { title: "SMPL-X Parameters", layout: "SmplxParameters!smplx" },
         { title: "Robot Joint States", layout: "RawMessages!robot" },
       ],
     });

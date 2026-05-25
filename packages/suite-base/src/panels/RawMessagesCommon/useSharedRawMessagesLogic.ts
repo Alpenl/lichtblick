@@ -15,6 +15,7 @@ import { usePanelContext } from "@lichtblick/suite-base/components/PanelContext"
 import { Topic, TopicStats } from "@lichtblick/suite-base/players/types";
 
 import { PATH_NAME_AGGREGATOR, PREV_MSG_METHOD } from "./constants";
+import { getTopicHealthIssue } from "./topicHealth";
 import { NodeState } from "./types";
 import type {
   UseSharedRawMessagesLogicProps,
@@ -73,43 +74,16 @@ export function useSharedRawMessagesLogic<T extends SharedConfig>({
   );
 
   const topicHealthIssue = useMemo(() => {
-    const topicName = topicRosPath?.topicName;
-    if (!topicName || topicPath.length === 0) {
+    if (topicPath.length === 0) {
       return undefined;
     }
-    if (!topic) {
-      return {
-        status: "missing" as const,
-        topicName,
-        message: `Configured topic ${topicName} does not exist.`,
-      };
-    }
-
-    if (expectedSchemaName != undefined && topic.schemaName !== expectedSchemaName) {
-      return {
-        status: "schema-mismatch" as const,
-        topicName: topic.name,
-        message: `Configured topic ${topic.name} uses schema ${topic.schemaName ?? "unknown"}, expected ${expectedSchemaName}.`,
-      };
-    }
-
-    if (topic.schemaName != undefined && !datatypes.has(topic.schemaName)) {
-      return {
-        status: "unsupported" as const,
-        topicName: topic.name,
-        message: `Configured topic ${topic.name} uses unsupported schema ${topic.schemaName}.`,
-      };
-    }
-
-    if (topicStats.get(topic.name)?.numMessages === 0) {
-      return {
-        status: "empty" as const,
-        topicName: topic.name,
-        message: `Topic ${topic.name} has no messages.`,
-      };
-    }
-
-    return undefined;
+    return getTopicHealthIssue({
+      topicName: topicRosPath?.topicName,
+      topic,
+      expectedSchemaName,
+      datatypes,
+      topicStats,
+    });
   }, [datatypes, expectedSchemaName, topic, topicPath.length, topicRosPath, topicStats]);
 
   const structures = useMemo(() => messagePathStructures(datatypes), [datatypes]);

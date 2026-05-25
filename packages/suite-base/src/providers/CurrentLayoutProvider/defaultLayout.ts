@@ -154,7 +154,7 @@ export const defaultLayout: LayoutData =
           },
         },
       },
-      "RawMessages!smplx": {
+      "SmplxParameters!smplx": {
         topicPath: "/human/smplx/parameters",
         expectedSchemaName: "genrobot.SmplxParameters",
         lichtblickPanelTitle: "SMPL-X Parameters",
@@ -169,7 +169,7 @@ export const defaultLayout: LayoutData =
         tabs: [
           {
             title: "SMPL-X Parameters",
-            layout: "RawMessages!smplx",
+            layout: "SmplxParameters!smplx",
           },
           {
             title: "Robot Joint States",
