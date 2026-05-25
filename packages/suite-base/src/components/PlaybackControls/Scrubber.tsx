@@ -15,6 +15,7 @@ import { v4 as uuidv4 } from "uuid";
 import {
   subtract as subtractTimes,
   add as addTimes,
+  compare,
   toSec,
   fromSec,
   Time,
@@ -25,9 +26,17 @@ import {
 } from "@lichtblick/suite-base/components/MessagePipeline";
 import Stack from "@lichtblick/suite-base/components/Stack";
 import {
+  LayoutState,
+  useCurrentLayoutSelector,
+} from "@lichtblick/suite-base/context/CurrentLayoutContext";
+import {
   useClearHoverValue,
   useSetHoverValue,
 } from "@lichtblick/suite-base/context/TimelineInteractionStateContext";
+import {
+  MVP_COVERAGE_PANEL_TYPE,
+  MvpCoverageSharedState,
+} from "@lichtblick/suite-base/panels/MvpCoverage/sharedState";
 import { PlayerPresence } from "@lichtblick/suite-base/players/types";
 import BroadcastManager from "@lichtblick/suite-base/util/broadcast/BroadcastManager";
 
@@ -56,6 +65,20 @@ const useStyles = makeStyles()((theme) => ({
   trackDisabled: {
     opacity: theme.palette.action.disabledOpacity,
   },
+  cueOverlay: {
+    inset: 0,
+    pointerEvents: "none",
+    position: "absolute",
+  },
+  cueTick: {
+    backgroundColor: theme.palette.info.main,
+    borderRadius: 1,
+    height: 12,
+    position: "absolute",
+    top: 10,
+    transform: "translate(-50%, 0)",
+    width: 2,
+  },
 }));
 
 const selectStartTime = (ctx: MessagePipelineContext) => ctx.playerState.activeData?.startTime;
@@ -64,6 +87,8 @@ const selectEndTime = (ctx: MessagePipelineContext) => ctx.playerState.activeDat
 const selectRanges = (ctx: MessagePipelineContext) =>
   ctx.playerState.progress.fullyLoadedFractionRanges;
 const selectPresence = (ctx: MessagePipelineContext) => ctx.playerState.presence;
+const selectMvpCoverageState = (state: LayoutState) =>
+  state.sharedPanelState?.[MVP_COVERAGE_PANEL_TYPE] as MvpCoverageSharedState | undefined;
 
 type Props = {
   onSeek: (seekTo: Time) => void;
@@ -80,6 +105,7 @@ export default function Scrubber(props: Props): React.JSX.Element {
   const endTime = useMessagePipeline(selectEndTime);
   const presence = useMessagePipeline(selectPresence);
   const ranges = useMessagePipeline(selectRanges);
+  const mvpCoverageState = useCurrentLayoutSelector(selectMvpCoverageState);
 
   const setHoverValue = useSetHoverValue();
 
@@ -157,6 +183,29 @@ export default function Scrubber(props: Props): React.JSX.Element {
       : undefined;
 
   const loading = presence === PlayerPresence.INITIALIZING || presence === PlayerPresence.BUFFERING;
+  const demoCueMarkers = useMemo(() => {
+    if (!startTime || !endTime) {
+      return [];
+    }
+
+    const duration = toSec(subtractTimes(endTime, startTime));
+    if (duration <= 0) {
+      return [];
+    }
+
+    return (mvpCoverageState?.demoCues?.checkpoints ?? []).flatMap((cue) => {
+      if (compare(cue.time, startTime) < 0 || compare(cue.time, endTime) > 0) {
+        return [];
+      }
+
+      return [
+        {
+          ...cue,
+          fraction: toSec(subtractTimes(cue.time, startTime)) / duration,
+        },
+      ];
+    });
+  }, [endTime, mvpCoverageState, startTime]);
 
   const popperRef = React.useRef<Instance>(ReactNull);
 
@@ -231,6 +280,17 @@ export default function Scrubber(props: Props): React.JSX.Element {
             renderSlider={renderSlider}
           />
         </Stack>
+        <div className={classes.cueOverlay}>
+          {demoCueMarkers.map((cue) => (
+            <div
+              key={cue.key}
+              className={classes.cueTick}
+              data-testid={`mvp-demo-cue-${cue.key}`}
+              style={{ left: `${cue.fraction * 100}%` }}
+              title={cue.label}
+            />
+          ))}
+        </div>
         <EventsOverlay />
         <PlaybackBarHoverTicks componentId={hoverComponentId} />
       </Stack>

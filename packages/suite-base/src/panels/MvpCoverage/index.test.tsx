@@ -8,7 +8,12 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
+import {
+  LayoutState,
+  useCurrentLayoutSelector,
+} from "@lichtblick/suite-base/context/CurrentLayoutContext";
 import type { Topic } from "@lichtblick/suite-base/players/types";
+import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
 
 import MvpCoveragePanel from "./index";
 
@@ -51,20 +56,36 @@ const FULL_MVP_TOPIC_STATS = new Map(
   ]),
 );
 
+const selectSharedCueState = (state: LayoutState) => state.sharedPanelState?.MvpCoverage;
+
+function SharedCueStateProbe(): React.JSX.Element {
+  const sharedState = useCurrentLayoutSelector(selectSharedCueState);
+  return <pre data-testid="mvp-shared-cue-state">{JSON.stringify(sharedState ?? null)}</pre>;
+}
+
+function renderMvpCoverage(
+  providerProps: React.ComponentProps<typeof MockMessagePipelineProvider>,
+): ReturnType<typeof render> {
+  return render(
+    <MockCurrentLayoutProvider>
+      <MockMessagePipelineProvider {...providerProps}>
+        <MvpCoveragePanel />
+      </MockMessagePipelineProvider>
+      <SharedCueStateProbe />
+    </MockCurrentLayoutProvider>,
+  );
+}
+
 describe("MvpCoveragePanel", () => {
   it("shows missing coverage summary when required topics are absent", async () => {
-    render(
-      <MockMessagePipelineProvider
-        topics={[{ name: "/tf", schemaName: "foxglove.FrameTransform" }]}
-        activeData={{
-          startTime: { sec: 1, nsec: 0 },
-          currentTime: { sec: 1, nsec: 0 },
-          endTime: { sec: 2, nsec: 0 },
-        }}
-      >
-        <MvpCoveragePanel />
-      </MockMessagePipelineProvider>,
-    );
+    renderMvpCoverage({
+      topics: [{ name: "/tf", schemaName: "foxglove.FrameTransform" }],
+      activeData: {
+        startTime: { sec: 1, nsec: 0 },
+        currentTime: { sec: 1, nsec: 0 },
+        endTime: { sec: 2, nsec: 0 },
+      },
+    });
 
     expect(await screen.findByText("MVP topic coverage")).toBeInTheDocument();
     expect(screen.getByText("1 / 15 required topics present")).toBeInTheDocument();
@@ -73,19 +94,15 @@ describe("MvpCoveragePanel", () => {
   });
 
   it("shows a ready state when the full contract is present", async () => {
-    render(
-      <MockMessagePipelineProvider
-        topics={FULL_MVP_TOPICS}
-        topicStats={FULL_MVP_TOPIC_STATS}
-        activeData={{
-          startTime: { sec: 1, nsec: 0 },
-          currentTime: { sec: 1, nsec: 0 },
-          endTime: { sec: 2, nsec: 0 },
-        }}
-      >
-        <MvpCoveragePanel />
-      </MockMessagePipelineProvider>,
-    );
+    renderMvpCoverage({
+      topics: FULL_MVP_TOPICS,
+      topicStats: FULL_MVP_TOPIC_STATS,
+      activeData: {
+        startTime: { sec: 1, nsec: 0 },
+        currentTime: { sec: 1, nsec: 0 },
+        endTime: { sec: 2, nsec: 0 },
+      },
+    });
 
     expect(await screen.findByText("15 / 15 required topics present")).toBeInTheDocument();
     expect(screen.getByText("15 / 15 required topics with messages")).toBeInTheDocument();
@@ -102,28 +119,25 @@ describe("MvpCoveragePanel", () => {
     expect(screen.getByRole("button", { name: "Jump to segment start" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Jump to segment midpoint" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Jump to segment end" })).toBeInTheDocument();
+    expect(screen.getByTestId("mvp-shared-cue-state")).toHaveTextContent("Segment midpoint");
   });
 
   it("shows grouped pipeline readiness when the dataset is incomplete", async () => {
-    render(
-      <MockMessagePipelineProvider
-        topics={[
-          { name: "/mvp/camera/fixed/compressed", schemaName: "foxglove.CompressedImage" },
-          { name: "/mvp/camera/fixed/camera_info", schemaName: "foxglove.CameraCalibration" },
-          { name: "/mvp/camera/egoview/compressed", schemaName: "foxglove.CompressedImage" },
-          { name: "/mvp/camera/fixed/depth", schemaName: "foxglove.RawImage" },
-          { name: "/tf", schemaName: "foxglove.FrameTransform" },
-          { name: "/human/smplx/parameters", schemaName: "genrobot.SmplxParameters" },
-        ]}
-        activeData={{
-          startTime: { sec: 1, nsec: 0 },
-          currentTime: { sec: 1, nsec: 0 },
-          endTime: { sec: 2, nsec: 0 },
-        }}
-      >
-        <MvpCoveragePanel />
-      </MockMessagePipelineProvider>,
-    );
+    renderMvpCoverage({
+      topics: [
+        { name: "/mvp/camera/fixed/compressed", schemaName: "foxglove.CompressedImage" },
+        { name: "/mvp/camera/fixed/camera_info", schemaName: "foxglove.CameraCalibration" },
+        { name: "/mvp/camera/egoview/compressed", schemaName: "foxglove.CompressedImage" },
+        { name: "/mvp/camera/fixed/depth", schemaName: "foxglove.RawImage" },
+        { name: "/tf", schemaName: "foxglove.FrameTransform" },
+        { name: "/human/smplx/parameters", schemaName: "genrobot.SmplxParameters" },
+      ],
+      activeData: {
+        startTime: { sec: 1, nsec: 0 },
+        currentTime: { sec: 1, nsec: 0 },
+        endTime: { sec: 2, nsec: 0 },
+      },
+    });
 
     expect(
       await screen.findByText("Pipeline A: 5 present, 5 with messages, required 5"),
@@ -137,37 +151,31 @@ describe("MvpCoveragePanel", () => {
   });
 
   it("shows empty-topic warnings for calibration and tf risks", async () => {
-    render(
-      <MockMessagePipelineProvider
-        topics={FULL_MVP_TOPICS}
-        topicStats={
-          new Map([
-            ["/mvp/camera/fixed/compressed", { numMessages: 3 }],
-            ["/mvp/camera/fixed/camera_info", { numMessages: 0 }],
-            ["/mvp/camera/egoview/compressed", { numMessages: 3 }],
-            ["/mvp/camera/fixed/depth", { numMessages: 3 }],
-            ["/tf", { numMessages: 0 }],
-            ["/human/smplx/parameters", { numMessages: 3 }],
-            ["/human/smplx/mesh", { numMessages: 3 }],
-            ["/human/smplx/keypoints", { numMessages: 3 }],
-            ["/human/mano/left/mesh", { numMessages: 3 }],
-            ["/human/mano/right/mesh", { numMessages: 3 }],
-            ["/object/main/pose", { numMessages: 3 }],
-            ["/object/main/mesh", { numMessages: 3 }],
-            ["/robot/dexhand/joint_states", { numMessages: 3 }],
-            ["/robot/dexhand/mesh", { numMessages: 3 }],
-            ["/robot/eef/pose", { numMessages: 3 }],
-          ])
-        }
-        activeData={{
-          startTime: { sec: 1, nsec: 0 },
-          currentTime: { sec: 1, nsec: 0 },
-          endTime: { sec: 2, nsec: 0 },
-        }}
-      >
-        <MvpCoveragePanel />
-      </MockMessagePipelineProvider>,
-    );
+    renderMvpCoverage({
+      topics: FULL_MVP_TOPICS,
+      topicStats: new Map([
+        ["/mvp/camera/fixed/compressed", { numMessages: 3 }],
+        ["/mvp/camera/fixed/camera_info", { numMessages: 0 }],
+        ["/mvp/camera/egoview/compressed", { numMessages: 3 }],
+        ["/mvp/camera/fixed/depth", { numMessages: 3 }],
+        ["/tf", { numMessages: 0 }],
+        ["/human/smplx/parameters", { numMessages: 3 }],
+        ["/human/smplx/mesh", { numMessages: 3 }],
+        ["/human/smplx/keypoints", { numMessages: 3 }],
+        ["/human/mano/left/mesh", { numMessages: 3 }],
+        ["/human/mano/right/mesh", { numMessages: 3 }],
+        ["/object/main/pose", { numMessages: 3 }],
+        ["/object/main/mesh", { numMessages: 3 }],
+        ["/robot/dexhand/joint_states", { numMessages: 3 }],
+        ["/robot/dexhand/mesh", { numMessages: 3 }],
+        ["/robot/eef/pose", { numMessages: 3 }],
+      ]),
+      activeData: {
+        startTime: { sec: 1, nsec: 0 },
+        currentTime: { sec: 1, nsec: 0 },
+        endTime: { sec: 2, nsec: 0 },
+      },
+    });
 
     expect(await screen.findByText("13 / 15 required topics with messages")).toBeInTheDocument();
     expect(screen.getByText("Critical sync risks")).toBeInTheDocument();
@@ -179,23 +187,17 @@ describe("MvpCoveragePanel", () => {
   });
 
   it("shows timing evidence gaps when shared playback windows cannot be proven", async () => {
-    render(
-      <MockMessagePipelineProvider
-        topics={FULL_MVP_TOPICS}
-        topicStats={
-          new Map(FULL_MVP_TOPIC_STATS).set("/robot/dexhand/joint_states", {
-            numMessages: 3,
-          })
-        }
-        activeData={{
-          startTime: { sec: 1, nsec: 0 },
-          currentTime: { sec: 1, nsec: 0 },
-          endTime: { sec: 2, nsec: 0 },
-        }}
-      >
-        <MvpCoveragePanel />
-      </MockMessagePipelineProvider>,
-    );
+    renderMvpCoverage({
+      topics: FULL_MVP_TOPICS,
+      topicStats: new Map(FULL_MVP_TOPIC_STATS).set("/robot/dexhand/joint_states", {
+        numMessages: 3,
+      }),
+      activeData: {
+        startTime: { sec: 1, nsec: 0 },
+        currentTime: { sec: 1, nsec: 0 },
+        endTime: { sec: 2, nsec: 0 },
+      },
+    });
 
     expect(await screen.findByText("Shared playback windows")).toBeInTheDocument();
     expect(screen.getByText("Milestone 1 demo")).toBeInTheDocument();
@@ -203,6 +205,7 @@ describe("MvpCoveragePanel", () => {
     expect(screen.getAllByText(/\/robot\/dexhand\/joint_states/).length).toBeGreaterThan(0);
     expect(screen.getByText("Demo cue sheet")).toBeInTheDocument();
     expect(screen.getByText(/Demo cue sheet will unlock after the milestone 1 overlap window is proven/)).toBeInTheDocument();
+    expect(screen.getByTestId("mvp-shared-cue-state")).toHaveTextContent("{}");
   });
 
   it("seeks to a cue time when a demo jump button is clicked", async () => {
@@ -210,21 +213,17 @@ describe("MvpCoveragePanel", () => {
     const seekPlayback = jest.fn();
     const user = userEvent.setup();
 
-    render(
-      <MockMessagePipelineProvider
-        topics={FULL_MVP_TOPICS}
-        topicStats={FULL_MVP_TOPIC_STATS}
-        pausePlayback={pausePlayback}
-        seekPlayback={seekPlayback}
-        activeData={{
-          startTime: { sec: 1, nsec: 0 },
-          currentTime: { sec: 1, nsec: 0 },
-          endTime: { sec: 2, nsec: 0 },
-        }}
-      >
-        <MvpCoveragePanel />
-      </MockMessagePipelineProvider>,
-    );
+    renderMvpCoverage({
+      topics: FULL_MVP_TOPICS,
+      topicStats: FULL_MVP_TOPIC_STATS,
+      pausePlayback,
+      seekPlayback,
+      activeData: {
+        startTime: { sec: 1, nsec: 0 },
+        currentTime: { sec: 1, nsec: 0 },
+        endTime: { sec: 2, nsec: 0 },
+      },
+    });
 
     await user.click(await screen.findByRole("button", { name: "Jump to segment midpoint" }));
 

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { Button, Divider, Typography } from "@mui/material";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { makeStyles } from "tss-react/mui";
 
 import { useDataSourceInfo } from "@lichtblick/suite-base/PanelAPI";
@@ -14,11 +14,13 @@ import EmptyState from "@lichtblick/suite-base/components/EmptyState";
 import Panel from "@lichtblick/suite-base/components/Panel";
 import PanelToolbar from "@lichtblick/suite-base/components/PanelToolbar";
 import Stack from "@lichtblick/suite-base/components/Stack";
+import { useCurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
 import { TopicStats } from "@lichtblick/suite-base/players/types";
 import { formatDuration } from "@lichtblick/suite-base/util/formatTime";
 import { formatTimeRaw } from "@lichtblick/suite-base/util/time";
 
 import { MVP_TOPIC_CONTRACT, MvpStage, summarizeMvpCoverage } from "./contract";
+import { MVP_COVERAGE_PANEL_TYPE, MvpCoverageSharedState } from "./sharedState";
 
 const useStyles = makeStyles()((theme) => ({
   body: {
@@ -97,10 +99,34 @@ function MvpCoveragePanel(): React.JSX.Element {
   const topicStats = useMessagePipeline(selectTopicStats);
   const pausePlayback = useMessagePipeline((ctx) => ctx.pausePlayback);
   const seekPlayback = useMessagePipeline((ctx) => ctx.seekPlayback);
+  const { updateSharedPanelState } = useCurrentLayoutActions();
   const summary = useMemo(() => summarizeMvpCoverage(topics, topicStats), [topicStats, topics]);
   const stageCoverageEntries = useMemo(
     () => (["A", "B", "C"] as const).map((stage) => summary.stageCoverage[stage]),
     [summary.stageCoverage],
+  );
+  const sharedCueState = useMemo<MvpCoverageSharedState>(
+    () =>
+      summary.demoCues.ready
+        ? {
+            demoCues: {
+              recommendedWindow: summary.demoCues.recommendedWindow,
+              checkpoints: summary.demoCues.checkpoints,
+            },
+          }
+        : {},
+    [summary.demoCues],
+  );
+
+  useEffect(() => {
+    updateSharedPanelState(MVP_COVERAGE_PANEL_TYPE, sharedCueState);
+  }, [sharedCueState, updateSharedPanelState]);
+
+  useEffect(
+    () => () => {
+      updateSharedPanelState(MVP_COVERAGE_PANEL_TYPE, {});
+    },
+    [updateSharedPanelState],
   );
 
   if (!startTime) {
@@ -312,7 +338,7 @@ function MvpCoveragePanel(): React.JSX.Element {
   );
 }
 
-MvpCoveragePanel.panelType = "MvpCoverage";
+MvpCoveragePanel.panelType = MVP_COVERAGE_PANEL_TYPE;
 MvpCoveragePanel.defaultConfig = {};
 
 export default Panel(MvpCoveragePanel);
