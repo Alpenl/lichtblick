@@ -193,4 +193,48 @@ describe("ImageMode topic health hints", () => {
     );
     expect(highestHudMessage(renderer)).toBe("Calibration topic has no messages.");
   });
+
+  it("surfaces calibration runtime errors as HUD notices for image panels", () => {
+    const topics: Topic[] = [
+      { name: "/mvp/camera/fixed/compressed", schemaName: "foxglove.CompressedImage" },
+      { name: "/mvp/camera/fixed/camera_info", schemaName: "foxglove.CameraCalibration" },
+    ];
+
+    renderer.setTopics(topics);
+    renderer.settings.errors.add(
+      CALIBRATION_TOPIC_PATH,
+      "MISSING_CAMERA_INFO",
+      "Missing camera info for topic",
+    );
+    (console.warn as jest.Mock).mockClear();
+
+    expect(hudMessages(renderer)).toContain(
+      "Calibration topic has runtime errors: Missing camera info for topic",
+    );
+    expect(hudMessages(renderer)).not.toContain("Calibration topic does not exist.");
+  });
+
+  it("removes image runtime HUD notices once the runtime error clears", () => {
+    const topics: Topic[] = [
+      { name: "/mvp/camera/fixed/compressed", schemaName: "foxglove.CompressedImage" },
+      { name: "/mvp/camera/fixed/camera_info", schemaName: "foxglove.CameraCalibration" },
+    ];
+
+    renderer.setTopics(topics);
+    renderer.settings.errors.add(
+      IMAGE_TOPIC_PATH,
+      "IMAGE_TOPIC_DIFFERENT_FRAME",
+      "Image topic's frame id (camera_frame) does not match camera info's frame id (base_link)",
+    );
+
+    expect(hudMessages(renderer)).toContain(
+      "Image topic has runtime errors: Image topic's frame id (camera_frame) does not match camera info's frame id (base_link)",
+    );
+
+    renderer.settings.errors.remove(IMAGE_TOPIC_PATH, "IMAGE_TOPIC_DIFFERENT_FRAME");
+
+    expect(hudMessages(renderer)).not.toContain(
+      "Image topic has runtime errors: Image topic's frame id (camera_frame) does not match camera info's frame id (base_link)",
+    );
+  });
 });

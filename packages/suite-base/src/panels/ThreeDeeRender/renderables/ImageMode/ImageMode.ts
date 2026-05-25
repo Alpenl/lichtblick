@@ -7,6 +7,7 @@
 
 import * as _ from "lodash-es";
 import * as THREE from "three";
+import { t } from "i18next";
 import { Writable } from "ts-essentials";
 
 import { filterMap } from "@lichtblick/den/collection";
@@ -36,6 +37,7 @@ import {
   CALIBRATION_TOPIC_PATH,
   CALIBRATION_TOPIC_EMPTY,
   CALIBRATION_TOPIC_EMPTY_HUD_ITEM_ID,
+  CALIBRATION_TOPIC_RUNTIME_ERROR_HUD_ITEM_ID,
   CALIBRATION_TOPIC_SCHEMA_MISMATCH_HUD_ITEM_ID,
   CALIBRATION_TOPIC_SCHEMA_UNSUPPORTED,
   CALIBRATION_TOPIC_UNAVAILABLE,
@@ -47,6 +49,7 @@ import {
   IMAGE_TOPIC_EMPTY_HUD_ITEM_ID,
   IMAGE_TOPIC_DIFFERENT_FRAME,
   IMAGE_TOPIC_PATH,
+  IMAGE_TOPIC_RUNTIME_ERROR_HUD_ITEM_ID,
   IMAGE_TOPIC_SCHEMA_MISMATCH_HUD_ITEM_ID,
   IMAGE_TOPIC_SCHEMA_UNSUPPORTED,
   IMAGE_TOPIC_UNAVAILABLE,
@@ -605,6 +608,35 @@ export class ImageMode
     const imageTopicError = this.renderer.settings.errors.errors.errorAtPath(IMAGE_TOPIC_PATH);
     const calibrationTopicError =
       this.renderer.settings.errors.errors.errorAtPath(CALIBRATION_TOPIC_PATH);
+    const imageTopicRuntimeError =
+      imageTopicError != undefined &&
+      !imageTopicHealth.missing &&
+      !imageTopicSchemaMismatch &&
+      !imageTopicEmpty;
+    const calibrationTopicRuntimeError =
+      calibrationTopicError != undefined &&
+      !calibrationTopicHealth.missing &&
+      !calibrationTopicSchemaMismatch &&
+      !calibrationTopicEmpty;
+
+    this.hud.displayIfTrue(imageTopicRuntimeError, {
+      id: IMAGE_TOPIC_RUNTIME_ERROR_HUD_ITEM_ID,
+      displayType: "notice",
+      group: IMAGE_MODE_HUD_GROUP_ID,
+      getMessage: () =>
+        t("threeDee:imageTopicRuntimeError", {
+          errorMessage: imageTopicError,
+        }),
+    });
+    this.hud.displayIfTrue(calibrationTopicRuntimeError, {
+      id: CALIBRATION_TOPIC_RUNTIME_ERROR_HUD_ITEM_ID,
+      displayType: "notice",
+      group: IMAGE_MODE_HUD_GROUP_ID,
+      getMessage: () =>
+        t("threeDee:calibrationTopicRuntimeError", {
+          errorMessage: calibrationTopicError,
+        }),
+    });
 
     const fields: SettingsTreeFields = {};
     fields.imageTopic = {
