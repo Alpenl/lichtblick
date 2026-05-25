@@ -154,14 +154,63 @@ export const defaultLayout: LayoutData =
           },
         },
       },
-      "RawMessages!os6rgs": {
+      "RawMessages!smplx": {
         topicPath: "/human/smplx/parameters",
+        lichtblickPanelTitle: "SMPL-X Parameters",
       },
-      "Image!3mnp456": {
+      "RawMessages!robot": {
+        topicPath: "/robot/dexhand/joint_states",
+        lichtblickPanelTitle: "Robot Joint States",
+      },
+      "Tab!inspection": {
+        activeTabIdx: 0,
+        tabs: [
+          {
+            title: "SMPL-X Parameters",
+            layout: "RawMessages!smplx",
+          },
+          {
+            title: "Robot Joint States",
+            layout: "RawMessages!robot",
+          },
+        ],
+      },
+      "Image!fixed": {
         imageMode: {
           imageTopic: "/mvp/camera/fixed/compressed",
           calibrationTopic: "/mvp/camera/fixed/camera_info",
         },
+        lichtblickPanelTitle: "Fixed Camera",
+      },
+      "Image!egoview": {
+        imageMode: {
+          imageTopic: "/mvp/camera/egoview/compressed",
+        },
+        lichtblickPanelTitle: "EgoView",
+      },
+      "Image!depth": {
+        imageMode: {
+          imageTopic: "/mvp/camera/fixed/depth",
+          calibrationTopic: "/mvp/camera/fixed/camera_info",
+        },
+        lichtblickPanelTitle: "Depth",
+      },
+      "Tab!vision": {
+        activeTabIdx: 0,
+        tabs: [
+          {
+            title: "Fixed Camera",
+            layout: "Image!fixed",
+          },
+          {
+            title: "EgoView",
+            layout: "Image!egoview",
+          },
+          {
+            title: "Depth",
+            layout: "Image!depth",
+          },
+        ],
       },
       "MvpCoverage!mvpdemo": {},
     },
@@ -181,13 +230,13 @@ export const defaultLayout: LayoutData =
           direction: "row",
           splitPercentage: 40,
         },
-        second: "Image!3mnp456",
+        second: "Tab!vision",
         direction: "row",
         splitPercentage: 72,
       },
       second: {
         first: "MvpCoverage!mvpdemo",
-        second: "RawMessages!os6rgs",
+        second: "Tab!inspection",
         direction: "column",
         splitPercentage: 48,
       },

@@ -22,27 +22,53 @@ describe("defaultLayout", () => {
         expect.stringMatching(/^3D!/),
         expect.stringMatching(/^Image!/),
         expect.stringMatching(/^RawMessages!/),
+        expect.stringMatching(/^Tab!/),
         expect.stringMatching(/^MvpCoverage!/),
       ]),
     );
   });
 
-  it("preconfigures canonical MVP topics for image and raw message inspection", () => {
-    const imageConfig = Object.entries(defaultLayout.configById).find(([id]) =>
-      id.startsWith("Image!"),
-    )?.[1];
-    const rawConfig = Object.entries(defaultLayout.configById).find(([id]) =>
-      id.startsWith("RawMessages!"),
-    )?.[1];
-
-    expect(imageConfig).toMatchObject({
+  it("preconfigures the fixed camera, egoview, and depth image tabs", () => {
+    expect(defaultLayout.configById["Image!fixed"]).toMatchObject({
       imageMode: {
         imageTopic: "/mvp/camera/fixed/compressed",
         calibrationTopic: "/mvp/camera/fixed/camera_info",
       },
     });
-    expect(rawConfig).toMatchObject({
+    expect(defaultLayout.configById["Image!egoview"]).toMatchObject({
+      imageMode: {
+        imageTopic: "/mvp/camera/egoview/compressed",
+      },
+    });
+    expect(defaultLayout.configById["Image!depth"]).toMatchObject({
+      imageMode: {
+        imageTopic: "/mvp/camera/fixed/depth",
+        calibrationTopic: "/mvp/camera/fixed/camera_info",
+      },
+    });
+    expect(defaultLayout.configById["Tab!vision"]).toMatchObject({
+      activeTabIdx: 0,
+      tabs: [
+        { title: "Fixed Camera", layout: "Image!fixed" },
+        { title: "EgoView", layout: "Image!egoview" },
+        { title: "Depth", layout: "Image!depth" },
+      ],
+    });
+  });
+
+  it("preconfigures human and robot parameter inspection tabs", () => {
+    expect(defaultLayout.configById["RawMessages!smplx"]).toMatchObject({
       topicPath: "/human/smplx/parameters",
+    });
+    expect(defaultLayout.configById["RawMessages!robot"]).toMatchObject({
+      topicPath: "/robot/dexhand/joint_states",
+    });
+    expect(defaultLayout.configById["Tab!inspection"]).toMatchObject({
+      activeTabIdx: 0,
+      tabs: [
+        { title: "SMPL-X Parameters", layout: "RawMessages!smplx" },
+        { title: "Robot Joint States", layout: "RawMessages!robot" },
+      ],
     });
   });
 
@@ -73,7 +99,13 @@ describe("defaultLayout", () => {
 
   it("places the human, object, and robot panels in the default comparison layout", () => {
     expect(collectPanelIds(defaultLayout.layout)).toEqual(
-      expect.arrayContaining(["3D!human", "3D!object", "3D!robot"]),
+      expect.arrayContaining([
+        "3D!human",
+        "3D!object",
+        "3D!robot",
+        "Tab!vision",
+        "Tab!inspection",
+      ]),
     );
   });
 });
