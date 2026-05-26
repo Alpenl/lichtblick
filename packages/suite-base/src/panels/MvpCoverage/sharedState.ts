@@ -41,3 +41,13 @@ export type MvpCoverageSharedState = {
   blockedVisionSurfaces?: readonly MvpCoverageBlockedSurface[];
   blockedInspectionSurfaces?: readonly MvpCoverageBlockedSurface[];
 };
+
+export function getAllBlockedSurfaces(
+  state: MvpCoverageSharedState | undefined,
+): readonly MvpCoverageBlockedSurface[] {
+  return [
+    ...(state?.blockedSurfaces ?? []),
+    ...(state?.blockedVisionSurfaces ?? []),
+    ...(state?.blockedInspectionSurfaces ?? []),
+  ];
+}

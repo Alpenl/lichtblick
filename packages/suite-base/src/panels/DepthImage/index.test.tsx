@@ -351,6 +351,69 @@ describe("DepthImagePanel", () => {
     expect(screen.getAllByText("empty /mvp/camera/fixed/camera_info").length).toBeGreaterThan(0);
   });
 
+  it("reads dedicated vision and inspection blocker channels for unhealthy calibration messages", async () => {
+    renderPanel({
+      sharedState: {
+        blockedVisionSurfaces: [
+          {
+            label: "Vision / Fixed Camera",
+            missingTopics: [],
+            invalidTopics: [],
+            emptyTopics: ["/mvp/camera/fixed/camera_info"],
+          },
+          {
+            label: "Vision / Depth",
+            missingTopics: [],
+            invalidTopics: [],
+            emptyTopics: ["/mvp/camera/fixed/camera_info"],
+          },
+        ],
+        blockedInspectionSurfaces: [
+          {
+            label: "Inspection / Fixed Camera Calibration",
+            missingTopics: [],
+            invalidTopics: [],
+            emptyTopics: ["/mvp/camera/fixed/camera_info"],
+          },
+          {
+            label: "Inspection / Depth Image",
+            missingTopics: [],
+            invalidTopics: [],
+            emptyTopics: ["/mvp/camera/fixed/camera_info"],
+          },
+        ],
+      },
+      messages: [
+        {
+          topic: "/mvp/camera/fixed/depth",
+          schemaName: "foxglove.RawImage",
+          receiveTime: { sec: 12, nsec: 345000000 },
+          sizeInBytes: 256,
+          message: {
+            timestamp: { sec: 12, nsec: 300000000 },
+            width: 640,
+            height: 480,
+            frame_id: "camera_depth_frame",
+            encoding: "32FC1",
+            step: 2560,
+            data: new Uint8Array(640 * 480 * 4),
+          },
+        },
+      ],
+      topicStats: new Map([
+        ["/mvp/camera/fixed/depth", { numMessages: 1 }],
+        ["/mvp/camera/fixed/camera_info", { numMessages: 0 }],
+      ]),
+    });
+
+    expect(await screen.findByText("Blocked downstream surfaces")).toBeInTheDocument();
+    expect(screen.getByText("Vision / Fixed Camera")).toBeInTheDocument();
+    expect(screen.getByText("Vision / Depth")).toBeInTheDocument();
+    expect(screen.getByText("Inspection / Fixed Camera Calibration")).toBeInTheDocument();
+    expect(screen.queryByText("Inspection / Depth Image")).not.toBeInTheDocument();
+    expect(screen.getAllByText("empty /mvp/camera/fixed/camera_info").length).toBeGreaterThan(0);
+  });
+
   it("surfaces shared TF sync risks without hiding the latest depth payload", async () => {
     renderPanel({
       sharedState: {

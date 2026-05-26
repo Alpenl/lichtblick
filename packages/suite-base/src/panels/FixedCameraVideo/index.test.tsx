@@ -340,6 +340,66 @@ describe("FixedCameraVideoPanel", () => {
     expect(screen.getAllByText("empty /mvp/camera/fixed/camera_info").length).toBeGreaterThan(0);
   });
 
+  it("reads dedicated vision and inspection blocker channels for unhealthy calibration messages", async () => {
+    renderPanel({
+      sharedState: {
+        blockedVisionSurfaces: [
+          {
+            label: "Vision / Fixed Camera",
+            missingTopics: [],
+            invalidTopics: [],
+            emptyTopics: ["/mvp/camera/fixed/camera_info"],
+          },
+          {
+            label: "Vision / Depth",
+            missingTopics: [],
+            invalidTopics: [],
+            emptyTopics: ["/mvp/camera/fixed/camera_info"],
+          },
+        ],
+        blockedInspectionSurfaces: [
+          {
+            label: "Inspection / Fixed Camera Calibration",
+            missingTopics: [],
+            invalidTopics: [],
+            emptyTopics: ["/mvp/camera/fixed/camera_info"],
+          },
+          {
+            label: "Inspection / Fixed Camera Video",
+            missingTopics: [],
+            invalidTopics: [],
+            emptyTopics: ["/mvp/camera/fixed/camera_info"],
+          },
+        ],
+      },
+      messages: [
+        {
+          topic: "/mvp/camera/fixed/compressed",
+          schemaName: "foxglove.CompressedImage",
+          receiveTime: { sec: 12, nsec: 345000000 },
+          sizeInBytes: 256,
+          message: {
+            timestamp: { sec: 12, nsec: 300000000 },
+            frame_id: "camera_frame",
+            format: "png",
+            data: new Uint8Array(2048),
+          },
+        },
+      ],
+      topicStats: new Map([
+        ["/mvp/camera/fixed/compressed", { numMessages: 1 }],
+        ["/mvp/camera/fixed/camera_info", { numMessages: 0 }],
+      ]),
+    });
+
+    expect(await screen.findByText("Blocked downstream surfaces")).toBeInTheDocument();
+    expect(screen.getByText("Vision / Fixed Camera")).toBeInTheDocument();
+    expect(screen.getByText("Vision / Depth")).toBeInTheDocument();
+    expect(screen.getByText("Inspection / Fixed Camera Calibration")).toBeInTheDocument();
+    expect(screen.queryByText("Inspection / Fixed Camera Video")).not.toBeInTheDocument();
+    expect(screen.getAllByText("empty /mvp/camera/fixed/camera_info").length).toBeGreaterThan(0);
+  });
+
   it("surfaces shared TF sync risks without hiding the latest video payload", async () => {
     renderPanel({
       sharedState: {

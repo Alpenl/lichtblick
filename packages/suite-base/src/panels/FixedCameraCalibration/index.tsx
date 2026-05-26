@@ -22,6 +22,7 @@ import {
   MVP_COVERAGE_PANEL_TYPE,
   MvpCoverageBlockedSurface,
   MvpCoverageSharedState,
+  getAllBlockedSurfaces,
 } from "@lichtblick/suite-base/panels/MvpCoverage/sharedState";
 import { getTopicHealthIssue } from "@lichtblick/suite-base/panels/RawMessagesCommon/topicHealth";
 import { TopicStats } from "@lichtblick/suite-base/players/types";
@@ -282,11 +283,11 @@ function FixedCameraCalibrationPanel(_props: FixedCameraCalibrationPanelProps): 
       return [];
     }
 
-    return (mvpCoverageState?.blockedSurfaces ?? []).filter(
+    return getAllBlockedSurfaces(mvpCoverageState).filter(
       (surface) =>
         surface.label !== INSPECTION_SURFACE_LABEL && surfaceTouchesTopic(surface, topicName),
     );
-  }, [mvpCoverageState?.blockedSurfaces, topicName]);
+  }, [mvpCoverageState, topicName]);
 
   const openRawPayload = useCallback(() => {
     if (!topicName) {

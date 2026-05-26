@@ -22,6 +22,7 @@ import {
   MVP_COVERAGE_PANEL_TYPE,
   MvpCoverageBlockedSurface,
   MvpCoverageSharedState,
+  getAllBlockedSurfaces,
 } from "@lichtblick/suite-base/panels/MvpCoverage/sharedState";
 import { getTopicHealthIssue } from "@lichtblick/suite-base/panels/RawMessagesCommon/topicHealth";
 import { TopicStats } from "@lichtblick/suite-base/players/types";
@@ -318,12 +319,12 @@ function DepthImagePanel(_props: DepthImagePanelProps): React.JSX.Element {
       return [];
     }
 
-    return (mvpCoverageState?.blockedSurfaces ?? []).filter(
+    return getAllBlockedSurfaces(mvpCoverageState).filter(
       (surface) =>
         surface.label !== INSPECTION_SURFACE_LABEL &&
         surfaceTouchesTopic(surface, calibrationTopicName),
     );
-  }, [calibrationTopicName, mvpCoverageState?.blockedSurfaces]);
+  }, [calibrationTopicName, mvpCoverageState]);
 
   const openRawDepthPayload = useCallback(() => {
     if (!topicName) {

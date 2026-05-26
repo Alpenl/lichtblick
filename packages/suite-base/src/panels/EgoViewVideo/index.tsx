@@ -22,6 +22,7 @@ import {
   MVP_COVERAGE_PANEL_TYPE,
   MvpCoverageBlockedSurface,
   MvpCoverageSharedState,
+  getAllBlockedSurfaces,
 } from "@lichtblick/suite-base/panels/MvpCoverage/sharedState";
 import { getTopicHealthIssue } from "@lichtblick/suite-base/panels/RawMessagesCommon/topicHealth";
 import { TopicStats } from "@lichtblick/suite-base/players/types";
@@ -188,10 +189,10 @@ function EgoViewVideoPanel(_props: EgoViewVideoPanelProps): React.JSX.Element {
       return [];
     }
 
-    return (mvpCoverageState?.blockedSurfaces ?? []).filter((surface) =>
+    return getAllBlockedSurfaces(mvpCoverageState).filter((surface) =>
       surfaceTouchesTopic(surface, topicName),
     );
-  }, [mvpCoverageState?.blockedSurfaces, topicName]);
+  }, [mvpCoverageState, topicName]);
 
   const openRawVideoPayload = useCallback(() => {
     if (!topicName) {

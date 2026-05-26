@@ -247,6 +247,49 @@ describe("FixedCameraCalibrationPanel", () => {
     ).toBeGreaterThan(0);
   });
 
+  it("reads dedicated vision and inspection blocker channels for missing calibration messages", async () => {
+    renderPanel({
+      topicStats: new Map([["/mvp/camera/fixed/camera_info", { numMessages: 0 }]]),
+      sharedState: {
+        blockedVisionSurfaces: [
+          {
+            label: "Vision / Fixed Camera",
+            missingTopics: [],
+            invalidTopics: [],
+            emptyTopics: ["/mvp/camera/fixed/camera_info"],
+          },
+          {
+            label: "Vision / Depth",
+            missingTopics: [],
+            invalidTopics: [],
+            emptyTopics: ["/mvp/camera/fixed/camera_info"],
+          },
+        ],
+        blockedInspectionSurfaces: [
+          {
+            label: "Inspection / Fixed Camera Calibration",
+            missingTopics: [],
+            invalidTopics: [],
+            emptyTopics: ["/mvp/camera/fixed/camera_info"],
+          },
+          {
+            label: "Inspection / Fixed Camera Video",
+            missingTopics: [],
+            invalidTopics: [],
+            emptyTopics: ["/mvp/camera/fixed/camera_info"],
+          },
+        ],
+      },
+    });
+
+    expect(await screen.findByText("Blocked downstream surfaces")).toBeInTheDocument();
+    expect(screen.getByText("Vision / Fixed Camera")).toBeInTheDocument();
+    expect(screen.getByText("Vision / Depth")).toBeInTheDocument();
+    expect(screen.getByText("Inspection / Fixed Camera Video")).toBeInTheDocument();
+    expect(screen.queryByText("Inspection / Fixed Camera Calibration")).not.toBeInTheDocument();
+    expect(screen.getAllByText("empty /mvp/camera/fixed/camera_info").length).toBeGreaterThan(0);
+  });
+
   it("shows a waiting state while the calibration topic is healthy but no message has arrived", async () => {
     renderPanel({
       topicStats: new Map(),
