@@ -122,7 +122,9 @@ describe("defaultLayout", () => {
       topicPath: "/robot/eef/pose",
       expectedSchemaName: "foxglove.PoseInFrame",
     });
-    expect(defaultLayout.configById["PlaybackPerformance!baseline"]).toMatchObject({});
+    expect(defaultLayout.configById["PlaybackPerformance!baseline"]).toMatchObject({
+      lichtblickPanelTitle: "Playback Performance",
+    });
     expect(defaultLayout.configById["Tab!inspection"]).toMatchObject({
       activeTabIdx: 0,
       tabs: [
@@ -184,5 +186,14 @@ describe("defaultLayout", () => {
         "Tab!inspection",
       ]),
     );
+  });
+
+  it("names the MVP coverage and playback baseline panels for the default demo flow", () => {
+    expect(defaultLayout.configById["MvpCoverage!mvpdemo"]).toMatchObject({
+      lichtblickPanelTitle: "MVP Topic Coverage",
+    });
+    expect(defaultLayout.configById["PlaybackPerformance!baseline"]).toMatchObject({
+      lichtblickPanelTitle: "Playback Performance",
+    });
   });
 });

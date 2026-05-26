@@ -237,7 +237,9 @@ export const defaultLayout: LayoutData =
         expectedSchemaName: "foxglove.PoseInFrame",
         lichtblickPanelTitle: "End-Effector Pose",
       },
-      "PlaybackPerformance!baseline": {},
+      "PlaybackPerformance!baseline": {
+        lichtblickPanelTitle: "Playback Performance",
+      },
       "Tab!inspection": {
         activeTabIdx: 0,
         tabs: [
@@ -324,7 +326,9 @@ export const defaultLayout: LayoutData =
           },
         ],
       },
-      "MvpCoverage!mvpdemo": {},
+      "MvpCoverage!mvpdemo": {
+        lichtblickPanelTitle: "MVP Topic Coverage",
+      },
     },
     globalVariables: {},
     userNodes: {},
