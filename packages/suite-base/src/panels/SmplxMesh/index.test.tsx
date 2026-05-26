@@ -6,9 +6,11 @@
 import "@testing-library/jest-dom";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useEffect } from "react";
 
 import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
 import MockPanelContextProvider from "@lichtblick/suite-base/components/MockPanelContextProvider";
+import { useCurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
 import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
 import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
 
@@ -24,6 +26,20 @@ jest.mock("@lichtblick/suite-base/components/PanelToolbar", () => ({
   default: () => <div data-testid="panel-toolbar" />,
 }));
 
+function SeedMvpCoverageState({
+  sharedState,
+}: {
+  sharedState: Record<string, unknown>;
+}): React.JSX.Element {
+  const { updateSharedPanelState } = useCurrentLayoutActions();
+
+  useEffect(() => {
+    updateSharedPanelState("MvpCoverage", sharedState);
+  }, [sharedState, updateSharedPanelState]);
+
+  return <></>;
+}
+
 function renderPanel({
   config = defaultConfig,
   openSiblingPanel = jest.fn(),
@@ -38,12 +54,14 @@ function renderPanel({
   ]),
   topicStats,
   messages,
+  sharedState,
 }: {
   config?: React.ComponentProps<typeof SmplxMeshPanel>["config"];
   openSiblingPanel?: jest.Mock;
   topics?: Array<{ name: string; schemaName?: string }>;
   datatypes?: Map<string, { definitions: readonly unknown[] }>;
   topicStats?: Map<string, { numMessages: number }>;
+  sharedState?: Record<string, unknown>;
   messages?: Array<{
     topic: string;
     schemaName: string;
@@ -58,6 +76,7 @@ function renderPanel({
     <ThemeProvider isDark>
       <MockPanelContextProvider openSiblingPanel={openSiblingPanel}>
         <MockCurrentLayoutProvider>
+          {sharedState ? <SeedMvpCoverageState sharedState={sharedState} /> : undefined}
           <MockMessagePipelineProvider
             topics={topics}
             datatypes={datatypes}
@@ -181,6 +200,26 @@ describe("SmplxMeshPanel", () => {
     expect(emptyState).toHaveTextContent(
       "Human comparison and SMPL-X mesh inspection stay blank until this topic publishes scene entities.",
     );
+  });
+
+  it("lists MVP inspection blockers when the SMPL-X mesh topic has no messages", async () => {
+    renderPanel({
+      topicStats: new Map([["/human/smplx/mesh", { numMessages: 0 }]]),
+      sharedState: {
+        blockedInspectionSurfaces: [
+          {
+            label: "Inspection / SMPL-X Mesh",
+            missingTopics: [],
+            invalidTopics: [],
+            emptyTopics: ["/human/smplx/mesh"],
+          },
+        ],
+      },
+    });
+
+    expect(await screen.findByText("MVP inspection blockers")).toBeInTheDocument();
+    expect(screen.getByText("Inspection / SMPL-X Mesh")).toBeInTheDocument();
+    expect(screen.getByText("empty /human/smplx/mesh")).toBeInTheDocument();
   });
 
   it("shows a waiting state while the SMPL-X mesh topic is healthy but no message has arrived", async () => {
