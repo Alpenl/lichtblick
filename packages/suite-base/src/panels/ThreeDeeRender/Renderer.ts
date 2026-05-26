@@ -574,8 +574,8 @@ export class Renderer extends EventEmitter<RendererEvents> implements IRenderer 
 
       // Clear subscription queues and renderables but preserve valid transforms
       this.#clearSubscriptionQueues();
-      this.settings.errors.clear();
       this.hud.clear();
+      this.settings.errors.clear();
 
       for (const extension of this.sceneExtensions.values()) {
         extension.removeAllRenderables();
@@ -621,8 +621,8 @@ export class Renderer extends EventEmitter<RendererEvents> implements IRenderer 
     if (resetAllFramesCursor === true) {
       this.#resetAllFramesCursor();
     }
-    this.settings.errors.clear();
     this.hud.clear();
+    this.settings.errors.clear();
 
     for (const extension of this.sceneExtensions.values()) {
       if (!clearImageModeExtension && extension === this.#imageModeExtension) {

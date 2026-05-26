@@ -469,6 +469,64 @@ describe("3D Renderer", () => {
     renderer.dispose();
   });
 
+  it("keeps visible topic health HUD notices after clearing scene state", () => {
+    const renderer = new Renderer({
+      ...defaultRendererProps,
+      canvas,
+      config: {
+        ...defaultRendererConfig,
+        topics: {
+          "/human/smplx/mesh": {
+            visible: true,
+          },
+        },
+      },
+    });
+
+    renderer.setTopics([]);
+    expect(renderer.hudItems.map((item) => item.getMessage())).toContain(
+      "Visible topic /human/smplx/mesh does not exist.",
+    );
+
+    renderer.clear();
+
+    expect(renderer.hudItems.map((item) => item.getMessage())).toContain(
+      "Visible topic /human/smplx/mesh does not exist.",
+    );
+
+    renderer.dispose();
+  });
+
+  it("keeps visible topic health HUD notices after backward seek with allFrames", () => {
+    const renderer = new Renderer({
+      ...defaultRendererProps,
+      canvas,
+      config: {
+        ...defaultRendererConfig,
+        scene: { transforms: { enablePreloading: true } },
+        topics: {
+          "/human/smplx/mesh": {
+            visible: true,
+          },
+        },
+      },
+    });
+
+    renderer.setTopics([]);
+    expect(renderer.hudItems.map((item) => item.getMessage())).toContain(
+      "Visible topic /human/smplx/mesh does not exist.",
+    );
+
+    renderer.setCurrentTime(50n);
+    renderer.handleSeek(100n, [createTFMessageEvent("parent", "child", 10n, [10n])]);
+
+    expect(renderer.hudItems.map((item) => item.getMessage())).toContain(
+      "Visible topic /human/smplx/mesh does not exist.",
+    );
+
+    renderer.dispose();
+  });
+
   it("surfaces unsupported visible 3D topic schemas as HUD notices", () => {
     // Given: A 3D renderer with a visible topic configured
     const renderer = new Renderer({
