@@ -148,6 +148,7 @@ describe("defaultLayout", () => {
 
   it("creates focused human, object, and robot 3D views for the comparison layout", () => {
     expect(defaultLayout.configById["3D!human"]).toMatchObject({
+      lichtblickPanelTitle: "Comparison / Human",
       topics: {
         "/human/smplx/mesh": { visible: true },
         "/human/smplx/keypoints": { visible: true },
@@ -157,6 +158,7 @@ describe("defaultLayout", () => {
     });
 
     expect(defaultLayout.configById["3D!object"]).toMatchObject({
+      lichtblickPanelTitle: "Comparison / Object",
       topics: {
         "/object/main/pose": { visible: true },
         "/object/main/mesh": { visible: true },
@@ -164,6 +166,7 @@ describe("defaultLayout", () => {
     });
 
     expect(defaultLayout.configById["3D!robot"]).toMatchObject({
+      lichtblickPanelTitle: "Comparison / Robot",
       topics: {
         "/robot/dexhand/mesh": { visible: true },
         "/robot/eef/pose": { visible: true },
