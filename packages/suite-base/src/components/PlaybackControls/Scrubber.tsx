@@ -107,6 +107,15 @@ const useStyles = makeStyles()((theme) => ({
     position: "absolute",
     top: 11,
   },
+  syncRiskWindow: {
+    backgroundColor: alpha(theme.palette.error.main, 0.18),
+    border: `1px solid ${alpha(theme.palette.error.main, 0.48)}`,
+    borderRadius: 999,
+    boxSizing: "border-box",
+    height: 10,
+    position: "absolute",
+    top: 11,
+  },
 }));
 
 const selectStartTime = (ctx: MessagePipelineContext) => ctx.playerState.activeData?.startTime;
@@ -277,13 +286,26 @@ export default function Scrubber(props: Props): React.JSX.Element {
       width: toSec(subtractTimes(clampedEnd, clampedStart)) / duration,
     };
   }, [endTime, mvpCoverageState, startTime]);
+  const criticalSyncRiskOverlayTitle = useMemo(() => {
+    const warnings = mvpCoverageState?.criticalWarnings ?? [];
+    if (warnings.length === 0) {
+      return undefined;
+    }
+    return warnings.map((warning) => `${warning.label}: ${warning.reason}`).join(" | ");
+  }, [mvpCoverageState?.criticalWarnings]);
   const unavailableCueOverlayTitle = useMemo(() => {
     const demoCues = mvpCoverageState?.demoCues;
-    if (!demoCues || demoCues.ready !== false || recommendedDemoWindow || !demoCues.reason) {
+    if (
+      criticalSyncRiskOverlayTitle ||
+      !demoCues ||
+      demoCues.ready !== false ||
+      recommendedDemoWindow ||
+      !demoCues.reason
+    ) {
       return undefined;
     }
     return demoCues.reason;
-  }, [mvpCoverageState, recommendedDemoWindow]);
+  }, [criticalSyncRiskOverlayTitle, mvpCoverageState, recommendedDemoWindow]);
 
   const popperRef = React.useRef<Instance>(ReactNull);
 
@@ -359,6 +381,17 @@ export default function Scrubber(props: Props): React.JSX.Element {
           />
         </Stack>
         <div className={classes.cueOverlay}>
+          {criticalSyncRiskOverlayTitle ? (
+            <div
+              className={classes.syncRiskWindow}
+              data-testid="mvp-sync-risk-overlay"
+              style={{
+                left: "0%",
+                width: "100%",
+              }}
+              title={criticalSyncRiskOverlayTitle}
+            />
+          ) : undefined}
           {unavailableCueOverlayTitle ? (
             <div
               className={classes.cueWindowUnavailable}

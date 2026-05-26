@@ -110,6 +110,90 @@ describe("Scrubber", () => {
     );
   });
 
+  it("renders a critical sync risk overlay on the scrubber when shared warnings are present", async () => {
+    render(
+      <MockCurrentLayoutProvider>
+        <SeedMvpCueState
+          sharedState={{
+            criticalWarnings: [
+              {
+                label: "Fixed camera calibration",
+                reason:
+                  "empty /mvp/camera/fixed/camera_info blocks fixed camera and depth surfaces.",
+                topics: ["/mvp/camera/fixed/camera_info"],
+              },
+              {
+                label: "Unified TF tree",
+                reason: "empty /tf breaks the shared human/object/robot alignment.",
+                topics: ["/tf"],
+              },
+            ],
+          }}
+        />
+        <MockMessagePipelineProvider
+          activeData={{
+            startTime: { sec: 10, nsec: 0 },
+            currentTime: { sec: 12, nsec: 0 },
+            endTime: { sec: 20, nsec: 0 },
+          }}
+        >
+          <Scrubber onSeek={jest.fn()} />
+        </MockMessagePipelineProvider>
+      </MockCurrentLayoutProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("mvp-sync-risk-overlay")).toBeInTheDocument();
+    });
+
+    expect(screen.getByTestId("mvp-sync-risk-overlay")).toHaveStyle({
+      left: "0%",
+      width: "100%",
+    });
+    expect(screen.getByTestId("mvp-sync-risk-overlay")).toHaveAttribute(
+      "title",
+      "Fixed camera calibration: empty /mvp/camera/fixed/camera_info blocks fixed camera and depth surfaces. | Unified TF tree: empty /tf breaks the shared human/object/robot alignment.",
+    );
+  });
+
+  it("prioritizes the critical sync risk overlay over the generic cue-unavailable overlay", async () => {
+    render(
+      <MockCurrentLayoutProvider>
+        <SeedMvpCueState
+          sharedState={{
+            demoCues: {
+              ready: false,
+              reason: "Demo cue sheet will unlock after the milestone 1 overlap window is proven",
+              checkpoints: [],
+            },
+            criticalWarnings: [
+              {
+                label: "Unified TF tree",
+                reason: "empty /tf breaks the shared human/object/robot alignment.",
+                topics: ["/tf"],
+              },
+            ],
+          }}
+        />
+        <MockMessagePipelineProvider
+          activeData={{
+            startTime: { sec: 10, nsec: 0 },
+            currentTime: { sec: 12, nsec: 0 },
+            endTime: { sec: 20, nsec: 0 },
+          }}
+        >
+          <Scrubber onSeek={jest.fn()} />
+        </MockMessagePipelineProvider>
+      </MockCurrentLayoutProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("mvp-sync-risk-overlay")).toBeInTheDocument();
+    });
+
+    expect(screen.queryByTestId("mvp-demo-window-unavailable")).not.toBeInTheDocument();
+  });
+
   it("renders the MVP recommended playback window within the active playback range", async () => {
     render(
       <MockCurrentLayoutProvider>
