@@ -241,6 +241,7 @@ export const defaultLayout: LayoutData =
         lichtblickPanelTitle: "Playback Performance",
       },
       "Tab!inspection": {
+        lichtblickPanelTitle: "Inspection",
         activeTabIdx: 0,
         tabs: [
           {
@@ -310,6 +311,7 @@ export const defaultLayout: LayoutData =
         ],
       },
       "Tab!vision": {
+        lichtblickPanelTitle: "Vision Demo",
         activeTabIdx: 0,
         tabs: [
           {

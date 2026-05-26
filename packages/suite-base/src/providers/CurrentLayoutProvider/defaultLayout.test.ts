@@ -44,6 +44,7 @@ describe("defaultLayout", () => {
 
   it("preconfigures the fixed camera, egoview, and depth demo tabs with guided MVP panels", () => {
     expect(defaultLayout.configById["Tab!vision"]).toMatchObject({
+      lichtblickPanelTitle: "Vision Demo",
       activeTabIdx: 0,
       tabs: [
         { title: "Fixed Camera", layout: "FixedCameraVideo!fixed" },
@@ -126,6 +127,7 @@ describe("defaultLayout", () => {
       lichtblickPanelTitle: "Playback Performance",
     });
     expect(defaultLayout.configById["Tab!inspection"]).toMatchObject({
+      lichtblickPanelTitle: "Inspection",
       activeTabIdx: 0,
       tabs: [
         { title: "Fixed Camera Calibration", layout: "FixedCameraCalibration!fixed" },
