@@ -15,6 +15,10 @@ const DEFINITION: PoseSummaryPanelDefinition = {
   rawMessagesTitle: "Object Pose Raw Messages",
   noTopicMessage: "No object pose topic configured.",
   waitingMessage: "Waiting for next object pose message…",
+  blockedTopicHealthMessage:
+    "Object comparison and object inspection stay blocked until this topic resolves to foxglove.PoseInFrame.",
+  emptyTopicHealthMessage:
+    "Object comparison and object inspection stay blank until this topic publishes pose messages.",
 };
 
 type ObjectPosePanelProps = {

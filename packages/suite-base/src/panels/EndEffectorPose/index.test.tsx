@@ -150,7 +150,7 @@ describe("EndEffectorPosePanel", () => {
       ),
     );
     expect(emptyState).toHaveTextContent(
-      "Pose overlays and comparison cues stay blocked until this topic resolves to foxglove.PoseInFrame.",
+      "Robot comparison and end-effector inspection stay blocked until this topic resolves to foxglove.PoseInFrame.",
     );
   });
 
@@ -163,7 +163,7 @@ describe("EndEffectorPosePanel", () => {
       content.includes("Topic /robot/eef/pose has no messages."),
     );
     expect(emptyState).toHaveTextContent(
-      "Pose overlays and comparison cues stay blank until this topic publishes pose messages.",
+      "Robot comparison and end-effector inspection stay blank until this topic publishes pose messages.",
     );
   });
 

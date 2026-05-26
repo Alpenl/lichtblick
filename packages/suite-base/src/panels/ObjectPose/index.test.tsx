@@ -150,7 +150,20 @@ describe("ObjectPosePanel", () => {
       ),
     );
     expect(emptyState).toHaveTextContent(
-      "Pose overlays and comparison cues stay blocked until this topic resolves to foxglove.PoseInFrame.",
+      "Object comparison and object inspection stay blocked until this topic resolves to foxglove.PoseInFrame.",
+    );
+  });
+
+  it("shows an empty-topic state with object-surface impact guidance when the object pose topic has no messages", async () => {
+    renderPanel({
+      topicStats: new Map([["/object/main/pose", { numMessages: 0 }]]),
+    });
+
+    const emptyState = await screen.findByText((content) =>
+      content.includes("Topic /object/main/pose has no messages."),
+    );
+    expect(emptyState).toHaveTextContent(
+      "Object comparison and object inspection stay blank until this topic publishes pose messages.",
     );
   });
 

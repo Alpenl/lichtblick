@@ -15,6 +15,10 @@ const DEFINITION: PoseSummaryPanelDefinition = {
   rawMessagesTitle: "End-Effector Pose Raw Messages",
   noTopicMessage: "No end-effector pose topic configured.",
   waitingMessage: "Waiting for next end-effector pose message…",
+  blockedTopicHealthMessage:
+    "Robot comparison and end-effector inspection stay blocked until this topic resolves to foxglove.PoseInFrame.",
+  emptyTopicHealthMessage:
+    "Robot comparison and end-effector inspection stay blank until this topic publishes pose messages.",
 };
 
 type EndEffectorPosePanelProps = {
