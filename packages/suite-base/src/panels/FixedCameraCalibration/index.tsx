@@ -17,11 +17,22 @@ import Panel from "@lichtblick/suite-base/components/Panel";
 import { usePanelContext } from "@lichtblick/suite-base/components/PanelContext";
 import PanelToolbar from "@lichtblick/suite-base/components/PanelToolbar";
 import Stack from "@lichtblick/suite-base/components/Stack";
+import { useCurrentLayoutSelector } from "@lichtblick/suite-base/context/CurrentLayoutContext";
+import {
+  MVP_COVERAGE_PANEL_TYPE,
+  MvpCoverageBlockedSurface,
+  MvpCoverageSharedState,
+} from "@lichtblick/suite-base/panels/MvpCoverage/sharedState";
 import { getTopicHealthIssue } from "@lichtblick/suite-base/panels/RawMessagesCommon/topicHealth";
 import { TopicStats } from "@lichtblick/suite-base/players/types";
 import { SaveConfig } from "@lichtblick/suite-base/types/panels";
 
 const EMPTY_TOPIC_STATS = new Map<string, TopicStats>();
+const INSPECTION_SURFACE_LABEL = "Inspection / Fixed Camera Calibration";
+const selectMvpCoverageState = (state: {
+  sharedPanelState?: Record<string, unknown>;
+}): MvpCoverageSharedState | undefined =>
+  state.sharedPanelState?.[MVP_COVERAGE_PANEL_TYPE] as MvpCoverageSharedState | undefined;
 
 const useStyles = makeStyles()((theme) => ({
   body: {
@@ -77,6 +88,30 @@ function getTopicHealthMessage(
 
 function selectTopicStats(ctx: MessagePipelineContext) {
   return ctx.playerState.activeData?.topicStats ?? EMPTY_TOPIC_STATS;
+}
+
+function surfaceTouchesTopic(surface: MvpCoverageBlockedSurface, topicName: string): boolean {
+  return (
+    surface.missingTopics.includes(topicName) ||
+    surface.invalidTopics.includes(topicName) ||
+    surface.emptyTopics.includes(topicName)
+  );
+}
+
+function describeBlockedSurface(surface: MvpCoverageBlockedSurface): string {
+  const details: string[] = [];
+
+  if (surface.missingTopics.length > 0) {
+    details.push(`missing ${surface.missingTopics.join(", ")}`);
+  }
+  if (surface.invalidTopics.length > 0) {
+    details.push(`invalid ${surface.invalidTopics.join(", ")}`);
+  }
+  if (surface.emptyTopics.length > 0) {
+    details.push(`empty ${surface.emptyTopics.join(", ")}`);
+  }
+
+  return details.join(" · ");
 }
 
 function isFiniteNumber(value: unknown): value is number {
@@ -202,6 +237,7 @@ function FixedCameraCalibrationPanel(_props: FixedCameraCalibrationPanelProps): 
   const { openSiblingPanel } = usePanelContext();
   const { topics, datatypes } = useDataSourceInfo();
   const topicStats = useMessagePipeline(selectTopicStats);
+  const mvpCoverageState = useCurrentLayoutSelector(selectMvpCoverageState);
   const { topicPath, expectedSchemaName } = _props.config;
 
   const topicName = useMemo(() => parseMessagePath(topicPath)?.topicName, [topicPath]);
@@ -241,6 +277,16 @@ function FixedCameraCalibrationPanel(_props: FixedCameraCalibrationPanelProps): 
     }
     return buildCalibrationIssues(payload as Record<string, unknown>);
   }, [latestMessage]);
+  const downstreamBlockedSurfaces = useMemo(() => {
+    if (!topicName) {
+      return [];
+    }
+
+    return (mvpCoverageState?.blockedSurfaces ?? []).filter(
+      (surface) =>
+        surface.label !== INSPECTION_SURFACE_LABEL && surfaceTouchesTopic(surface, topicName),
+    );
+  }, [mvpCoverageState?.blockedSurfaces, topicName]);
 
   const openRawPayload = useCallback(() => {
     if (!topicName) {
@@ -269,10 +315,34 @@ function FixedCameraCalibrationPanel(_props: FixedCameraCalibrationPanelProps): 
   }
 
   if (topicHealthIssue) {
+    if (downstreamBlockedSurfaces.length === 0) {
+      return (
+        <>
+          <PanelToolbar />
+          <EmptyState>{getTopicHealthMessage(topicHealthIssue, expectedSchemaName)}</EmptyState>
+        </>
+      );
+    }
+
     return (
       <>
         <PanelToolbar />
-        <EmptyState>{getTopicHealthMessage(topicHealthIssue, expectedSchemaName)}</EmptyState>
+        <Stack className={classes.body} fullHeight padding={2} gap={2}>
+          <EmptyState>{getTopicHealthMessage(topicHealthIssue, expectedSchemaName)}</EmptyState>
+          <Stack className={classes.card} gap={1}>
+            <Typography variant="subtitle2">Blocked downstream surfaces</Typography>
+            {downstreamBlockedSurfaces.map((surface) => (
+              <Stack key={`${surface.label}-${describeBlockedSurface(surface)}`} gap={0.25}>
+                <Typography variant="body2" color="warning.main">
+                  {surface.label}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {describeBlockedSurface(surface)}
+                </Typography>
+              </Stack>
+            ))}
+          </Stack>
+        </Stack>
       </>
     );
   }

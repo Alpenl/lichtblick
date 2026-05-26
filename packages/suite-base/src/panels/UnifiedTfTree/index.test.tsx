@@ -6,9 +6,12 @@
 import "@testing-library/jest-dom";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useEffect } from "react";
 
 import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
 import MockPanelContextProvider from "@lichtblick/suite-base/components/MockPanelContextProvider";
+import { useCurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
+import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
 import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
 
 import UnifiedTfTreePanel, { defaultConfig } from "./index";
@@ -22,6 +25,20 @@ jest.mock("@lichtblick/suite-base/components/PanelToolbar", () => ({
   __esModule: true,
   default: () => <div data-testid="panel-toolbar" />,
 }));
+
+function SeedMvpCoverageState({
+  sharedState,
+}: {
+  sharedState: Record<string, unknown>;
+}): React.JSX.Element {
+  const { updateSharedPanelState } = useCurrentLayoutActions();
+
+  useEffect(() => {
+    updateSharedPanelState("MvpCoverage", sharedState);
+  }, [sharedState, updateSharedPanelState]);
+
+  return <></>;
+}
 
 function renderPanel({
   config = defaultConfig,
@@ -37,12 +54,14 @@ function renderPanel({
   ]),
   topicStats,
   messages,
+  sharedState,
 }: {
   config?: React.ComponentProps<typeof UnifiedTfTreePanel>["config"];
   openSiblingPanel?: jest.Mock;
   topics?: Array<{ name: string; schemaName?: string }>;
   datatypes?: Map<string, { definitions: readonly unknown[] }>;
   topicStats?: Map<string, { numMessages: number }>;
+  sharedState?: Record<string, unknown>;
   messages?: Array<{
     topic: string;
     schemaName: string;
@@ -56,19 +75,22 @@ function renderPanel({
   render(
     <ThemeProvider isDark>
       <MockPanelContextProvider openSiblingPanel={openSiblingPanel}>
-        <MockMessagePipelineProvider
-          topics={topics}
-          datatypes={datatypes}
-          topicStats={topicStats}
-          messages={messages}
-          activeData={{
-            startTime: { sec: 10, nsec: 0 },
-            currentTime: { sec: 12, nsec: 0 },
-            endTime: { sec: 20, nsec: 0 },
-          }}
-        >
-          <UnifiedTfTreePanel config={config} saveConfig={saveConfig} />
-        </MockMessagePipelineProvider>
+        <MockCurrentLayoutProvider>
+          {sharedState ? <SeedMvpCoverageState sharedState={sharedState} /> : undefined}
+          <MockMessagePipelineProvider
+            topics={topics}
+            datatypes={datatypes}
+            topicStats={topicStats}
+            messages={messages}
+            activeData={{
+              startTime: { sec: 10, nsec: 0 },
+              currentTime: { sec: 12, nsec: 0 },
+              endTime: { sec: 20, nsec: 0 },
+            }}
+          >
+            <UnifiedTfTreePanel config={config} saveConfig={saveConfig} />
+          </MockMessagePipelineProvider>
+        </MockCurrentLayoutProvider>
       </MockPanelContextProvider>
     </ThemeProvider>,
   );
@@ -170,6 +192,49 @@ describe("UnifiedTfTreePanel", () => {
     expect(emptyState).toHaveTextContent(
       "Unified TF inspection stays blank, and comparison frame tracking cannot confirm base_link alignment until TF messages arrive.",
     );
+  });
+
+  it("lists downstream MVP surfaces blocked by missing TF messages", async () => {
+    renderPanel({
+      topicStats: new Map([["/tf", { numMessages: 0 }]]),
+      sharedState: {
+        blockedSurfaces: [
+          {
+            label: "Comparison / Human",
+            missingTopics: [],
+            invalidTopics: [],
+            emptyTopics: ["/tf"],
+          },
+          {
+            label: "Comparison / Object",
+            missingTopics: [],
+            invalidTopics: [],
+            emptyTopics: ["/tf"],
+          },
+          {
+            label: "Comparison / Robot",
+            missingTopics: [],
+            invalidTopics: [],
+            emptyTopics: ["/tf"],
+          },
+          {
+            label: "Inspection / Unified TF Tree",
+            missingTopics: [],
+            invalidTopics: [],
+            emptyTopics: ["/tf"],
+          },
+        ],
+      },
+    });
+
+    expect(
+      await screen.findByText("Blocked downstream surfaces"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Comparison / Human")).toBeInTheDocument();
+    expect(screen.getByText("Comparison / Object")).toBeInTheDocument();
+    expect(screen.getByText("Comparison / Robot")).toBeInTheDocument();
+    expect(screen.queryByText("Inspection / Unified TF Tree")).not.toBeInTheDocument();
+    expect(screen.getAllByText("empty /tf").length).toBeGreaterThan(0);
   });
 
   it("shows a waiting state while the TF topic is healthy but no message has arrived", async () => {
