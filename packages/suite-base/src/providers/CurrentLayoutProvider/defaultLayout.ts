@@ -24,6 +24,7 @@ export const defaultLayout: LayoutData =
     configById: {
       "3D!human": {
         lichtblickPanelTitle: "Comparison / Human",
+        followMode: "follow-pose",
         followTf: "base_link",
         cameraState: {
           distance: 6,
@@ -73,6 +74,7 @@ export const defaultLayout: LayoutData =
       },
       "3D!object": {
         lichtblickPanelTitle: "Comparison / Object",
+        followMode: "follow-pose",
         followTf: "base_link",
         cameraState: {
           distance: 4,
@@ -116,6 +118,7 @@ export const defaultLayout: LayoutData =
       },
       "3D!robot": {
         lichtblickPanelTitle: "Comparison / Robot",
+        followMode: "follow-pose",
         followTf: "base_link",
         cameraState: {
           distance: 5,
