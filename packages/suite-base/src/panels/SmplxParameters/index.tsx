@@ -137,10 +137,10 @@ function getTopicHealthMessage(
 ): string {
   if (topicHealthIssue.status !== "empty") {
     const expectedTarget = expectedSchemaName ?? "the expected SMPL-X parameter schema";
-    return `${topicHealthIssue.message}\nSMPL-X parameter inspection stays blocked until this topic resolves to ${expectedTarget}.`;
+    return `${topicHealthIssue.message}\nPipeline B human parameter inspection stays blocked until this topic resolves to ${expectedTarget}.`;
   }
 
-  return `${topicHealthIssue.message}\nSMPL-X parameter inspection stays blank until this topic publishes parameter vectors.`;
+  return `${topicHealthIssue.message}\nPipeline B human parameter inspection stays blank until this topic publishes parameter vectors.`;
 }
 
 function selectTopicStats(ctx: MessagePipelineContext) {
@@ -331,7 +331,7 @@ function SmplxParametersPanel(_props: SmplxParametersPanelProps): React.JSX.Elem
         ...config,
         topicPath: topicName,
         expectedSchemaName,
-        lichtblickPanelTitle: "SMPL-X Raw Messages",
+        lichtblickPanelTitle: "SMPL-X Parameters Raw Messages",
       }),
     });
   }, [expectedSchemaName, openSiblingPanel, topicName]);
@@ -358,7 +358,7 @@ function SmplxParametersPanel(_props: SmplxParametersPanelProps): React.JSX.Elem
     return (
       <>
         <PanelToolbar />
-        <EmptyState>Waiting for next SMPL-X message…</EmptyState>
+        <EmptyState>Waiting for next SMPL-X parameter update…</EmptyState>
       </>
     );
   }

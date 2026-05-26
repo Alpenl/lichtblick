@@ -132,7 +132,7 @@ describe("SmplxParametersPanel", () => {
     expect(params.siblingConfigCreator({})).toMatchObject({
       topicPath: "/human/smplx/parameters",
       expectedSchemaName: "genrobot.SmplxParameters",
-      lichtblickPanelTitle: "SMPL-X Raw Messages",
+      lichtblickPanelTitle: "SMPL-X Parameters Raw Messages",
     });
   });
 
@@ -155,7 +155,7 @@ describe("SmplxParametersPanel", () => {
       ),
     );
     expect(emptyState).toHaveTextContent(
-      "SMPL-X parameter inspection stays blocked until this topic resolves to genrobot.SmplxParameters.",
+      "Pipeline B human parameter inspection stays blocked until this topic resolves to genrobot.SmplxParameters.",
     );
   });
 
@@ -168,7 +168,7 @@ describe("SmplxParametersPanel", () => {
       content.includes("Topic /human/smplx/parameters has no messages."),
     );
     expect(emptyState).toHaveTextContent(
-      "SMPL-X parameter inspection stays blank until this topic publishes parameter vectors.",
+      "Pipeline B human parameter inspection stays blank until this topic publishes parameter vectors.",
     );
   });
 
@@ -177,7 +177,7 @@ describe("SmplxParametersPanel", () => {
       topicStats: new Map(),
     });
 
-    expect(await screen.findByText("Waiting for next SMPL-X message…")).toBeInTheDocument();
+    expect(await screen.findByText("Waiting for next SMPL-X parameter update…")).toBeInTheDocument();
   });
 
   it("surfaces a warning when key SMPL-X vectors use unexpected sizes", async () => {
