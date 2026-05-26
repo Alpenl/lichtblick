@@ -240,6 +240,20 @@ export const defaultLayout: LayoutData =
       "PlaybackPerformance!baseline": {
         lichtblickPanelTitle: "Playback Performance",
       },
+      "Tab!baseline": {
+        lichtblickPanelTitle: "Demo Baseline",
+        activeTabIdx: 0,
+        tabs: [
+          {
+            title: "MVP Coverage",
+            layout: "MvpCoverage!mvpdemo",
+          },
+          {
+            title: "Playback Performance",
+            layout: "PlaybackPerformance!baseline",
+          },
+        ],
+      },
       "Tab!inspection": {
         lichtblickPanelTitle: "Inspection",
         activeTabIdx: 0,
@@ -304,10 +318,6 @@ export const defaultLayout: LayoutData =
             title: "End-Effector Pose",
             layout: "EndEffectorPose!eef",
           },
-          {
-            title: "Playback Performance",
-            layout: "PlaybackPerformance!baseline",
-          },
         ],
       },
       "Tab!vision": {
@@ -353,7 +363,7 @@ export const defaultLayout: LayoutData =
         splitPercentage: 72,
       },
       second: {
-        first: "MvpCoverage!mvpdemo",
+        first: "Tab!baseline",
         second: "Tab!inspection",
         direction: "column",
         splitPercentage: 48,

@@ -36,6 +36,7 @@ describe("defaultLayout", () => {
         expect.stringMatching(/^RobotJointStates!/),
         expect.stringMatching(/^EndEffectorPose!/),
         expect.stringMatching(/^PlaybackPerformance!/),
+        expect.stringMatching(/^Tab!baseline$/),
         expect.stringMatching(/^Tab!/),
         expect.stringMatching(/^MvpCoverage!/),
       ]),
@@ -126,6 +127,14 @@ describe("defaultLayout", () => {
     expect(defaultLayout.configById["PlaybackPerformance!baseline"]).toMatchObject({
       lichtblickPanelTitle: "Playback Performance",
     });
+    expect(defaultLayout.configById["Tab!baseline"]).toMatchObject({
+      lichtblickPanelTitle: "Demo Baseline",
+      activeTabIdx: 0,
+      tabs: [
+        { title: "MVP Coverage", layout: "MvpCoverage!mvpdemo" },
+        { title: "Playback Performance", layout: "PlaybackPerformance!baseline" },
+      ],
+    });
     expect(defaultLayout.configById["Tab!inspection"]).toMatchObject({
       lichtblickPanelTitle: "Inspection",
       activeTabIdx: 0,
@@ -145,7 +154,6 @@ describe("defaultLayout", () => {
         { title: "Robot Mesh", layout: "RobotMesh!mesh" },
         { title: "Robot Joint States", layout: "RobotJointStates!robot" },
         { title: "End-Effector Pose", layout: "EndEffectorPose!eef" },
-        { title: "Playback Performance", layout: "PlaybackPerformance!baseline" },
       ],
     });
   });
@@ -185,6 +193,7 @@ describe("defaultLayout", () => {
         "3D!object",
         "3D!robot",
         "Tab!vision",
+        "Tab!baseline",
         "Tab!inspection",
       ]),
     );
@@ -196,6 +205,9 @@ describe("defaultLayout", () => {
     });
     expect(defaultLayout.configById["PlaybackPerformance!baseline"]).toMatchObject({
       lichtblickPanelTitle: "Playback Performance",
+    });
+    expect(defaultLayout.configById["Tab!baseline"]).toMatchObject({
+      lichtblickPanelTitle: "Demo Baseline",
     });
   });
 });
