@@ -473,8 +473,32 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
         .map(([topic]) => topic),
     [config.topics],
   );
-  const [comparisonSceneRuntimeWarningsByTopic, setComparisonSceneRuntimeWarningsByTopic] =
+  const [comparisonScenePayloadWarningsByTopic, setComparisonScenePayloadWarningsByTopic] =
     useState<Record<string, string[]>>({});
+  const [comparisonSceneLayerWarningsByTopic, setComparisonSceneLayerWarningsByTopic] =
+    useState<Record<string, string[]>>({});
+  const comparisonSceneRuntimeWarningsByTopic = useMemo(() => {
+    const nextState: Record<string, string[]> = {};
+
+    for (const topic of visibleComparisonSceneUpdateTopics) {
+      const warnings = Array.from(
+        new Set([
+          ...(comparisonScenePayloadWarningsByTopic[topic] ?? []),
+          ...(comparisonSceneLayerWarningsByTopic[topic] ?? []),
+        ]),
+      );
+
+      if (warnings.length > 0) {
+        nextState[topic] = warnings;
+      }
+    }
+
+    return nextState;
+  }, [
+    comparisonSceneLayerWarningsByTopic,
+    comparisonScenePayloadWarningsByTopic,
+    visibleComparisonSceneUpdateTopics,
+  ]);
   const comparisonRuntimeWarningLines = useMemo(() => {
     if (!comparisonSurfaceLabel) {
       return [];
@@ -1010,7 +1034,13 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
   }, [currentFrameMessages, renderer]);
 
   useEffect(() => {
-    setComparisonSceneRuntimeWarningsByTopic((prev) => {
+    setComparisonScenePayloadWarningsByTopic((prev) => {
+      const nextEntries = Object.fromEntries(
+        Object.entries(prev).filter(([topic]) => visibleComparisonSceneUpdateTopics.includes(topic)),
+      );
+      return _.isEqual(prev, nextEntries) ? prev : nextEntries;
+    });
+    setComparisonSceneLayerWarningsByTopic((prev) => {
       const nextEntries = Object.fromEntries(
         Object.entries(prev).filter(([topic]) => visibleComparisonSceneUpdateTopics.includes(topic)),
       );
@@ -1023,7 +1053,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
       return;
     }
 
-    setComparisonSceneRuntimeWarningsByTopic((prev) => {
+    setComparisonScenePayloadWarningsByTopic((prev) => {
       let nextState = prev;
 
       for (const message of currentFrameMessages) {
@@ -1063,12 +1093,61 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     });
   }, [currentFrameMessages, visibleComparisonSceneUpdateTopics]);
 
+  const updateComparisonSceneLayerWarnings = useCallback(() => {
+    if (!renderer?.settings.errors?.errors) {
+      setComparisonSceneLayerWarningsByTopic((prev) => (Object.keys(prev).length === 0 ? prev : {}));
+      return;
+    }
+
+    const nextState: Record<string, string[]> = {};
+    for (const topic of visibleComparisonSceneUpdateTopics) {
+      const aggregatedError = renderer.settings.errors.errors.aggregatedErrorAtPath(["topics", topic]);
+      if (!aggregatedError) {
+        continue;
+      }
+
+      const warnings = aggregatedError
+        .split("\n")
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0);
+      if (warnings.length > 0) {
+        nextState[topic] = warnings;
+      }
+    }
+
+    setComparisonSceneLayerWarningsByTopic((prev) => (_.isEqual(prev, nextState) ? prev : nextState));
+  }, [renderer, visibleComparisonSceneUpdateTopics]);
+
+  useEffect(() => {
+    updateComparisonSceneLayerWarnings();
+  }, [updateComparisonSceneLayerWarnings]);
+
+  useEffect(() => {
+    if (!renderer?.settings.errors) {
+      return;
+    }
+
+    const errors = renderer.settings.errors;
+    errors.on("update", updateComparisonSceneLayerWarnings);
+    errors.on("remove", updateComparisonSceneLayerWarnings);
+    errors.on("clear", updateComparisonSceneLayerWarnings);
+
+    return () => {
+      errors.off("update", updateComparisonSceneLayerWarnings);
+      errors.off("remove", updateComparisonSceneLayerWarnings);
+      errors.off("clear", updateComparisonSceneLayerWarnings);
+    };
+  }, [renderer, updateComparisonSceneLayerWarnings]);
+
   useEffect(() => {
     if (!didSeek) {
       return;
     }
 
-    setComparisonSceneRuntimeWarningsByTopic((prev) =>
+    setComparisonScenePayloadWarningsByTopic((prev) =>
+      Object.keys(prev).length === 0 ? prev : {},
+    );
+    setComparisonSceneLayerWarningsByTopic((prev) =>
       Object.keys(prev).length === 0 ? prev : {},
     );
   }, [didSeek]);

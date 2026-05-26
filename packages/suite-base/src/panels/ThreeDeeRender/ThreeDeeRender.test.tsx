@@ -23,6 +23,7 @@ import RenderStateBuilder from "@lichtblick/suite-base/testing/builders/RenderSt
 
 import { Renderer } from "./Renderer";
 import { ThreeDeeRender } from "./ThreeDeeRender";
+import { LayerErrors } from "./LayerErrors";
 import { DEFAULT_CAMERA_STATE } from "./camera";
 import type { InterfaceMode, ThreeDeeRenderProps } from "./types";
 
@@ -727,6 +728,105 @@ describe("ThreeDeeRender", () => {
           },
         }),
       );
+    });
+  });
+
+  it("surfaces visible topic loader errors in comparison runtime banners and shared state", async () => {
+    const customRendererInstance = createMockRenderer();
+    customRendererInstance.settings.errors = new LayerErrors();
+    jest.mocked(Renderer).mockImplementationOnce(() => customRendererInstance as any);
+    const mockContext = createMockContext({
+      initialState: {
+        topics: {
+          "/object/main/mesh": { visible: true },
+          "/object/main/pose": { visible: true },
+        },
+      },
+    });
+    const props = setup({}, mockContext);
+
+    const { getByTestId, queryByTestId } = render(<ThreeDeeRender {...props} />);
+
+    expect(queryByTestId("comparison-runtime-warning-banner")).not.toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(mockContext.setSharedPanelState).toHaveBeenCalled();
+    });
+
+    act(() => {
+      customRendererInstance.settings.errors.add(
+        ["topics", "/object/main/mesh"],
+        "MODEL_FETCH_FAILED",
+        'Error loading model from "package://robot/object.glb": 404 Not Found',
+      );
+    });
+    (console.warn as jest.Mock).mockClear();
+
+    await waitFor(() => {
+      expect(getByTestId("comparison-runtime-warning-banner")).toHaveTextContent(
+        "Comparison / Object runtime warnings",
+      );
+      expect(getByTestId("comparison-runtime-warning-banner")).toHaveTextContent(
+        '/object/main/mesh: Error loading model from "package://robot/object.glb": 404 Not Found',
+      );
+      expect(mockContext.setSharedPanelState).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          comparisonSceneRuntimeWarningsByTopic: {
+            "/object/main/mesh": ['Error loading model from "package://robot/object.glb": 404 Not Found'],
+          },
+        }),
+      );
+    });
+  });
+
+  it("clears visible topic loader errors from shared state when the runtime error is removed", async () => {
+    const customRendererInstance = createMockRenderer();
+    customRendererInstance.settings.errors = new LayerErrors();
+    jest.mocked(Renderer).mockImplementationOnce(() => customRendererInstance as any);
+    const mockContext = createMockContext({
+      initialState: {
+        topics: {
+          "/robot/dexhand/mesh": { visible: true },
+          "/robot/eef/pose": { visible: true },
+        },
+      },
+    });
+    const props = setup({}, mockContext);
+
+    render(<ThreeDeeRender {...props} />);
+
+    await waitFor(() => {
+      expect(mockContext.setSharedPanelState).toHaveBeenCalled();
+    });
+
+    act(() => {
+      customRendererInstance.settings.errors.add(
+        ["topics", "/robot/dexhand/mesh"],
+        "MODEL_FETCH_FAILED",
+        'Error loading model from "package://robot/dexhand.glb": timeout',
+      );
+    });
+    (console.warn as jest.Mock).mockClear();
+
+    await waitFor(() => {
+      expect(mockContext.setSharedPanelState).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          comparisonSceneRuntimeWarningsByTopic: {
+            "/robot/dexhand/mesh": ['Error loading model from "package://robot/dexhand.glb": timeout'],
+          },
+        }),
+      );
+    });
+
+    act(() => {
+      customRendererInstance.settings.errors.remove(
+        ["topics", "/robot/dexhand/mesh"],
+        "MODEL_FETCH_FAILED",
+      );
+    });
+
+    await waitFor(() => {
+      expect(mockContext.setSharedPanelState).toHaveBeenLastCalledWith({});
     });
   });
 
