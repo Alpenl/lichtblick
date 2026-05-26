@@ -250,6 +250,29 @@ function getVisionSurfaceLabel(args: {
   return undefined;
 }
 
+function getThreeDeeSharedState(
+  sharedPanelState: Record<string, unknown> | undefined,
+): Shared3DPanelState | undefined {
+  if (!sharedPanelState) {
+    return undefined;
+  }
+
+  if (
+    "syncedCamera" in sharedPanelState ||
+    "comparisonSceneRuntimeWarningsByTopic" in sharedPanelState
+  ) {
+    return sharedPanelState as Shared3DPanelState;
+  }
+
+  return sharedPanelState["3D"] as Shared3DPanelState | undefined;
+}
+
+function getSharedMvpCoverageState(
+  sharedPanelState: Record<string, unknown> | undefined,
+): MvpCoverageSharedState | undefined {
+  return sharedPanelState?.[MVP_COVERAGE_PANEL_TYPE] as MvpCoverageSharedState | undefined;
+}
+
 /**
  * A panel that renders a 3D scene. This is a thin wrapper around a `Renderer` instance.
  */
@@ -408,14 +431,9 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     () => new Map(),
     renderer,
   );
-  const syncedThreeDeeState = useMemo(
-    () => sharedPanelState?.["3D"] as Shared3DPanelState | undefined,
-    [sharedPanelState],
-  );
-  const mvpCoverageState = useMemo(
-    () => sharedPanelState?.[MVP_COVERAGE_PANEL_TYPE] as MvpCoverageSharedState | undefined,
-    [sharedPanelState],
-  );
+  const threeDeeSharedState = useMemo(() => getThreeDeeSharedState(sharedPanelState), [sharedPanelState]);
+  const syncedThreeDeeState = threeDeeSharedState?.syncedCamera;
+  const mvpCoverageState = useMemo(() => getSharedMvpCoverageState(sharedPanelState), [sharedPanelState]);
   const comparisonSurfaceLabel = useMemo(() => getComparisonSurfaceLabel(config.topics), [config.topics]);
   const blockedComparisonSurface = useMemo(
     () =>
@@ -475,6 +493,29 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     !showCriticalSyncRiskBanner &&
     blockedComparisonSurface == undefined &&
     comparisonRuntimeWarningLines.length > 0;
+  const publishedThreeDeeSharedState = useMemo<Shared3DPanelState>(() => {
+    const nextState: Shared3DPanelState = {};
+
+    if (config.scene.syncCamera === true) {
+      nextState.syncedCamera = {
+        cameraState,
+        followMode: config.followMode,
+        followTf: renderer?.followFrameId,
+      };
+    }
+
+    if (Object.keys(comparisonSceneRuntimeWarningsByTopic).length > 0) {
+      nextState.comparisonSceneRuntimeWarningsByTopic = comparisonSceneRuntimeWarningsByTopic;
+    }
+
+    return nextState;
+  }, [
+    cameraState,
+    comparisonSceneRuntimeWarningsByTopic,
+    config.followMode,
+    config.scene.syncCamera,
+    renderer?.followFrameId,
+  ]);
 
   // Config cameraState
   useEffect(() => {
@@ -488,19 +529,11 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
         // non-follow mode playback
         renderer.setCameraState(newCameraState);
         setConfig((prevConfig) => ({ ...prevConfig, cameraState: newCameraState }));
-
-        if (config.scene.syncCamera === true) {
-          context.setSharedPanelState({
-            cameraState: newCameraState,
-            followMode: config.followMode,
-            followTf: renderer.followFrameId,
-          });
-        }
       }
     };
     renderer?.addListener("cameraMove", listener);
     return () => void renderer?.removeListener("cameraMove", listener);
-  }, [config.scene.syncCamera, config.followMode, context, renderer?.followFrameId, renderer]);
+  }, [renderer]);
 
   // Handle user changes in the settings sidebar
   const actionHandler = useCallback(
@@ -509,18 +542,20 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
         const initialCameraState = renderer.getCameraState();
         renderer.settings.handleAction(action);
         const updatedCameraState = renderer.getCameraState();
-        // Communicate camera changes from settings to the global state if syncing.
-        if (updatedCameraState !== initialCameraState && config.scene.syncCamera === true) {
-          context.setSharedPanelState({
+        if (updatedCameraState !== initialCameraState && updatedCameraState) {
+          setConfig((prevConfig) => ({
+            ...prevConfig,
             cameraState: updatedCameraState,
-            followMode: config.followMode,
-            followTf: renderer.followFrameId,
-          });
+          }));
         }
       }
     },
-    [config.followMode, config.scene.syncCamera, context, renderer],
+    [renderer],
   );
+
+  useEffect(() => {
+    context.setSharedPanelState(publishedThreeDeeSharedState);
+  }, [context, publishedThreeDeeSharedState]);
 
   // Maintain the settings tree
   const [settingsTree, setSettingsTree] = useState<SettingsTreeNodes | undefined>(undefined);

@@ -17,10 +17,15 @@ import { CameraState } from "@lichtblick/suite-base/panels/ThreeDeeRender/camera
 
 export type InterfaceMode = "3d" | "image";
 
-export type Shared3DPanelState = {
+export type Shared3DCameraSyncState = {
   cameraState: CameraState;
   followMode: FollowMode;
   followTf: undefined | string;
+};
+
+export type Shared3DPanelState = {
+  syncedCamera?: Shared3DCameraSyncState;
+  comparisonSceneRuntimeWarningsByTopic?: Record<string, string[]>;
 };
 
 export type ThreeDeeRenderProps = {

@@ -680,6 +680,56 @@ describe("ThreeDeeRender", () => {
     });
   });
 
+  it("publishes comparison runtime warnings to shared 3D panel state", async () => {
+    const customRendererInstance = createMockRenderer();
+    jest.mocked(Renderer).mockImplementationOnce(() => customRendererInstance as any);
+    const mockContext = createMockContext({
+      initialState: {
+        topics: {
+          "/human/smplx/mesh": { visible: true },
+          "/human/smplx/keypoints": { visible: true },
+        },
+      },
+    });
+    const props = setup({}, mockContext);
+
+    render(<ThreeDeeRender {...props} />);
+
+    await waitFor(() => {
+      expect(mockContext.onRender).toBeDefined();
+    });
+
+    act(() => {
+      mockContext.onRender!(
+        {
+          currentFrame: [
+            MessageEventBuilder.messageEvent({
+              topic: "/human/smplx/mesh",
+              schemaName: "foxglove.SceneUpdate",
+              receiveTime: { sec: 12, nsec: 0 },
+              sizeInBytes: 128,
+              message: {
+                deletions: [],
+                entities: [],
+              },
+            }),
+          ],
+        },
+        jest.fn(),
+      );
+    });
+
+    await waitFor(() => {
+      expect(mockContext.setSharedPanelState).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          comparisonSceneRuntimeWarningsByTopic: {
+            "/human/smplx/mesh": ["no scene entities in latest update"],
+          },
+        }),
+      );
+    });
+  });
+
   it("clears comparison runtime warning banners after a healthy mesh update arrives", async () => {
     const customRendererInstance = createMockRenderer();
     jest.mocked(Renderer).mockImplementationOnce(() => customRendererInstance as any);

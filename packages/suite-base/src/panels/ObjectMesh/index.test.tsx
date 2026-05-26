@@ -40,6 +40,20 @@ function SeedMvpCoverageState({
   return <></>;
 }
 
+function SeedThreeDeeState({
+  sharedState,
+}: {
+  sharedState: Record<string, unknown>;
+}): React.JSX.Element {
+  const { updateSharedPanelState } = useCurrentLayoutActions();
+
+  useEffect(() => {
+    updateSharedPanelState("3D", sharedState);
+  }, [sharedState, updateSharedPanelState]);
+
+  return <></>;
+}
+
 function renderPanel({
   config = defaultConfig,
   openSiblingPanel = jest.fn(),
@@ -55,6 +69,7 @@ function renderPanel({
   topicStats,
   messages,
   sharedState,
+  threeDeeSharedState,
 }: {
   config?: React.ComponentProps<typeof ObjectMeshPanel>["config"];
   openSiblingPanel?: jest.Mock;
@@ -62,6 +77,7 @@ function renderPanel({
   datatypes?: Map<string, { definitions: readonly unknown[] }>;
   topicStats?: Map<string, { numMessages: number }>;
   sharedState?: Record<string, unknown>;
+  threeDeeSharedState?: Record<string, unknown>;
   messages?: Array<{
     topic: string;
     schemaName: string;
@@ -77,6 +93,7 @@ function renderPanel({
       <MockPanelContextProvider openSiblingPanel={openSiblingPanel}>
         <MockCurrentLayoutProvider>
           {sharedState ? <SeedMvpCoverageState sharedState={sharedState} /> : undefined}
+          {threeDeeSharedState ? <SeedThreeDeeState sharedState={threeDeeSharedState} /> : undefined}
           <MockMessagePipelineProvider
             topics={topics}
             datatypes={datatypes}
@@ -240,6 +257,47 @@ describe("ObjectMeshPanel", () => {
     });
 
     expect(await screen.findByText("Waiting for next object mesh update…")).toBeInTheDocument();
+  });
+
+  it("surfaces 3D runtime warnings when the comparison mesh stays invisible", async () => {
+    renderPanel({
+      messages: [
+        {
+          topic: "/object/main/mesh",
+          schemaName: "foxglove.SceneUpdate",
+          receiveTime: { sec: 12, nsec: 345000000 },
+          sizeInBytes: 256,
+          message: {
+            deletions: [],
+            entities: [
+              {
+                frame_id: "world",
+                id: "object-mesh",
+                models: [
+                  {
+                    url: "package://robot/object.glb",
+                    media_type: "model/gltf-binary",
+                    data: new Uint8Array(),
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+      topicStats: new Map([["/object/main/mesh", { numMessages: 1 }]]),
+      threeDeeSharedState: {
+        comparisonSceneRuntimeWarningsByTopic: {
+          "/object/main/mesh": ['Error loading model from "package://robot/object.glb": 404 Not Found'],
+        },
+      },
+    });
+
+    expect(await screen.findByText("Object mesh summary")).toBeInTheDocument();
+    expect(screen.getByText("3D runtime warnings")).toBeInTheDocument();
+    expect(
+      screen.getByText('Error loading model from "package://robot/object.glb": 404 Not Found'),
+    ).toBeInTheDocument();
   });
 
   it("surfaces warnings when mesh entities are incomplete", async () => {

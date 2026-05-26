@@ -23,6 +23,7 @@ import {
   MvpCoverageSharedState,
 } from "@lichtblick/suite-base/panels/MvpCoverage/sharedState";
 import { getTopicHealthIssue } from "@lichtblick/suite-base/panels/RawMessagesCommon/topicHealth";
+import { Shared3DPanelState } from "@lichtblick/suite-base/panels/ThreeDeeRender/types";
 import { TopicStats } from "@lichtblick/suite-base/players/types";
 import { SaveConfig } from "@lichtblick/suite-base/types/panels";
 
@@ -31,6 +32,10 @@ const selectMvpCoverageState = (state: {
   sharedPanelState?: Record<string, unknown>;
 }): MvpCoverageSharedState | undefined =>
   state.sharedPanelState?.[MVP_COVERAGE_PANEL_TYPE] as MvpCoverageSharedState | undefined;
+const selectThreeDeeSharedState = (state: {
+  sharedPanelState?: Record<string, unknown>;
+}): Shared3DPanelState | undefined =>
+  state.sharedPanelState?.["3D"] as Shared3DPanelState | undefined;
 const PREVIEW_LIMIT = 5;
 const PRIMITIVE_KEYS = [
   "models",
@@ -348,6 +353,7 @@ export function SceneUpdateSummaryPanel({
   const { topics, datatypes } = useDataSourceInfo();
   const topicStats = useMessagePipeline(selectTopicStats);
   const mvpCoverageState = useCurrentLayoutSelector(selectMvpCoverageState);
+  const threeDeeSharedState = useCurrentLayoutSelector(selectThreeDeeSharedState);
   const { topicPath, expectedSchemaName } = config;
 
   const topicName = useMemo(() => parseMessagePath(topicPath)?.topicName, [topicPath]);
@@ -408,6 +414,13 @@ export function SceneUpdateSummaryPanel({
       surfaceTouchesTopic(surface, topicName),
     );
   }, [mvpCoverageState?.blockedInspectionSurfaces, topicName]);
+  const comparisonRuntimeWarnings = useMemo(() => {
+    if (!topicName) {
+      return [];
+    }
+
+    return threeDeeSharedState?.comparisonSceneRuntimeWarningsByTopic?.[topicName] ?? [];
+  }, [threeDeeSharedState?.comparisonSceneRuntimeWarningsByTopic, topicName]);
 
   const openRawPayload = useCallback(() => {
     if (!topicName) {
@@ -541,6 +554,22 @@ export function SceneUpdateSummaryPanel({
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
                   {warning.reason}
+                </Typography>
+              </Stack>
+            ))}
+          </Stack>
+        ) : undefined}
+
+        {comparisonRuntimeWarnings.length > 0 ? (
+          <Stack className={classes.card} gap={1}>
+            <Typography variant="subtitle2">3D runtime warnings</Typography>
+            {comparisonRuntimeWarnings.map((warning) => (
+              <Stack key={warning} gap={0.25}>
+                <Typography variant="body2" color="warning.main">
+                  {warning}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  Comparison mesh rendering is degraded even though this topic is publishing.
                 </Typography>
               </Stack>
             ))}
