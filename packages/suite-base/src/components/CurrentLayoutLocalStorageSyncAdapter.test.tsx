@@ -3,7 +3,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { act, render } from "@testing-library/react";
+import { act, render, waitFor } from "@testing-library/react";
 
 import {
   CurrentLayoutLocalStorageSyncAdapter,
@@ -132,6 +132,19 @@ describe("CurrentLayoutLocalStorageSyncAdapter", () => {
     expect(mockLayoutManager.updateLayout).toHaveBeenCalledWith({
       id: mockLayoutId,
       data: modifiedData,
+    });
+  });
+
+  it("clears the saved layout snapshot when no layout is selected", async () => {
+    localStorage.setItem(LOCAL_STORAGE_STUDIO_LAYOUT_KEY, JSON.stringify(mockLayoutData));
+    (useCurrentLayoutSelector as jest.Mock).mockImplementation(() => {
+      return undefined;
+    });
+
+    renderComponent();
+
+    await waitFor(() => {
+      expect(localStorage.getItem(LOCAL_STORAGE_STUDIO_LAYOUT_KEY)).toBeNull();
     });
   });
 });

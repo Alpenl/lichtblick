@@ -49,6 +49,11 @@ export function CurrentLayoutLocalStorageSyncAdapter(): React.JSX.Element {
   }, [currentLayoutId]);
 
   useEffect(() => {
+    if (!currentLayoutId) {
+      localStorage.removeItem(LOCAL_STORAGE_STUDIO_LAYOUT_KEY);
+      return;
+    }
+
     if (!debouncedLayoutData) {
       return;
     }
@@ -56,7 +61,7 @@ export function CurrentLayoutLocalStorageSyncAdapter(): React.JSX.Element {
     const serializedLayoutData = JSON.stringify(debouncedLayoutData);
     assert(serializedLayoutData);
     localStorage.setItem(LOCAL_STORAGE_STUDIO_LAYOUT_KEY, serializedLayoutData);
-  }, [debouncedLayoutData]);
+  }, [currentLayoutId, debouncedLayoutData]);
 
   // Send new layoutData to layoutManager to be saved
   useAsync(async () => {
