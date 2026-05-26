@@ -629,6 +629,137 @@ describe("ThreeDeeRender", () => {
     });
   });
 
+  it("renders a comparison runtime warning banner when a visible mesh update has no scene entities", async () => {
+    const customRendererInstance = createMockRenderer();
+    jest.mocked(Renderer).mockImplementationOnce(() => customRendererInstance as any);
+    const mockContext = createMockContext({
+      initialState: {
+        topics: {
+          "/human/smplx/mesh": { visible: true },
+          "/human/smplx/keypoints": { visible: true },
+        },
+      },
+    });
+    const props = setup({}, mockContext);
+
+    const { getByTestId, queryByTestId } = render(<ThreeDeeRender {...props} />);
+
+    expect(queryByTestId("comparison-runtime-warning-banner")).not.toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(mockContext.onRender).toBeDefined();
+    });
+
+    act(() => {
+      mockContext.onRender!(
+        {
+          currentFrame: [
+            MessageEventBuilder.messageEvent({
+              topic: "/human/smplx/mesh",
+              schemaName: "foxglove.SceneUpdate",
+              receiveTime: { sec: 12, nsec: 0 },
+              sizeInBytes: 128,
+              message: {
+                deletions: [],
+                entities: [],
+              },
+            }),
+          ],
+        },
+        jest.fn(),
+      );
+    });
+
+    await waitFor(() => {
+      expect(getByTestId("comparison-runtime-warning-banner")).toHaveTextContent(
+        "Comparison / Human runtime warnings",
+      );
+      expect(getByTestId("comparison-runtime-warning-banner")).toHaveTextContent(
+        "/human/smplx/mesh: no scene entities in latest update",
+      );
+    });
+  });
+
+  it("clears comparison runtime warning banners after a healthy mesh update arrives", async () => {
+    const customRendererInstance = createMockRenderer();
+    jest.mocked(Renderer).mockImplementationOnce(() => customRendererInstance as any);
+    const mockContext = createMockContext({
+      initialState: {
+        topics: {
+          "/human/smplx/mesh": { visible: true },
+          "/human/smplx/keypoints": { visible: true },
+        },
+      },
+    });
+    const props = setup({}, mockContext);
+
+    const { queryByTestId } = render(<ThreeDeeRender {...props} />);
+
+    await waitFor(() => {
+      expect(mockContext.onRender).toBeDefined();
+    });
+
+    act(() => {
+      mockContext.onRender!(
+        {
+          currentFrame: [
+            MessageEventBuilder.messageEvent({
+              topic: "/human/smplx/mesh",
+              schemaName: "foxglove.SceneUpdate",
+              receiveTime: { sec: 12, nsec: 0 },
+              sizeInBytes: 128,
+              message: {
+                deletions: [],
+                entities: [],
+              },
+            }),
+          ],
+        },
+        jest.fn(),
+      );
+    });
+
+    await waitFor(() => {
+      expect(queryByTestId("comparison-runtime-warning-banner")).toBeInTheDocument();
+    });
+
+    act(() => {
+      mockContext.onRender!(
+        {
+          currentFrame: [
+            MessageEventBuilder.messageEvent({
+              topic: "/human/smplx/mesh",
+              schemaName: "foxglove.SceneUpdate",
+              receiveTime: { sec: 13, nsec: 0 },
+              sizeInBytes: 256,
+              message: {
+                deletions: [],
+                entities: [
+                  {
+                    frame_id: "world",
+                    id: "human-mesh",
+                    models: [
+                      {
+                        url: "package://demo/human.glb",
+                        media_type: "model/gltf-binary",
+                        data: new Uint8Array(),
+                      },
+                    ],
+                  },
+                ],
+              },
+            }),
+          ],
+        },
+        jest.fn(),
+      );
+    });
+
+    await waitFor(() => {
+      expect(queryByTestId("comparison-runtime-warning-banner")).not.toBeInTheDocument();
+    });
+  });
+
   it("renders a vision readiness banner for blocked MVP vision surfaces", async () => {
     const customRendererInstance = createMockRenderer();
     jest.mocked(Renderer).mockImplementationOnce(() => customRendererInstance as any);

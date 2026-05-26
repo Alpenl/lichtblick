@@ -100,6 +100,25 @@ const MVP_VISION_SURFACE_CONFIGS = [
   },
 ] as const;
 
+const SCENE_UPDATE_PRIMITIVE_KEYS = [
+  "models",
+  "cubes",
+  "spheres",
+  "cylinders",
+  "lines",
+  "triangles",
+  "texts",
+  "arrows",
+] as const;
+
+const MVP_COMPARISON_SCENE_UPDATE_TOPICS = new Set<string>([
+  "/human/smplx/mesh",
+  "/human/mano/left/mesh",
+  "/human/mano/right/mesh",
+  "/object/main/mesh",
+  "/robot/dexhand/mesh",
+]);
+
 function describeBlockedSurface(surface: MvpCoverageBlockedSurface): string {
   const details: string[] = [];
 
@@ -118,6 +137,77 @@ function describeBlockedSurface(surface: MvpCoverageBlockedSurface): string {
 
 function describeCriticalWarning(args: { label: string; reason: string }): string {
   return `${args.label}: ${args.reason}`;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value != undefined && typeof value === "object" && !Array.isArray(value);
+}
+
+function getRecordArray(value: unknown): Record<string, unknown>[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value.filter(isRecord);
+}
+
+function getByteLength(value: unknown): number {
+  if (value instanceof Uint8Array) {
+    return value.length;
+  }
+  if (Array.isArray(value)) {
+    return value.length;
+  }
+  return 0;
+}
+
+function isComparisonSceneUpdateTopic(topicName: string): boolean {
+  return MVP_COMPARISON_SCENE_UPDATE_TOPICS.has(topicName);
+}
+
+function getSceneUpdateRuntimeWarnings(message: Record<string, unknown>): string[] {
+  const entities = getRecordArray(message.entities);
+  if (entities.length === 0) {
+    return ["no scene entities in latest update"];
+  }
+
+  let emptyGeometryCount = 0;
+  let emptyModelResourceCount = 0;
+
+  for (const entity of entities) {
+    let entityPrimitiveCount = 0;
+
+    for (const key of SCENE_UPDATE_PRIMITIVE_KEYS) {
+      const values = getRecordArray(entity[key]);
+      entityPrimitiveCount += values.length;
+
+      if (key === "models") {
+        for (const model of values) {
+          const url = typeof model.url === "string" ? model.url : "";
+          const dataLength = getByteLength(model.data);
+          if (url.length === 0 && dataLength === 0) {
+            emptyModelResourceCount += 1;
+          }
+        }
+      }
+    }
+
+    if (entityPrimitiveCount === 0) {
+      emptyGeometryCount += 1;
+    }
+  }
+
+  const warnings: string[] = [];
+  if (emptyGeometryCount > 0) {
+    warnings.push(
+      emptyGeometryCount === entities.length
+        ? "no geometry primitives in latest update"
+        : `${emptyGeometryCount} entities have no geometry primitives`,
+    );
+  }
+  if (emptyModelResourceCount > 0) {
+    warnings.push(`${emptyModelResourceCount} model resources are empty`);
+  }
+  return warnings;
 }
 
 function getComparisonSurfaceLabel(
@@ -355,6 +445,36 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
   }, [mvpCoverageState?.criticalWarnings]);
   const showCriticalSyncRiskBanner =
     (interfaceMode === "3d" || interfaceMode === "image") && criticalSyncRiskLines.length > 0;
+  const visibleComparisonSceneUpdateTopics = useMemo(
+    () =>
+      Object.entries(config.topics)
+        .filter(
+          ([topic, topicConfig]) =>
+            topicConfig?.visible === true && isComparisonSceneUpdateTopic(topic),
+        )
+        .map(([topic]) => topic),
+    [config.topics],
+  );
+  const [comparisonSceneRuntimeWarningsByTopic, setComparisonSceneRuntimeWarningsByTopic] =
+    useState<Record<string, string[]>>({});
+  const comparisonRuntimeWarningLines = useMemo(() => {
+    if (!comparisonSurfaceLabel) {
+      return [];
+    }
+
+    return visibleComparisonSceneUpdateTopics.flatMap((topic) =>
+      (comparisonSceneRuntimeWarningsByTopic[topic] ?? []).map((warning) => `${topic}: ${warning}`),
+    );
+  }, [
+    comparisonSceneRuntimeWarningsByTopic,
+    comparisonSurfaceLabel,
+    visibleComparisonSceneUpdateTopics,
+  ]);
+  const showComparisonRuntimeWarningBanner =
+    interfaceMode === "3d" &&
+    !showCriticalSyncRiskBanner &&
+    blockedComparisonSurface == undefined &&
+    comparisonRuntimeWarningLines.length > 0;
 
   // Config cameraState
   useEffect(() => {
@@ -854,6 +974,60 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     renderRef.current.needsRender = true;
   }, [currentFrameMessages, renderer]);
 
+  useEffect(() => {
+    setComparisonSceneRuntimeWarningsByTopic((prev) => {
+      const nextEntries = Object.fromEntries(
+        Object.entries(prev).filter(([topic]) => visibleComparisonSceneUpdateTopics.includes(topic)),
+      );
+      return _.isEqual(prev, nextEntries) ? prev : nextEntries;
+    });
+  }, [visibleComparisonSceneUpdateTopics]);
+
+  useEffect(() => {
+    if (!currentFrameMessages) {
+      return;
+    }
+
+    setComparisonSceneRuntimeWarningsByTopic((prev) => {
+      let nextState = prev;
+
+      for (const message of currentFrameMessages) {
+        if (!visibleComparisonSceneUpdateTopics.includes(message.topic)) {
+          continue;
+        }
+        if (!isRecord(message.message)) {
+          continue;
+        }
+
+        const warnings = getSceneUpdateRuntimeWarnings(message.message);
+        const currentWarnings = nextState[message.topic] ?? [];
+        if (_.isEqual(currentWarnings, warnings)) {
+          continue;
+        }
+
+        if (nextState === prev) {
+          nextState = { ...prev };
+        }
+
+        if (warnings.length === 0) {
+          delete nextState[message.topic];
+        } else {
+          nextState[message.topic] = warnings;
+        }
+      }
+
+      if (nextState !== prev) {
+        for (const topic of Object.keys(nextState)) {
+          if (!visibleComparisonSceneUpdateTopics.includes(topic)) {
+            delete nextState[topic];
+          }
+        }
+      }
+
+      return nextState;
+    });
+  }, [currentFrameMessages, visibleComparisonSceneUpdateTopics]);
+
   // Update the renderer when the camera moves
   useEffect(() => {
     if (!_.isEqual(cameraState, renderer?.getCameraState())) {
@@ -1111,6 +1285,17 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
           <div className={classes.comparisonReadinessBanner} data-testid="comparison-readiness-banner">
             <div>{blockedComparisonSurface.label}</div>
             <div>{describeBlockedSurface(blockedComparisonSurface)}</div>
+          </div>
+        )}
+        {showComparisonRuntimeWarningBanner && comparisonSurfaceLabel && (
+          <div
+            className={classes.comparisonReadinessBanner}
+            data-testid="comparison-runtime-warning-banner"
+          >
+            <div>{`${comparisonSurfaceLabel} runtime warnings`}</div>
+            {comparisonRuntimeWarningLines.map((line) => (
+              <div key={line}>{line}</div>
+            ))}
           </div>
         )}
         {interfaceMode === "image" && !showCriticalSyncRiskBanner && blockedVisionSurface && (
