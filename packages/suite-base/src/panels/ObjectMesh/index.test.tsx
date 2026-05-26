@@ -204,6 +204,33 @@ describe("ObjectMeshPanel", () => {
     );
   });
 
+  it("lists blocked MVP surfaces when the object mesh topic has no messages", async () => {
+    renderPanel({
+      topicStats: new Map([["/object/main/mesh", { numMessages: 0 }]]),
+      sharedState: {
+        blockedSurfaces: [
+          {
+            label: "Comparison / Object",
+            missingTopics: [],
+            invalidTopics: [],
+            emptyTopics: ["/object/main/mesh"],
+          },
+          {
+            label: "Inspection / Object Mesh",
+            missingTopics: [],
+            invalidTopics: [],
+            emptyTopics: ["/object/main/mesh"],
+          },
+        ],
+      },
+    });
+
+    expect(await screen.findByText("Blocked MVP surfaces")).toBeInTheDocument();
+    expect(screen.getByText("Comparison / Object")).toBeInTheDocument();
+    expect(screen.getByText("Inspection / Object Mesh")).toBeInTheDocument();
+    expect(screen.getAllByText("empty /object/main/mesh").length).toBeGreaterThan(0);
+  });
+
   it("shows a waiting state while the object mesh topic is healthy but no message has arrived", async () => {
     renderPanel({
       topicStats: new Map(),
