@@ -15,6 +15,10 @@ const DEFINITION: SceneUpdateSummaryPanelDefinition = {
   rawMessagesTitle: "Left MANO Mesh Raw Messages",
   noTopicMessage: "No left MANO mesh topic configured.",
   waitingMessage: "Waiting for next left MANO mesh update…",
+  blockedTopicHealthMessage:
+    "Human comparison and left MANO inspection stay blocked until this topic resolves to foxglove.SceneUpdate.",
+  emptyTopicHealthMessage:
+    "Human comparison and left MANO inspection stay blank until this topic publishes scene entities.",
 };
 
 type LeftManoMeshPanelProps = {

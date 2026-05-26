@@ -163,7 +163,20 @@ describe("RobotMeshPanel", () => {
       ),
     );
     expect(emptyState).toHaveTextContent(
-      "Comparison and inspection views stay blocked until this topic resolves to foxglove.SceneUpdate.",
+      "Robot comparison and robot mesh inspection stay blocked until this topic resolves to foxglove.SceneUpdate.",
+    );
+  });
+
+  it("shows an empty-topic state with robot-surface impact guidance when the robot mesh topic has no messages", async () => {
+    renderPanel({
+      topicStats: new Map([["/robot/dexhand/mesh", { numMessages: 0 }]]),
+    });
+
+    const emptyState = await screen.findByText((content) =>
+      content.includes("Topic /robot/dexhand/mesh has no messages."),
+    );
+    expect(emptyState).toHaveTextContent(
+      "Robot comparison and robot mesh inspection stay blank until this topic publishes scene entities.",
     );
   });
 

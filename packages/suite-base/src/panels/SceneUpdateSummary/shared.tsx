@@ -77,6 +77,8 @@ export type SceneUpdateSummaryPanelDefinition = {
   rawMessagesTitle: string;
   noTopicMessage: string;
   waitingMessage: string;
+  blockedTopicHealthMessage?: string;
+  emptyTopicHealthMessage?: string;
 };
 
 type SceneUpdateSummaryPanelProps = {
@@ -109,13 +111,23 @@ type ModelResourceRow = {
 function getTopicHealthMessage(
   topicHealthIssue: { status: string; message: string },
   expectedSchemaName?: string,
+  definition?: Pick<
+    SceneUpdateSummaryPanelDefinition,
+    "blockedTopicHealthMessage" | "emptyTopicHealthMessage"
+  >,
 ): string {
   if (topicHealthIssue.status !== "empty") {
     const expectedTarget = expectedSchemaName ?? "the expected scene update schema";
-    return `${topicHealthIssue.message}\nComparison and inspection views stay blocked until this topic resolves to ${expectedTarget}.`;
+    return `${topicHealthIssue.message}\n${
+      definition?.blockedTopicHealthMessage ??
+      `Comparison and inspection views stay blocked until this topic resolves to ${expectedTarget}.`
+    }`;
   }
 
-  return `${topicHealthIssue.message}\nComparison and inspection views stay blank until this topic publishes scene entities.`;
+  return `${topicHealthIssue.message}\n${
+    definition?.emptyTopicHealthMessage ??
+    "Comparison and inspection views stay blank until this topic publishes scene entities."
+  }`;
 }
 
 function selectTopicStats(ctx: MessagePipelineContext) {
@@ -369,7 +381,9 @@ export function SceneUpdateSummaryPanel({
     return (
       <>
         <PanelToolbar />
-        <EmptyState>{getTopicHealthMessage(topicHealthIssue, expectedSchemaName)}</EmptyState>
+        <EmptyState>
+          {getTopicHealthMessage(topicHealthIssue, expectedSchemaName, definition)}
+        </EmptyState>
       </>
     );
   }

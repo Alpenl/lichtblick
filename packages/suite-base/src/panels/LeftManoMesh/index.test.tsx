@@ -163,7 +163,20 @@ describe("LeftManoMeshPanel", () => {
       ),
     );
     expect(emptyState).toHaveTextContent(
-      "Comparison and inspection views stay blocked until this topic resolves to foxglove.SceneUpdate.",
+      "Human comparison and left MANO inspection stay blocked until this topic resolves to foxglove.SceneUpdate.",
+    );
+  });
+
+  it("shows an empty-topic state with left-hand impact guidance when the left MANO mesh topic has no messages", async () => {
+    renderPanel({
+      topicStats: new Map([["/human/mano/left/mesh", { numMessages: 0 }]]),
+    });
+
+    const emptyState = await screen.findByText((content) =>
+      content.includes("Topic /human/mano/left/mesh has no messages."),
+    );
+    expect(emptyState).toHaveTextContent(
+      "Human comparison and left MANO inspection stay blank until this topic publishes scene entities.",
     );
   });
 

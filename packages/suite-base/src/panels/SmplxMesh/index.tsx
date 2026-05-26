@@ -15,6 +15,10 @@ const DEFINITION: SceneUpdateSummaryPanelDefinition = {
   rawMessagesTitle: "SMPL-X Mesh Raw Messages",
   noTopicMessage: "No SMPL-X mesh topic configured.",
   waitingMessage: "Waiting for next SMPL-X mesh update…",
+  blockedTopicHealthMessage:
+    "Human comparison and SMPL-X mesh inspection stay blocked until this topic resolves to foxglove.SceneUpdate.",
+  emptyTopicHealthMessage:
+    "Human comparison and SMPL-X mesh inspection stay blank until this topic publishes scene entities.",
 };
 
 type SmplxMeshPanelProps = {

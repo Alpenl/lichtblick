@@ -163,7 +163,7 @@ describe("SmplxMeshPanel", () => {
       ),
     );
     expect(emptyState).toHaveTextContent(
-      "Comparison and inspection views stay blocked until this topic resolves to foxglove.SceneUpdate.",
+      "Human comparison and SMPL-X mesh inspection stay blocked until this topic resolves to foxglove.SceneUpdate.",
     );
   });
 
@@ -176,7 +176,7 @@ describe("SmplxMeshPanel", () => {
       content.includes("Topic /human/smplx/mesh has no messages."),
     );
     expect(emptyState).toHaveTextContent(
-      "Comparison and inspection views stay blank until this topic publishes scene entities.",
+      "Human comparison and SMPL-X mesh inspection stay blank until this topic publishes scene entities.",
     );
   });
 

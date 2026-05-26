@@ -12,6 +12,10 @@ const DEFINITION: SceneUpdateSummaryPanelDefinition = {
   rawMessagesTitle: "Object Mesh Raw Messages",
   noTopicMessage: "No object mesh topic configured.",
   waitingMessage: "Waiting for next object mesh update…",
+  blockedTopicHealthMessage:
+    "Object comparison and object mesh inspection stay blocked until this topic resolves to foxglove.SceneUpdate.",
+  emptyTopicHealthMessage:
+    "Object comparison and object mesh inspection stay blank until this topic publishes scene entities.",
 };
 
 type ObjectMeshPanelProps = {

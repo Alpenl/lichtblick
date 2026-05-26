@@ -15,6 +15,10 @@ const DEFINITION: SceneUpdateSummaryPanelDefinition = {
   rawMessagesTitle: "Robot Mesh Raw Messages",
   noTopicMessage: "No robot mesh topic configured.",
   waitingMessage: "Waiting for next robot mesh update…",
+  blockedTopicHealthMessage:
+    "Robot comparison and robot mesh inspection stay blocked until this topic resolves to foxglove.SceneUpdate.",
+  emptyTopicHealthMessage:
+    "Robot comparison and robot mesh inspection stay blank until this topic publishes scene entities.",
 };
 
 type RobotMeshPanelProps = {

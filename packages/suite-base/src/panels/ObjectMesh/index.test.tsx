@@ -165,7 +165,20 @@ describe("ObjectMeshPanel", () => {
       ),
     );
     expect(emptyState).toHaveTextContent(
-      "Comparison and inspection views stay blocked until this topic resolves to foxglove.SceneUpdate.",
+      "Object comparison and object mesh inspection stay blocked until this topic resolves to foxglove.SceneUpdate.",
+    );
+  });
+
+  it("shows an empty-topic state with object-surface impact guidance when the object mesh topic has no messages", async () => {
+    renderPanel({
+      topicStats: new Map([["/object/main/mesh", { numMessages: 0 }]]),
+    });
+
+    const emptyState = await screen.findByText((content) =>
+      content.includes("Topic /object/main/mesh has no messages."),
+    );
+    expect(emptyState).toHaveTextContent(
+      "Object comparison and object mesh inspection stay blank until this topic publishes scene entities.",
     );
   });
 

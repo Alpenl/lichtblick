@@ -163,7 +163,20 @@ describe("RightManoMeshPanel", () => {
       ),
     );
     expect(emptyState).toHaveTextContent(
-      "Comparison and inspection views stay blocked until this topic resolves to foxglove.SceneUpdate.",
+      "Human comparison and right MANO inspection stay blocked until this topic resolves to foxglove.SceneUpdate.",
+    );
+  });
+
+  it("shows an empty-topic state with right-hand impact guidance when the right MANO mesh topic has no messages", async () => {
+    renderPanel({
+      topicStats: new Map([["/human/mano/right/mesh", { numMessages: 0 }]]),
+    });
+
+    const emptyState = await screen.findByText((content) =>
+      content.includes("Topic /human/mano/right/mesh has no messages."),
+    );
+    expect(emptyState).toHaveTextContent(
+      "Human comparison and right MANO inspection stay blank until this topic publishes scene entities.",
     );
   });
 
