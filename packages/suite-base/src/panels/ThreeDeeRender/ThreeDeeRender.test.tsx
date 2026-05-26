@@ -378,6 +378,165 @@ describe("ThreeDeeRender", () => {
     });
   });
 
+  it("renders a critical sync risk banner for MVP runtime blockers", async () => {
+    const customRendererInstance = createMockRenderer();
+    jest.mocked(Renderer).mockImplementationOnce(() => customRendererInstance as any);
+    const mockContext = createMockContext();
+    const props = setup({}, mockContext);
+
+    const { getByTestId, queryByTestId } = render(<ThreeDeeRender {...props} />);
+
+    expect(queryByTestId("critical-sync-risk-banner")).not.toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(mockContext.onRender).toBeDefined();
+    });
+
+    act(() => {
+      mockContext.onRender!(
+        {
+          sharedPanelState: {
+            MvpCoverage: {
+              criticalWarnings: [
+                {
+                  label: "Unified TF tree",
+                  reason: "empty /tf breaks the shared human/object/robot alignment.",
+                  topics: ["/tf"],
+                },
+                {
+                  label: "Fixed camera calibration",
+                  reason:
+                    "empty /mvp/camera/fixed/camera_info blocks fixed camera and depth surfaces.",
+                  topics: ["/mvp/camera/fixed/camera_info"],
+                },
+              ],
+            },
+          },
+        },
+        jest.fn(),
+      );
+    });
+
+    await waitFor(() => {
+      expect(getByTestId("critical-sync-risk-banner")).toHaveTextContent("Unified TF tree");
+      expect(getByTestId("critical-sync-risk-banner")).toHaveTextContent(
+        "empty /tf breaks the shared human/object/robot alignment.",
+      );
+      expect(getByTestId("critical-sync-risk-banner")).toHaveTextContent(
+        "Fixed camera calibration",
+      );
+    });
+  });
+
+  it("prioritizes critical sync risk banners over blocked comparison banners", async () => {
+    const customRendererInstance = createMockRenderer();
+    jest.mocked(Renderer).mockImplementationOnce(() => customRendererInstance as any);
+    const mockContext = createMockContext({
+      initialState: {
+        topics: {
+          "/human/smplx/mesh": { visible: true },
+          "/human/smplx/keypoints": { visible: true },
+        },
+      },
+    });
+    const props = setup({}, mockContext);
+
+    const { getByTestId, queryByTestId } = render(<ThreeDeeRender {...props} />);
+
+    await waitFor(() => {
+      expect(mockContext.onRender).toBeDefined();
+    });
+
+    act(() => {
+      mockContext.onRender!(
+        {
+          sharedPanelState: {
+            MvpCoverage: {
+              criticalWarnings: [
+                {
+                  label: "Unified TF tree",
+                  reason: "empty /tf breaks the shared human/object/robot alignment.",
+                  topics: ["/tf"],
+                },
+              ],
+              blockedSurfaces: [
+                {
+                  label: "Comparison / Human",
+                  missingTopics: ["/human/smplx/mesh"],
+                  invalidTopics: [],
+                  emptyTopics: ["/tf"],
+                },
+              ],
+            },
+          },
+        },
+        jest.fn(),
+      );
+    });
+
+    await waitFor(() => {
+      expect(getByTestId("critical-sync-risk-banner")).toHaveTextContent("Unified TF tree");
+    });
+
+    expect(queryByTestId("comparison-readiness-banner")).not.toBeInTheDocument();
+  });
+
+  it("prioritizes critical sync risk banners over blocked vision banners", async () => {
+    const customRendererInstance = createMockRenderer();
+    jest.mocked(Renderer).mockImplementationOnce(() => customRendererInstance as any);
+    const mockContext = createMockContext({
+      initialState: {
+        imageMode: {
+          imageTopic: "/mvp/camera/fixed/compressed",
+          calibrationTopic: "/mvp/camera/fixed/camera_info",
+        },
+      },
+    });
+    const props = setup({ interfaceMode: "image" }, mockContext);
+
+    const { getByTestId, queryByTestId } = render(<ThreeDeeRender {...props} />);
+
+    await waitFor(() => {
+      expect(mockContext.onRender).toBeDefined();
+    });
+
+    act(() => {
+      mockContext.onRender!(
+        {
+          sharedPanelState: {
+            MvpCoverage: {
+              criticalWarnings: [
+                {
+                  label: "Fixed camera calibration",
+                  reason:
+                    "empty /mvp/camera/fixed/camera_info blocks fixed camera and depth surfaces.",
+                  topics: ["/mvp/camera/fixed/camera_info"],
+                },
+              ],
+              blockedVisionSurfaces: [
+                {
+                  label: "Vision / Fixed Camera",
+                  missingTopics: [],
+                  invalidTopics: [],
+                  emptyTopics: ["/mvp/camera/fixed/camera_info"],
+                },
+              ],
+            },
+          },
+        },
+        jest.fn(),
+      );
+    });
+
+    await waitFor(() => {
+      expect(getByTestId("critical-sync-risk-banner")).toHaveTextContent(
+        "Fixed camera calibration",
+      );
+    });
+
+    expect(queryByTestId("vision-readiness-banner")).not.toBeInTheDocument();
+  });
+
   it("renders a comparison readiness banner for blocked MVP comparison surfaces", async () => {
     const customRendererInstance = createMockRenderer();
     jest.mocked(Renderer).mockImplementationOnce(() => customRendererInstance as any);

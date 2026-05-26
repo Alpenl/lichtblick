@@ -116,6 +116,10 @@ function describeBlockedSurface(surface: MvpCoverageBlockedSurface): string {
   return details.join(" · ");
 }
 
+function describeCriticalWarning(args: { label: string; reason: string }): string {
+  return `${args.label}: ${args.reason}`;
+}
+
 function getComparisonSurfaceLabel(
   configTopics: Readonly<Record<string, { visible?: boolean } | undefined>>,
 ): string | undefined {
@@ -345,6 +349,12 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
         : undefined,
     [mvpCoverageState?.blockedVisionSurfaces, visionSurfaceLabel],
   );
+  const criticalSyncRiskLines = useMemo(() => {
+    const warnings = mvpCoverageState?.criticalWarnings ?? [];
+    return warnings.map((warning) => describeCriticalWarning(warning));
+  }, [mvpCoverageState?.criticalWarnings]);
+  const showCriticalSyncRiskBanner =
+    (interfaceMode === "3d" || interfaceMode === "image") && criticalSyncRiskLines.length > 0;
 
   // Config cameraState
   useEffect(() => {
@@ -1090,13 +1100,20 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
               : "messages"}
           </div>
         )}
-        {interfaceMode === "3d" && blockedComparisonSurface && (
+        {showCriticalSyncRiskBanner && (
+          <div className={classes.criticalSyncRiskBanner} data-testid="critical-sync-risk-banner">
+            {criticalSyncRiskLines.map((line) => (
+              <div key={line}>{line}</div>
+            ))}
+          </div>
+        )}
+        {interfaceMode === "3d" && !showCriticalSyncRiskBanner && blockedComparisonSurface && (
           <div className={classes.comparisonReadinessBanner} data-testid="comparison-readiness-banner">
             <div>{blockedComparisonSurface.label}</div>
             <div>{describeBlockedSurface(blockedComparisonSurface)}</div>
           </div>
         )}
-        {interfaceMode === "image" && blockedVisionSurface && (
+        {interfaceMode === "image" && !showCriticalSyncRiskBanner && blockedVisionSurface && (
           <div className={classes.comparisonReadinessBanner} data-testid="vision-readiness-banner">
             <div>{blockedVisionSurface.label}</div>
             <div>{describeBlockedSurface(blockedVisionSurface)}</div>
