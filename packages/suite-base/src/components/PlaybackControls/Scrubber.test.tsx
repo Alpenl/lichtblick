@@ -382,6 +382,58 @@ describe("Scrubber", () => {
     expect(screen.queryByTestId("mvp-comparison-blocked-overlay")).not.toBeInTheDocument();
   });
 
+  it("renders a blocked inspection overlay on the scrubber when MVP inspection surfaces are unavailable", async () => {
+    render(
+      <MockCurrentLayoutProvider>
+        <SeedMvpCueState
+          sharedState={{
+            demoCues: {
+              ready: true,
+              reason: "Milestone 1 overlap window proven",
+              recommendedWindow: {
+                start: { sec: 12, nsec: 0 },
+                end: { sec: 16, nsec: 0 },
+                duration: { sec: 4, nsec: 0 },
+              },
+              checkpoints: [],
+            },
+            blockedInspectionSurfaces: [
+              {
+                label: "Inspection / SMPL-X Parameters",
+                missingTopics: [],
+                invalidTopics: [],
+                emptyTopics: ["/human/smplx/parameters"],
+              },
+            ],
+          }}
+        />
+        <MockMessagePipelineProvider
+          activeData={{
+            startTime: { sec: 10, nsec: 0 },
+            currentTime: { sec: 12, nsec: 0 },
+            endTime: { sec: 20, nsec: 0 },
+          }}
+        >
+          <Scrubber onSeek={jest.fn()} />
+        </MockMessagePipelineProvider>
+      </MockCurrentLayoutProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("mvp-inspection-blocked-overlay")).toBeInTheDocument();
+    });
+
+    expect(screen.getByTestId("mvp-inspection-blocked-overlay")).toHaveStyle({
+      left: "0%",
+      width: "100%",
+    });
+    expect(screen.getByTestId("mvp-inspection-blocked-overlay")).toHaveAttribute(
+      "title",
+      "Inspection / SMPL-X Parameters: empty /human/smplx/parameters",
+    );
+    expect(screen.queryByTestId("mvp-demo-window")).not.toBeInTheDocument();
+  });
+
   it("renders the MVP recommended playback window within the active playback range", async () => {
     render(
       <MockCurrentLayoutProvider>
