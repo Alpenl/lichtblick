@@ -412,6 +412,45 @@ describe("PlaybackPerformance", () => {
     expect(screen.getByTestId("mvp-shared-cue-state")).toHaveTextContent('"recommendedWindow"');
   });
 
+  it("self-seeds MVP cue state when playback performance is the first baseline tab to mount", async () => {
+    render(
+      <MockCurrentLayoutProvider>
+        <MockMessagePipelineProvider
+          topics={FULL_MVP_TOPICS}
+          topicStats={FULL_MVP_TOPIC_STATS}
+          progress={{
+            memoryInfo: {
+              "Preloaded messages": 4 * 1024 * 1024,
+            },
+          }}
+          activeData={{
+            startTime: { sec: 10, nsec: 0 },
+            currentTime: { sec: 12, nsec: 0 },
+            endTime: { sec: 20, nsec: 0 },
+            isPlaying: false,
+            speed: 1,
+            totalBytesReceived: 0,
+            messages: [],
+          }}
+        >
+          <PlaybackPerformance />
+        </MockMessagePipelineProvider>
+        <SharedCueStateProbe />
+      </MockCurrentLayoutProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Player memory footprint")).toBeInTheDocument();
+    });
+
+    expect(screen.getByText("MVP performance baseline")).toBeInTheDocument();
+    expect(
+      screen.getByText("Observe recommended segment 10.000000000 -> 20.000000000 (0:00:10.000)"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Jump to segment start" })).toBeInTheDocument();
+    expect(screen.getByTestId("mvp-shared-cue-state")).toHaveTextContent('"recommendedWindow"');
+  });
+
   it("explains why MVP cue guidance is unavailable and surfaces critical sync risks", async () => {
     render(
       <MockCurrentLayoutProvider>

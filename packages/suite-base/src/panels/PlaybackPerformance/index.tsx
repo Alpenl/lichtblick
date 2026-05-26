@@ -20,23 +20,34 @@ import { ReactElement } from "react";
 
 import { Time, subtract as subtractTimes, toSec } from "@lichtblick/rostime";
 import { Immutable } from "@lichtblick/suite";
+import { useDataSourceInfo } from "@lichtblick/suite-base/PanelAPI";
 import CopyButton from "@lichtblick/suite-base/components/CopyButton";
 import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
 import Panel from "@lichtblick/suite-base/components/Panel";
 import PanelToolbar from "@lichtblick/suite-base/components/PanelToolbar";
 import { Sparkline, SparklinePoint } from "@lichtblick/suite-base/components/Sparkline";
 import Stack from "@lichtblick/suite-base/components/Stack";
-import { useCurrentLayoutSelector } from "@lichtblick/suite-base/context/CurrentLayoutContext";
+import {
+  useCurrentLayoutActions,
+  useCurrentLayoutSelector,
+} from "@lichtblick/suite-base/context/CurrentLayoutContext";
+import { buildMvpCoverageSharedState } from "@lichtblick/suite-base/panels/MvpCoverage/buildSharedState";
+import { summarizeMvpCoverage } from "@lichtblick/suite-base/panels/MvpCoverage/contract";
 import {
   MVP_COVERAGE_PANEL_TYPE,
   MvpCoverageBlockedSurface,
   MvpCoverageSharedState,
 } from "@lichtblick/suite-base/panels/MvpCoverage/sharedState";
-import { PlayerPresence, PlayerStateActiveData } from "@lichtblick/suite-base/players/types";
+import {
+  PlayerPresence,
+  PlayerStateActiveData,
+  TopicStats,
+} from "@lichtblick/suite-base/players/types";
 import { formatDuration } from "@lichtblick/suite-base/util/formatTime";
 import { formatTimeRaw } from "@lichtblick/suite-base/util/time";
 
 const TIME_RANGE = 5000;
+const EMPTY_TOPIC_STATS = new Map<string, TopicStats>();
 const selectMvpCoverageState = (state: {
   sharedPanelState?: Record<string, unknown>;
 }): MvpCoverageSharedState | undefined =>
@@ -790,6 +801,7 @@ export function UnconnectedPlaybackPerformance({
 }
 
 function PlaybackPerformance() {
+  const { topics } = useDataSourceInfo();
   const timestamp = Date.now();
   const activeData = useMessagePipeline(
     React.useCallback(({ playerState }) => playerState.activeData, []),
@@ -800,16 +812,51 @@ function PlaybackPerformance() {
   const memoryInfo = useMessagePipeline(
     React.useCallback(({ playerState }) => playerState.progress.memoryInfo, []),
   );
+  const topicStats = useMessagePipeline(
+    React.useCallback(
+      ({ playerState }) => playerState.activeData?.topicStats ?? EMPTY_TOPIC_STATS,
+      [],
+    ),
+  );
   const pausePlayback = useMessagePipeline((ctx) => ctx.pausePlayback);
   const seekPlayback = useMessagePipeline((ctx) => ctx.seekPlayback);
+  const { getCurrentLayoutState, updateSharedPanelState } = useCurrentLayoutActions();
   const mvpCoverageState = useCurrentLayoutSelector(selectMvpCoverageState);
+  const ownsSharedState = React.useRef(false);
+  const fallbackMvpCoverageState = React.useMemo(
+    () => buildMvpCoverageSharedState(summarizeMvpCoverage(topics, topicStats)),
+    [topicStats, topics],
+  );
+
+  React.useEffect(() => {
+    const latestSharedState = getCurrentLayoutState().sharedPanelState?.[
+      MVP_COVERAGE_PANEL_TYPE
+    ] as MvpCoverageSharedState | undefined;
+    const latestSharedStateMatchesFallback =
+      latestSharedState != undefined && _.isEqual(latestSharedState, fallbackMvpCoverageState);
+
+    if (latestSharedState != undefined && !latestSharedStateMatchesFallback) {
+      ownsSharedState.current = false;
+      return;
+    }
+
+    if (
+      latestSharedState == undefined ||
+      ownsSharedState.current ||
+      latestSharedStateMatchesFallback
+    ) {
+      ownsSharedState.current = true;
+      updateSharedPanelState(MVP_COVERAGE_PANEL_TYPE, fallbackMvpCoverageState);
+    }
+  }, [fallbackMvpCoverageState, getCurrentLayoutState, updateSharedPanelState]);
+
   return (
     <UnconnectedPlaybackPerformance
       timestamp={timestamp}
       activeData={activeData}
       memoryInfo={memoryInfo}
       presence={presence}
-      mvpCoverageState={mvpCoverageState}
+      mvpCoverageState={mvpCoverageState ?? fallbackMvpCoverageState}
       pausePlayback={pausePlayback}
       seekPlayback={seekPlayback}
     />

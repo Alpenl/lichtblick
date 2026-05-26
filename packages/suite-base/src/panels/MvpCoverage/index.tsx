@@ -20,6 +20,7 @@ import { TopicStats } from "@lichtblick/suite-base/players/types";
 import { formatDuration } from "@lichtblick/suite-base/util/formatTime";
 import { formatTimeRaw } from "@lichtblick/suite-base/util/time";
 
+import { buildMvpCoverageSharedState } from "./buildSharedState";
 import { MVP_TOPIC_CONTRACT, MvpStage, summarizeMvpCoverage } from "./contract";
 import { MVP_COVERAGE_PANEL_TYPE, MvpCoverageSharedState } from "./sharedState";
 
@@ -284,25 +285,8 @@ function MvpCoveragePanel(): React.JSX.Element {
     [summary.layoutReadiness.blockedSurfaces],
   );
   const sharedCueState = useMemo<MvpCoverageSharedState>(
-    () => ({
-      demoCues: {
-        ready: summary.demoCues.ready,
-        reason: summary.demoCues.reason,
-        recommendedWindow: summary.demoCues.recommendedWindow,
-        checkpoints: summary.demoCues.checkpoints,
-      },
-      criticalWarnings: summary.criticalWarnings,
-      blockedSurfaces: summary.layoutReadiness.blockedSurfaces.filter((surface) =>
-        surface.label.startsWith("Comparison / "),
-      ),
-      blockedVisionSurfaces: summary.layoutReadiness.blockedSurfaces.filter((surface) =>
-        surface.label.startsWith("Vision / "),
-      ),
-      blockedInspectionSurfaces: summary.layoutReadiness.blockedSurfaces.filter((surface) =>
-        surface.label.startsWith("Inspection / "),
-      ),
-    }),
-    [summary.criticalWarnings, summary.demoCues, summary.layoutReadiness.blockedSurfaces],
+    () => buildMvpCoverageSharedState(summary),
+    [summary],
   );
 
   useEffect(() => {
