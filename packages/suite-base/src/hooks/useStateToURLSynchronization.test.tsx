@@ -82,4 +82,55 @@ describe("useStateToURLSynchronization", () => {
       "http://localhost/?ds=test-source2&ds.b=two&ds.c=three&time=1970-01-01T00:00:01.000000001Z",
     );
   });
+
+  it("clears stale data-source url params when player url state disappears", () => {
+    const spy = jest.spyOn(window.history, "replaceState");
+
+    (useMessagePipeline as jest.Mock).mockImplementation((selector) =>
+      selector({
+        playerState: {
+          activeData: {
+            currentTime: { sec: 1, nsec: 1 },
+          },
+          capabilities: ["playbackControl"],
+          urlState: {
+            sourceId: "test-source",
+            parameters: { url: "file-one" },
+          },
+        },
+      }),
+    );
+
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <EventsProvider>{children}</EventsProvider>
+    );
+
+    const { rerender } = renderHook(useStateToURLSynchronization, { wrapper });
+
+    expect(spy).toHaveBeenLastCalledWith(
+      undefined,
+      "",
+      "http://localhost/?ds=test-source&ds.url=file-one&time=1970-01-01T00:00:01.000000001Z",
+    );
+
+    (useMessagePipeline as jest.Mock).mockImplementation((selector) =>
+      selector({
+        playerState: {
+          activeData: {
+            currentTime: { sec: 1, nsec: 1 },
+          },
+          capabilities: ["playbackControl"],
+          urlState: undefined,
+        },
+      }),
+    );
+
+    rerender();
+
+    expect(spy).toHaveBeenLastCalledWith(
+      undefined,
+      "",
+      "http://localhost/?time=1970-01-01T00:00:01.000000001Z",
+    );
+  });
 });

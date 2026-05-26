@@ -50,6 +50,11 @@ export function useStateToURLSynchronization(): void {
   // Sync player state with the url.
   useEffect(() => {
     if (stablePlayerUrlState == undefined) {
+      updateUrl({
+        ds: undefined,
+        dsParams: {},
+        dsParamsArray: {},
+      });
       return;
     }
 
