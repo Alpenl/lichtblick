@@ -69,6 +69,7 @@ type PlaybackPerformanceSummaryInput = {
   demoCues?: MvpCoverageSharedState["demoCues"];
   criticalWarnings?: MvpCoverageSharedState["criticalWarnings"];
   blockedSurfaces?: MvpCoverageSharedState["blockedSurfaces"];
+  blockedVisionSurfaces?: MvpCoverageSharedState["blockedVisionSurfaces"];
   memoryInfoEntries: SnapshotSummaryEntry[];
   loadTimingEntries: SnapshotSummaryEntry[];
   runtimeExtremaEntries: SnapshotRuntimeEntry[];
@@ -162,11 +163,16 @@ function getFreezeReadiness({
   demoCues,
   criticalWarnings,
   blockedSurfaces,
+  blockedVisionSurfaces,
   loadTimingEntries,
   memoryInfoEntries,
   runtimeExtremaEntries,
 }: PlaybackPerformanceSummaryInput): string {
-  if ((criticalWarnings?.length ?? 0) > 0 || (blockedSurfaces?.length ?? 0) > 0) {
+  if (
+    (criticalWarnings?.length ?? 0) > 0 ||
+    (blockedSurfaces?.length ?? 0) > 0 ||
+    (blockedVisionSurfaces?.length ?? 0) > 0
+  ) {
     return "Needs follow-up";
   }
 
@@ -187,6 +193,7 @@ function buildPlaybackPerformanceSnapshot({
   demoCues,
   criticalWarnings,
   blockedSurfaces,
+  blockedVisionSurfaces,
   memoryInfoEntries,
   loadTimingEntries,
   runtimeExtremaEntries,
@@ -222,6 +229,12 @@ function buildPlaybackPerformanceSnapshot({
   );
   appendSnapshotSection(
     lines,
+    "Vision surface readiness",
+    blockedVisionSurfaces?.map((surface) => `${surface.label}: ${describeBlockedSurface(surface)}`) ??
+      [],
+  );
+  appendSnapshotSection(
+    lines,
     "Load timing",
     loadTimingEntries.map((entry) => `${entry.label}: ${entry.summary}`),
   );
@@ -244,6 +257,7 @@ function buildDemoFreezeSummary({
   demoCues,
   criticalWarnings,
   blockedSurfaces,
+  blockedVisionSurfaces,
   memoryInfoEntries,
   loadTimingEntries,
   runtimeExtremaEntries,
@@ -260,6 +274,7 @@ function buildDemoFreezeSummary({
       demoCues,
       criticalWarnings,
       blockedSurfaces,
+      blockedVisionSurfaces,
       memoryInfoEntries,
       loadTimingEntries,
       runtimeExtremaEntries,
@@ -288,6 +303,9 @@ function buildDemoFreezeSummary({
       []),
     ...(blockedSurfaces?.map(
       (surface) => `Blocked surface: ${surface.label}: ${describeBlockedSurface(surface)}`,
+    ) ?? []),
+    ...(blockedVisionSurfaces?.map(
+      (surface) => `Blocked vision surface: ${surface.label}: ${describeBlockedSurface(surface)}`,
     ) ?? []),
   ];
   if (freezeBlockers.length > 0) {
@@ -496,6 +514,7 @@ export function UnconnectedPlaybackPerformance({
         demoCues: mvpCoverageState?.demoCues,
         criticalWarnings: mvpCoverageState?.criticalWarnings,
         blockedSurfaces: mvpCoverageState?.blockedSurfaces,
+        blockedVisionSurfaces: mvpCoverageState?.blockedVisionSurfaces,
         memoryInfoEntries,
         loadTimingEntries,
         runtimeExtremaEntries,
@@ -505,6 +524,7 @@ export function UnconnectedPlaybackPerformance({
       loadTimingEntries,
       memoryInfoEntries,
       mvpCoverageState?.blockedSurfaces,
+      mvpCoverageState?.blockedVisionSurfaces,
       mvpCoverageState?.criticalWarnings,
       mvpCoverageState?.demoCues,
       runtimeExtremaEntries,
@@ -517,6 +537,7 @@ export function UnconnectedPlaybackPerformance({
         demoCues: mvpCoverageState?.demoCues,
         criticalWarnings: mvpCoverageState?.criticalWarnings,
         blockedSurfaces: mvpCoverageState?.blockedSurfaces,
+        blockedVisionSurfaces: mvpCoverageState?.blockedVisionSurfaces,
         memoryInfoEntries,
         loadTimingEntries,
         runtimeExtremaEntries,
@@ -526,6 +547,7 @@ export function UnconnectedPlaybackPerformance({
       loadTimingEntries,
       memoryInfoEntries,
       mvpCoverageState?.blockedSurfaces,
+      mvpCoverageState?.blockedVisionSurfaces,
       mvpCoverageState?.criticalWarnings,
       mvpCoverageState?.demoCues,
       runtimeExtremaEntries,
@@ -618,6 +640,25 @@ export function UnconnectedPlaybackPerformance({
                 ) : (
                   <Typography variant="caption" color="text.secondary">
                     Human/object/robot comparison surfaces have the required topics and messages.
+                  </Typography>
+                )}
+              </Stack>
+            ) : undefined}
+            {mvpCoverageState.blockedVisionSurfaces ? (
+              <Stack gap={0.5}>
+                <Typography variant="subtitle2">Vision surface readiness</Typography>
+                {mvpCoverageState.blockedVisionSurfaces.length > 0 ? (
+                  mvpCoverageState.blockedVisionSurfaces.map((surface) => (
+                    <Stack key={surface.label} gap={0.25}>
+                      <Typography variant="body2">{surface.label}</Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        {describeBlockedSurface(surface)}
+                      </Typography>
+                    </Stack>
+                  ))
+                ) : (
+                  <Typography variant="caption" color="text.secondary">
+                    Vision demo surfaces have the required topics and messages.
                   </Typography>
                 )}
               </Stack>

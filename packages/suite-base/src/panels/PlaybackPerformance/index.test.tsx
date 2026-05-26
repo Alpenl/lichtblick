@@ -368,6 +368,14 @@ describe("PlaybackPerformance", () => {
                 emptyTopics: ["/tf"],
               },
             ],
+            blockedVisionSurfaces: [
+              {
+                label: "Vision / Fixed Camera",
+                missingTopics: [],
+                invalidTopics: [],
+                emptyTopics: ["/mvp/camera/fixed/camera_info"],
+              },
+            ],
           }}
         />
         <MockMessagePipelineProvider
@@ -411,6 +419,11 @@ describe("PlaybackPerformance", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Comparison / Robot")).toBeInTheDocument();
     expect(screen.getByText("empty /tf")).toBeInTheDocument();
+    expect(screen.getByText("Vision surface readiness")).toBeInTheDocument();
+    expect(screen.getByText("Vision / Fixed Camera")).toBeInTheDocument();
+    expect(
+      screen.getByText("empty /mvp/camera/fixed/camera_info"),
+    ).toBeInTheDocument();
   });
 
   it("copies a performance snapshot with cue, timing, memory, and extrema summaries", async () => {
@@ -452,6 +465,14 @@ describe("PlaybackPerformance", () => {
           missingTopics: ["/human/smplx/mesh"],
           invalidTopics: [],
           emptyTopics: ["/tf"],
+        },
+      ],
+      blockedVisionSurfaces: [
+        {
+          label: "Vision / Fixed Camera",
+          missingTopics: [],
+          invalidTopics: [],
+          emptyTopics: ["/mvp/camera/fixed/camera_info"],
         },
       ],
     };
@@ -526,6 +547,8 @@ describe("PlaybackPerformance", () => {
       "- Fixed camera calibration: empty /mvp/camera/fixed/camera_info blocks fixed camera and depth surfaces.",
     );
     expect(snapshot).toContain("- Comparison / Human: missing /human/smplx/mesh · empty /tf");
+    expect(snapshot).toContain("Vision surface readiness");
+    expect(snapshot).toContain("- Vision / Fixed Camera: empty /mvp/camera/fixed/camera_info");
     expect(snapshot).toContain("- First active frame: 1.50 s after load start");
     expect(snapshot).toContain("- Total player cache: 4.0 MiB current · 6.0 MiB peak");
     expect(snapshot).toContain("- Buffered messages: 3.0 MiB current · 3.0 MiB peak");
@@ -533,7 +556,7 @@ describe("PlaybackPerformance", () => {
     expect(snapshot).toContain("- Highest throughput: 8.0 Mbps at 11.000000000");
   });
 
-  it("copies a demo freeze summary with readiness, blockers, and baseline evidence", async () => {
+  it("treats blocked vision surfaces as freeze blockers in the copied summary", async () => {
     const user = userEvent.setup();
     const freezeCoverageState = {
       demoCues: {
@@ -559,19 +582,14 @@ describe("PlaybackPerformance", () => {
           },
         ],
       },
-      criticalWarnings: [
+      criticalWarnings: [],
+      blockedSurfaces: [],
+      blockedVisionSurfaces: [
         {
-          label: "Fixed camera calibration",
-          reason: "empty /mvp/camera/fixed/camera_info blocks fixed camera and depth surfaces.",
-          topics: ["/mvp/camera/fixed/camera_info"],
-        },
-      ],
-      blockedSurfaces: [
-        {
-          label: "Comparison / Human",
-          missingTopics: ["/human/smplx/mesh"],
+          label: "Vision / Fixed Camera",
+          missingTopics: [],
           invalidTopics: [],
-          emptyTopics: ["/tf"],
+          emptyTopics: ["/mvp/camera/fixed/camera_info"],
         },
       ],
     };
@@ -646,10 +664,7 @@ describe("PlaybackPerformance", () => {
     expect(summary).toContain("- Segment midpoint: Retarget stability at 15.000000000");
     expect(summary).toContain("Open freeze blockers");
     expect(summary).toContain(
-      "- Critical sync risk: Fixed camera calibration: empty /mvp/camera/fixed/camera_info blocks fixed camera and depth surfaces.",
-    );
-    expect(summary).toContain(
-      "- Blocked surface: Comparison / Human: missing /human/smplx/mesh · empty /tf",
+      "- Blocked vision surface: Vision / Fixed Camera: empty /mvp/camera/fixed/camera_info",
     );
     expect(summary).toContain("Performance baseline");
     expect(summary).toContain("- First active frame: 1.50 s after load start");
