@@ -292,6 +292,89 @@ describe("PlaybackPerformance", () => {
     expect(seekPlayback).toHaveBeenCalledWith({ sec: 12, nsec: 0 });
   });
 
+  it("clears runtime extrema after seeking to a different playback segment", async () => {
+    const { rerender } = render(
+      <UnconnectedPlaybackPerformance
+        timestamp={1000}
+        activeData={{
+          startTime: { sec: 10, nsec: 0 },
+          currentTime: { sec: 10, nsec: 0 },
+          endTime: { sec: 20, nsec: 0 },
+          isPlaying: true,
+          speed: 1,
+          lastSeekTime: 1,
+          totalBytesReceived: 0,
+          messages: [],
+        }}
+      />,
+    );
+
+    rerender(
+      <UnconnectedPlaybackPerformance
+        timestamp={2000}
+        activeData={{
+          startTime: { sec: 10, nsec: 0 },
+          currentTime: { sec: 11, nsec: 0 },
+          endTime: { sec: 20, nsec: 0 },
+          isPlaying: true,
+          speed: 1,
+          lastSeekTime: 1,
+          totalBytesReceived: 1_000_000,
+          messages: [],
+        }}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Runtime extrema")).toBeInTheDocument();
+    });
+    expect(screen.getByText("8.0 Mbps at 11.000000000")).toBeInTheDocument();
+
+    rerender(
+      <UnconnectedPlaybackPerformance
+        timestamp={3000}
+        activeData={{
+          startTime: { sec: 10, nsec: 0 },
+          currentTime: { sec: 15, nsec: 0 },
+          endTime: { sec: 20, nsec: 0 },
+          isPlaying: true,
+          speed: 1,
+          lastSeekTime: 2,
+          totalBytesReceived: 1_250_000,
+          messages: [],
+        }}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByText("Runtime extrema")).not.toBeInTheDocument();
+    });
+    expect(screen.queryByText("8.0 Mbps at 11.000000000")).not.toBeInTheDocument();
+    expect(screen.queryByText(/NaN/)).not.toBeInTheDocument();
+
+    rerender(
+      <UnconnectedPlaybackPerformance
+        timestamp={4000}
+        activeData={{
+          startTime: { sec: 10, nsec: 0 },
+          currentTime: { sec: 16, nsec: 0 },
+          endTime: { sec: 20, nsec: 0 },
+          isPlaying: true,
+          speed: 1,
+          lastSeekTime: 2,
+          totalBytesReceived: 1_500_000,
+          messages: [],
+        }}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Runtime extrema")).toBeInTheDocument();
+    });
+    expect(screen.getByText("1.00× realtime at 16.000000000")).toBeInTheDocument();
+    expect(screen.getByText("2.0 Mbps at 16.000000000")).toBeInTheDocument();
+  });
+
   it("renders the shared MVP demo window and cue checkpoints from MvpCoverage state", async () => {
     const pausePlayback = jest.fn();
     const seekPlayback = jest.fn();

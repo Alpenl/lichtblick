@@ -88,7 +88,24 @@ type PlaybackPerformanceSummaryInput = {
   runtimeExtremaEntries: SnapshotRuntimeEntry[];
 };
 
+function createEmptyPlaybackPerformancePoints(): {
+  speed: PlaybackPerformancePoint[];
+  framerate: PlaybackPerformancePoint[];
+  bagTimeMs: PlaybackPerformancePoint[];
+  megabitsPerSecond: PlaybackPerformancePoint[];
+} {
+  return {
+    speed: [],
+    framerate: [],
+    bagTimeMs: [],
+    megabitsPerSecond: [],
+  };
+}
+
 function PlaybackPerformanceItem(props: PlaybackPerformanceItemProps): ReactElement {
+  const averageValue =
+    props.points.length === 0 ? 0 : _.sumBy(props.points, "value") / props.points.length;
+
   return (
     <Stack direction="row" alignItems="center" gap={1}>
       <Sparkline
@@ -104,7 +121,7 @@ function PlaybackPerformanceItem(props: PlaybackPerformanceItemProps): ReactElem
           {props.label}
         </Typography>
         <Typography variant="body2" color="text.secondary">
-          {(_.sumBy(props.points, "value") / props.points.length).toFixed(props.decimalPlaces)} avg
+          {averageValue.toFixed(props.decimalPlaces)} avg
         </Typography>
       </Stack>
     </Stack>
@@ -414,12 +431,7 @@ export function UnconnectedPlaybackPerformance({
     framerate: PlaybackPerformancePoint[];
     bagTimeMs: PlaybackPerformancePoint[];
     megabitsPerSecond: PlaybackPerformancePoint[];
-  }>({
-    speed: [],
-    framerate: [],
-    bagTimeMs: [],
-    megabitsPerSecond: [],
-  });
+  }>(createEmptyPlaybackPerformancePoints());
 
   if (
     activeData &&
@@ -427,44 +439,51 @@ export function UnconnectedPlaybackPerformance({
     lastPlaybackInfo &&
     lastPlaybackInfo.activeData !== activeData
   ) {
-    const renderTimeMs = timestamp - lastPlaybackInfo.timestamp;
-    if (
-      lastPlaybackInfo.activeData.isPlaying &&
-      activeData.isPlaying &&
-      lastPlaybackInfo.activeData.lastSeekTime === activeData.lastSeekTime &&
-      lastPlaybackInfo.activeData.currentTime !== activeData.currentTime
-    ) {
-      const elapsedPlayerTime =
-        toSec(subtractTimes(activeData.currentTime, lastPlaybackInfo.activeData.currentTime)) *
-        1000;
-      perfPoints.current.speed.push({
-        value: elapsedPlayerTime / renderTimeMs,
+    const didSeekToNewSegment =
+      lastPlaybackInfo.activeData.lastSeekTime !== activeData.lastSeekTime;
+
+    if (didSeekToNewSegment) {
+      perfPoints.current = createEmptyPlaybackPerformancePoints();
+    } else {
+      const renderTimeMs = timestamp - lastPlaybackInfo.timestamp;
+      if (
+        lastPlaybackInfo.activeData.isPlaying &&
+        activeData.isPlaying &&
+        lastPlaybackInfo.activeData.currentTime !== activeData.currentTime
+      ) {
+        const elapsedPlayerTime =
+          toSec(subtractTimes(activeData.currentTime, lastPlaybackInfo.activeData.currentTime)) *
+          1000;
+        perfPoints.current.speed.push({
+          value: elapsedPlayerTime / renderTimeMs,
+          timestamp,
+          playbackTime: activeData.currentTime,
+        });
+        perfPoints.current.framerate.push({
+          value: 1000 / renderTimeMs,
+          timestamp,
+          playbackTime: activeData.currentTime,
+        });
+        perfPoints.current.bagTimeMs.push({
+          value: elapsedPlayerTime,
+          timestamp,
+          playbackTime: activeData.currentTime,
+        });
+      }
+
+      const newBytesReceived =
+        activeData.totalBytesReceived - lastPlaybackInfo.activeData.totalBytesReceived;
+      const newMegabitsReceived = (8 * newBytesReceived) / 1e6;
+      const megabitsPerSecond = newMegabitsReceived / (renderTimeMs / 1000);
+      perfPoints.current.megabitsPerSecond.push({
+        value: megabitsPerSecond,
         timestamp,
         playbackTime: activeData.currentTime,
       });
-      perfPoints.current.framerate.push({
-        value: 1000 / renderTimeMs,
-        timestamp,
-        playbackTime: activeData.currentTime,
-      });
-      perfPoints.current.bagTimeMs.push({
-        value: elapsedPlayerTime,
-        timestamp,
-        playbackTime: activeData.currentTime,
-      });
-    }
-    const newBytesReceived =
-      activeData.totalBytesReceived - lastPlaybackInfo.activeData.totalBytesReceived;
-    const newMegabitsReceived = (8 * newBytesReceived) / 1e6;
-    const megabitsPerSecond = newMegabitsReceived / (renderTimeMs / 1000);
-    perfPoints.current.megabitsPerSecond.push({
-      value: megabitsPerSecond,
-      timestamp,
-      playbackTime: activeData.currentTime,
-    });
-    for (const points of Object.values(perfPoints.current)) {
-      while (points[0] && points[0].timestamp < timestamp - TIME_RANGE) {
-        points.shift();
+      for (const points of Object.values(perfPoints.current)) {
+        while (points[0] && points[0].timestamp < timestamp - TIME_RANGE) {
+          points.shift();
+        }
       }
     }
   }
