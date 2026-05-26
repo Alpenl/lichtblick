@@ -6,9 +6,12 @@
 import "@testing-library/jest-dom";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useEffect } from "react";
 
 import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
 import MockPanelContextProvider from "@lichtblick/suite-base/components/MockPanelContextProvider";
+import { useCurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
+import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
 import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
 
 import SmplxKeypointsPanel, { defaultConfig } from "./index";
@@ -22,6 +25,20 @@ jest.mock("@lichtblick/suite-base/components/PanelToolbar", () => ({
   __esModule: true,
   default: () => <div data-testid="panel-toolbar" />,
 }));
+
+function SeedMvpCoverageState({
+  sharedState,
+}: {
+  sharedState: Record<string, unknown>;
+}): React.JSX.Element {
+  const { updateSharedPanelState } = useCurrentLayoutActions();
+
+  useEffect(() => {
+    updateSharedPanelState("MvpCoverage", sharedState);
+  }, [sharedState, updateSharedPanelState]);
+
+  return <></>;
+}
 
 function renderPanel({
   config = defaultConfig,
@@ -37,12 +54,14 @@ function renderPanel({
   ]),
   topicStats,
   messages,
+  sharedState,
 }: {
   config?: React.ComponentProps<typeof SmplxKeypointsPanel>["config"];
   openSiblingPanel?: jest.Mock;
   topics?: Array<{ name: string; schemaName?: string }>;
   datatypes?: Map<string, { definitions: readonly unknown[] }>;
   topicStats?: Map<string, { numMessages: number }>;
+  sharedState?: Record<string, unknown>;
   messages?: Array<{
     topic: string;
     schemaName: string;
@@ -56,19 +75,22 @@ function renderPanel({
   render(
     <ThemeProvider isDark>
       <MockPanelContextProvider openSiblingPanel={openSiblingPanel}>
-        <MockMessagePipelineProvider
-          topics={topics}
-          datatypes={datatypes}
-          topicStats={topicStats}
-          messages={messages}
-          activeData={{
-            startTime: { sec: 10, nsec: 0 },
-            currentTime: { sec: 12, nsec: 0 },
-            endTime: { sec: 20, nsec: 0 },
-          }}
-        >
-          <SmplxKeypointsPanel config={config} saveConfig={saveConfig} />
-        </MockMessagePipelineProvider>
+        <MockCurrentLayoutProvider>
+          {sharedState ? <SeedMvpCoverageState sharedState={sharedState} /> : undefined}
+          <MockMessagePipelineProvider
+            topics={topics}
+            datatypes={datatypes}
+            topicStats={topicStats}
+            messages={messages}
+            activeData={{
+              startTime: { sec: 10, nsec: 0 },
+              currentTime: { sec: 12, nsec: 0 },
+              endTime: { sec: 20, nsec: 0 },
+            }}
+          >
+            <SmplxKeypointsPanel config={config} saveConfig={saveConfig} />
+          </MockMessagePipelineProvider>
+        </MockCurrentLayoutProvider>
       </MockPanelContextProvider>
     </ThemeProvider>,
   );
@@ -173,6 +195,26 @@ describe("SmplxKeypointsPanel", () => {
     );
   });
 
+  it("lists blocked MVP surfaces when the keypoint topic has no messages", async () => {
+    renderPanel({
+      topicStats: new Map([["/human/smplx/keypoints", { numMessages: 0 }]]),
+      sharedState: {
+        blockedSurfaces: [
+          {
+            label: "Comparison / Human",
+            missingTopics: [],
+            invalidTopics: [],
+            emptyTopics: ["/human/smplx/keypoints"],
+          },
+        ],
+      },
+    });
+
+    expect(await screen.findByText("Blocked MVP surfaces")).toBeInTheDocument();
+    expect(screen.getByText("Comparison / Human")).toBeInTheDocument();
+    expect(screen.getByText("empty /human/smplx/keypoints")).toBeInTheDocument();
+  });
+
   it("shows a waiting state while the keypoint topic is healthy but no message has arrived", async () => {
     renderPanel({
       topicStats: new Map(),
@@ -208,5 +250,45 @@ describe("SmplxKeypointsPanel", () => {
     expect(screen.getByText("missing frame_id, poses[0].position.z")).toBeInTheDocument();
     expect(screen.getByText("Keypoint orientations are not normalized.")).toBeInTheDocument();
     expect(screen.getByText("poses[0] norm=0.500")).toBeInTheDocument();
+  });
+
+  it("surfaces MVP sync risks from shared coverage state while showing the latest keypoint payload", async () => {
+    renderPanel({
+      messages: [
+        {
+          topic: "/human/smplx/keypoints",
+          schemaName: "foxglove.PosesInFrame",
+          receiveTime: { sec: 12, nsec: 345000000 },
+          sizeInBytes: 256,
+          message: {
+            timestamp: { sec: 12, nsec: 300000000 },
+            frame_id: "base_link",
+            poses: [
+              {
+                position: { x: 0, y: 1, z: 2 },
+                orientation: { x: 0, y: 0, z: 0, w: 1 },
+              },
+            ],
+          },
+        },
+      ],
+      topicStats: new Map([["/human/smplx/keypoints", { numMessages: 1 }]]),
+      sharedState: {
+        criticalWarnings: [
+          {
+            label: "Critical sync risk / TF",
+            reason: "Missing base_link transform near the recommended demo window.",
+            topics: ["/tf"],
+          },
+        ],
+      },
+    });
+
+    expect(await screen.findByText("SMPL-X keypoints summary")).toBeInTheDocument();
+    expect(screen.getByText("MVP sync risks")).toBeInTheDocument();
+    expect(screen.getByText("Critical sync risk / TF")).toBeInTheDocument();
+    expect(
+      screen.getByText("Missing base_link transform near the recommended demo window."),
+    ).toBeInTheDocument();
   });
 });
