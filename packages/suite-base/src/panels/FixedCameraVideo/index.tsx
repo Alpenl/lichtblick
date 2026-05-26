@@ -20,6 +20,7 @@ import Stack from "@lichtblick/suite-base/components/Stack";
 import { useCurrentLayoutSelector } from "@lichtblick/suite-base/context/CurrentLayoutContext";
 import {
   MVP_COVERAGE_PANEL_TYPE,
+  MvpCoverageBlockedSurface,
   MvpCoverageSharedState,
 } from "@lichtblick/suite-base/panels/MvpCoverage/sharedState";
 import { getTopicHealthIssue } from "@lichtblick/suite-base/panels/RawMessagesCommon/topicHealth";
@@ -27,6 +28,7 @@ import { TopicStats } from "@lichtblick/suite-base/players/types";
 import { SaveConfig } from "@lichtblick/suite-base/types/panels";
 
 const EMPTY_TOPIC_STATS = new Map<string, TopicStats>();
+const INSPECTION_SURFACE_LABEL = "Inspection / Fixed Camera Video";
 const selectMvpCoverageState = (state: {
   sharedPanelState?: Record<string, unknown>;
 }): MvpCoverageSharedState | undefined =>
@@ -88,6 +90,30 @@ function getCalibrationHealthMessage(topicHealthIssue: { message: string }): str
 
 function selectTopicStats(ctx: MessagePipelineContext) {
   return ctx.playerState.activeData?.topicStats ?? EMPTY_TOPIC_STATS;
+}
+
+function surfaceTouchesTopic(surface: MvpCoverageBlockedSurface, topicName: string): boolean {
+  return (
+    surface.missingTopics.includes(topicName) ||
+    surface.invalidTopics.includes(topicName) ||
+    surface.emptyTopics.includes(topicName)
+  );
+}
+
+function describeBlockedSurface(surface: MvpCoverageBlockedSurface): string {
+  const details: string[] = [];
+
+  if (surface.missingTopics.length > 0) {
+    details.push(`missing ${surface.missingTopics.join(", ")}`);
+  }
+  if (surface.invalidTopics.length > 0) {
+    details.push(`invalid ${surface.invalidTopics.join(", ")}`);
+  }
+  if (surface.emptyTopics.length > 0) {
+    details.push(`empty ${surface.emptyTopics.join(", ")}`);
+  }
+
+  return details.join(" · ");
 }
 
 function getByteLength(value: unknown): number | undefined {
@@ -273,6 +299,17 @@ function FixedCameraVideoPanel(_props: FixedCameraVideoPanelProps): React.JSX.El
       (mvpCoverageState?.criticalWarnings ?? []).filter((warning) => warning.topics.includes("/tf")),
     [mvpCoverageState?.criticalWarnings],
   );
+  const calibrationBlockedSurfaces = useMemo(() => {
+    if (!calibrationTopicName) {
+      return [];
+    }
+
+    return (mvpCoverageState?.blockedSurfaces ?? []).filter(
+      (surface) =>
+        surface.label !== INSPECTION_SURFACE_LABEL &&
+        surfaceTouchesTopic(surface, calibrationTopicName),
+    );
+  }, [calibrationTopicName, mvpCoverageState?.blockedSurfaces]);
 
   const openRawVideoPayload = useCallback(() => {
     if (!topicName) {
@@ -390,6 +427,22 @@ function FixedCameraVideoPanel(_props: FixedCameraVideoPanelProps): React.JSX.El
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
                   {warning.details}
+                </Typography>
+              </Stack>
+            ))}
+          </Stack>
+        ) : undefined}
+
+        {calibrationHealthIssue && calibrationBlockedSurfaces.length > 0 ? (
+          <Stack className={classes.card} gap={1}>
+            <Typography variant="subtitle2">Blocked downstream surfaces</Typography>
+            {calibrationBlockedSurfaces.map((surface) => (
+              <Stack key={`${surface.label}-${describeBlockedSurface(surface)}`} gap={0.25}>
+                <Typography variant="body2" color="warning.main">
+                  {surface.label}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {describeBlockedSurface(surface)}
                 </Typography>
               </Stack>
             ))}
