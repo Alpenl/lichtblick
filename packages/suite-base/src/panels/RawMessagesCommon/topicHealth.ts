@@ -43,7 +43,7 @@ export function getTopicHealthIssue({
     };
   }
 
-  if (topic.schemaName != undefined && !datatypes.has(topic.schemaName)) {
+  if (topic.schemaName != undefined && datatypes.size > 0 && !datatypes.has(topic.schemaName)) {
     return {
       status: "unsupported",
       topicName: topic.name,

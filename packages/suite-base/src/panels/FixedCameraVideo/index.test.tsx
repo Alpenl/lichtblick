@@ -252,6 +252,21 @@ describe("FixedCameraVideoPanel", () => {
     expect(await screen.findByText("Waiting for next fixed camera video…")).toBeInTheDocument();
   });
 
+  it("stays in the waiting state while datatypes are still loading for a healthy video topic", async () => {
+    renderPanel({
+      datatypes: new Map(),
+      topicStats: new Map([
+        ["/mvp/camera/fixed/compressed", { numMessages: 1 }],
+        ["/mvp/camera/fixed/camera_info", { numMessages: 1 }],
+      ]),
+    });
+
+    expect(await screen.findByText("Waiting for next fixed camera video…")).toBeInTheDocument();
+    expect(
+      screen.queryByText(/uses unsupported schema foxglove\.CompressedImage\./),
+    ).not.toBeInTheDocument();
+  });
+
   it("surfaces calibration dependency issues without hiding the latest video payload", async () => {
     renderPanel({
       messages: [
