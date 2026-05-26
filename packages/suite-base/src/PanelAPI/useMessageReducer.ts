@@ -129,6 +129,7 @@ export function useMessageReducer<T>(props: Params<T>): T {
   const state = useRef<
     | Readonly<{
         messageEvents: PlayerStateActiveData["messages"] | undefined;
+        playerId: string;
         lastSeekTime: number | undefined;
         reducedValue: T;
         restore: typeof restore;
@@ -146,10 +147,15 @@ export function useMessageReducer<T>(props: Params<T>): T {
       // - Otherwise, return the previous reducedValue so that we don't trigger an unnecessary render.
       function selectReducedMessages(ctx: MessagePipelineContext): T {
         const messageEvents = ctx.messageEventsBySubscriberId.get(id);
+        const playerId = ctx.playerState.playerId;
         const lastSeekTime = ctx.playerState.activeData?.lastSeekTime;
 
         let newReducedValue: T;
-        if (!state.current || lastSeekTime !== state.current.lastSeekTime) {
+        if (
+          !state.current ||
+          playerId !== state.current.playerId ||
+          lastSeekTime !== state.current.lastSeekTime
+        ) {
           newReducedValue = restore(undefined);
         } else if (
           restore !== state.current.restore ||
@@ -179,6 +185,7 @@ export function useMessageReducer<T>(props: Params<T>): T {
 
         state.current = {
           messageEvents,
+          playerId,
           lastSeekTime,
           reducedValue: newReducedValue,
           restore,

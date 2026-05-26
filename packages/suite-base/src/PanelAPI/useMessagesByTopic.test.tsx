@@ -119,4 +119,36 @@ describe("useMessagesByTopic", () => {
 
     expect(result.current).toEqual({ "/foo": [message2], "/bar": [] });
   });
+
+  it("clears retained messages when the player changes to a new data source", () => {
+    const message1: MessageEvent = {
+      topic: "/foo",
+      receiveTime: { sec: 0, nsec: 0 },
+      message: { value: 1 },
+      schemaName: "foo",
+      sizeInBytes: 0,
+    };
+
+    let messages = [message1];
+    let playerId = "player-1";
+    const { result, rerender } = renderHook(
+      ({ topics, historySize }) => PanelAPI.useMessagesByTopic({ topics, historySize }),
+      {
+        initialProps: { topics: ["/foo"], historySize: Infinity },
+        wrapper: ({ children }) => (
+          <MockMessagePipelineProvider playerId={playerId} messages={messages}>
+            {children}
+          </MockMessagePipelineProvider>
+        ),
+      },
+    );
+
+    expect(result.current).toEqual({ "/foo": [message1] });
+
+    messages = [];
+    playerId = "player-2";
+    rerender({ topics: ["/foo"], historySize: Infinity });
+
+    expect(result.current).toEqual({ "/foo": [] });
+  });
 });
