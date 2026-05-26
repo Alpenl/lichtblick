@@ -31,6 +31,14 @@ export type AppURLState = {
 export function updateAppURLState(url: URL, urlState: AppURLState): URL {
   const newURL = new URL(url.href);
 
+  if ("layoutId" in urlState) {
+    if (urlState.layoutId) {
+      newURL.searchParams.set("layoutId", urlState.layoutId);
+    } else {
+      newURL.searchParams.delete("layoutId");
+    }
+  }
+
   if ("time" in urlState) {
     if (urlState.time) {
       newURL.searchParams.set("time", toRFC3339String(urlState.time));
@@ -78,6 +86,7 @@ export function updateAppURLState(url: URL, urlState: AppURLState): URL {
  */
 export function parseAppURLState(url: URL): AppURLState | undefined {
   const ds = url.searchParams.get("ds") ?? undefined;
+  const layoutId = url.searchParams.get("layoutId") ?? undefined;
   const timeString = url.searchParams.get("time");
   const time = parseTimeUrlString(timeString ?? undefined);
   const dsParams: Record<string, string> = {};
@@ -96,6 +105,7 @@ export function parseAppURLState(url: URL): AppURLState | undefined {
 
   const state: AppURLState = _.omitBy(
     {
+      layoutId,
       time,
       ds,
       dsParams: _.isEmpty(dsParams) ? undefined : dsParams,

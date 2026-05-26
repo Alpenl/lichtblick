@@ -19,6 +19,7 @@ import { renderHook } from "@testing-library/react";
 import { ReactNode } from "react";
 
 import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
+import { useCurrentLayoutSelector } from "@lichtblick/suite-base/context/CurrentLayoutContext";
 import { useStateToURLSynchronization } from "@lichtblick/suite-base/hooks/useStateToURLSynchronization";
 import EventsProvider from "@lichtblick/suite-base/providers/EventsProvider";
 
@@ -131,6 +132,38 @@ describe("useStateToURLSynchronization", () => {
       undefined,
       "",
       "http://localhost/?time=1970-01-01T00:00:01.000000001Z",
+    );
+  });
+
+  it("writes the selected layout id into the url for refresh restore", () => {
+    const spy = jest.spyOn(window.history, "replaceState");
+
+    (useCurrentLayoutSelector as jest.Mock).mockReturnValue("layout-from-url");
+    (useMessagePipeline as jest.Mock).mockImplementation((selector) =>
+      selector({
+        playerState: {
+          activeData: {
+            currentTime: { sec: 1, nsec: 1 },
+          },
+          capabilities: ["playbackControl"],
+          urlState: {
+            sourceId: "test-source",
+            parameters: { a: "one" },
+          },
+        },
+      }),
+    );
+
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <EventsProvider>{children}</EventsProvider>
+    );
+
+    renderHook(useStateToURLSynchronization, { wrapper });
+
+    expect(spy).toHaveBeenLastCalledWith(
+      undefined,
+      "",
+      "http://localhost/?ds=test-source&ds.a=one&layoutId=layout-from-url&time=1970-01-01T00:00:01.000000001Z",
     );
   });
 });

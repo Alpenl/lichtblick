@@ -280,10 +280,7 @@ export default function CurrentLayoutProvider({
 
   // Load initial state by re-selecting the last selected layout from the UserProfile.
   useAsync(async () => {
-    // Don't restore the layout if there's one specified in the app state url.
-    if (windowAppURLState()?.layoutId) {
-      return;
-    }
+    const urlLayoutId = windowAppURLState()?.layoutId;
 
     // For some reason, this needs to go before the setSelectedLayoutId, probably some initialization
     const { currentLayoutId } = await getUserProfile();
@@ -315,6 +312,14 @@ export default function CurrentLayoutProvider({
     }
 
     const layouts = await layoutManager.getLayouts();
+
+    if (urlLayoutId) {
+      const layoutFromUrl = layouts.find((layout) => layout.id === urlLayoutId);
+      if (layoutFromUrl) {
+        await setSelectedLayoutId(urlLayoutId, { saveToProfile: false });
+        return;
+      }
+    }
 
     // Check if there's a layout specified by app parameter
     const defaultLayoutFromParameters = layouts.find((l) => l.name === appParameters.defaultLayout);

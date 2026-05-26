@@ -98,6 +98,15 @@ describe("app state url parser", () => {
       });
     });
 
+    it("parses layoutId from app state urls", () => {
+      const url = urlBuilder();
+      url.searchParams.append("layoutId", "layout-from-url");
+
+      expect(parseAppURLState(url)).toMatchObject({
+        layoutId: "layout-from-url",
+      });
+    });
+
     it("parses numeric epoch timestamp (seconds with nanoseconds)", () => {
       const url = urlBuilder();
       const dataSourceUrl = new URL(`http://${BasicBuilder.string()}.com`);
@@ -182,6 +191,16 @@ describe("updateAppURLState", () => {
     expect(result.href).toEqual(
       `${baseURL.origin}/?ds=${urlState.ds}&ds.${key}=${paramArray[0]}&ds.${key}=${paramArray[1]}`,
     );
+  });
+
+  it("encodes layoutId for restoring a specific layout", () => {
+    const urlState: AppURLState = {
+      layoutId: "layout-from-url",
+    };
+
+    const result = updateAppURLState(baseURL, urlState);
+
+    expect(result.href).toEqual(`${baseURL.origin}/?layoutId=layout-from-url`);
   });
 
   describe("url states", () => {

@@ -34,12 +34,16 @@ import {
 } from "@lichtblick/suite-base/providers/CurrentLayoutProvider/constants";
 import { ILayoutManager } from "@lichtblick/suite-base/services/ILayoutManager";
 import { BasicBuilder } from "@lichtblick/test-builders";
+import { windowAppURLState } from "@lichtblick/suite-base/util/appURLState";
 
 jest.mock("notistack", () => ({
   ...jest.requireActual("notistack"),
   useSnackbar: jest.fn().mockReturnValue({
     enqueueSnackbar: jest.fn(),
   }),
+}));
+jest.mock("@lichtblick/suite-base/util/appURLState", () => ({
+  windowAppURLState: jest.fn(),
 }));
 
 const TEST_LAYOUT: LayoutData = {
@@ -146,6 +150,7 @@ describe("CurrentLayoutProvider", () => {
     mockLayoutManager.getLayout.mockImplementation(async () => undefined);
     mockLayoutManager.getLayouts.mockImplementation(() => []);
     mockUserProfile.getUserProfile.mockResolvedValue({ currentLayoutId: undefined });
+    (windowAppURLState as jest.Mock).mockReturnValue(undefined);
   });
 
   afterEach(() => {
@@ -429,6 +434,42 @@ describe("CurrentLayoutProvider", () => {
       mockLayoutManager,
       mockUserProfile,
       mockAppParameters,
+    });
+
+    await act(async () => {
+      await result.current.childMounted;
+    });
+
+    const selectedLayout = all.find((item) => item.layoutState.selectedLayout?.id)?.layoutState
+      .selectedLayout?.id;
+
+    expect(selectedLayout).toBeDefined();
+    expect(selectedLayout).toBe("layout2");
+  });
+
+  it("selects the layout specified in url state before falling back to the user profile", async () => {
+    mockLayoutManager.getLayouts.mockImplementation(async () => {
+      return [
+        {
+          id: "layout1",
+          name: "LAYOUT 1",
+          data: { data: TEST_LAYOUT },
+          permission: "CREATOR_WRITE",
+        },
+        {
+          id: "layout2",
+          name: "LAYOUT 2",
+          data: { data: TEST_LAYOUT },
+          permission: "CREATOR_WRITE",
+        },
+      ];
+    });
+    mockUserProfile.getUserProfile.mockResolvedValue({ currentLayoutId: "layout1" });
+    (windowAppURLState as jest.Mock).mockReturnValue({ layoutId: "layout2" });
+
+    const { result, all } = renderTest({
+      mockLayoutManager,
+      mockUserProfile,
     });
 
     await act(async () => {

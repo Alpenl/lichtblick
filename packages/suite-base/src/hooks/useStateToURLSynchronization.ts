@@ -14,6 +14,7 @@ import {
   MessagePipelineContext,
   useMessagePipeline,
 } from "@lichtblick/suite-base/components/MessagePipeline";
+import { LayoutState, useCurrentLayoutSelector } from "@lichtblick/suite-base/context/CurrentLayoutContext";
 import { EventsStore, useEvents } from "@lichtblick/suite-base/context/EventsContext";
 import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
 import { AppURLState, updateAppURLState } from "@lichtblick/suite-base/util/appURLState";
@@ -23,6 +24,7 @@ const selectCanSeek = (ctx: MessagePipelineContext) =>
 const selectCurrentTime = (ctx: MessagePipelineContext) => ctx.playerState.activeData?.currentTime;
 const selectUrlState = (ctx: MessagePipelineContext) => ctx.playerState.urlState;
 const selectSelectedEventId = (store: EventsStore) => store.selectedEventId;
+const selectCurrentLayoutId = (state: LayoutState) => state.selectedLayout?.id;
 
 function updateUrl(newState: AppURLState) {
   const newStateUrl = updateAppURLState(new URL(window.location.href), newState);
@@ -39,6 +41,7 @@ export function useStateToURLSynchronization(): void {
   const currentTime = useMessagePipeline(selectCurrentTime);
   const [debouncedCurrentTime] = useDebounce(currentTime, 500, { maxWait: 500 });
   const selectedEventId = useEvents(selectSelectedEventId);
+  const currentLayoutId = useCurrentLayoutSelector(selectCurrentLayoutId);
 
   // Sync current time with the url.
   useEffect(() => {
@@ -46,6 +49,12 @@ export function useStateToURLSynchronization(): void {
       time: canSeek ? debouncedCurrentTime : undefined,
     });
   }, [canSeek, debouncedCurrentTime]);
+
+  useEffect(() => {
+    updateUrl({
+      layoutId: currentLayoutId,
+    });
+  }, [currentLayoutId]);
 
   // Sync player state with the url.
   useEffect(() => {
