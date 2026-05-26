@@ -40,6 +40,9 @@ export const defaultLayout: LayoutData =
         },
         scene: {
           syncCamera: true,
+          transforms: {
+            enablePreloading: true,
+          },
         },
         topics: {
           "/human/smplx/mesh": {
@@ -90,6 +93,9 @@ export const defaultLayout: LayoutData =
         },
         scene: {
           syncCamera: true,
+          transforms: {
+            enablePreloading: true,
+          },
         },
         topics: {
           "/object/main/pose": {
@@ -134,6 +140,9 @@ export const defaultLayout: LayoutData =
         },
         scene: {
           syncCamera: true,
+          transforms: {
+            enablePreloading: true,
+          },
         },
         topics: {
           "/robot/dexhand/mesh": {

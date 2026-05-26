@@ -165,6 +165,9 @@ describe("defaultLayout", () => {
       followTf: "base_link",
       scene: {
         syncCamera: true,
+        transforms: {
+          enablePreloading: true,
+        },
       },
       cameraState: {
         distance: 6,
@@ -203,6 +206,9 @@ describe("defaultLayout", () => {
       followTf: "base_link",
       scene: {
         syncCamera: true,
+        transforms: {
+          enablePreloading: true,
+        },
       },
       cameraState: {
         distance: 4,
@@ -239,6 +245,9 @@ describe("defaultLayout", () => {
       followTf: "base_link",
       scene: {
         syncCamera: true,
+        transforms: {
+          enablePreloading: true,
+        },
       },
       cameraState: {
         distance: 5,
