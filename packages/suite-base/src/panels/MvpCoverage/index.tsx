@@ -309,13 +309,6 @@ function MvpCoveragePanel(): React.JSX.Element {
     updateSharedPanelState(MVP_COVERAGE_PANEL_TYPE, sharedCueState);
   }, [sharedCueState, updateSharedPanelState]);
 
-  useEffect(
-    () => () => {
-      updateSharedPanelState(MVP_COVERAGE_PANEL_TYPE, {});
-    },
-    [updateSharedPanelState],
-  );
-
   if (!startTime) {
     return (
       <>

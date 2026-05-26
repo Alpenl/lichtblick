@@ -9,11 +9,17 @@ import { useEffect } from "react";
 import userEvent from "@testing-library/user-event";
 
 import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
-import { useCurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { PlayerPresence } from "@lichtblick/suite-base/players/types";
+import {
+  LayoutState,
+  useCurrentLayoutActions,
+  useCurrentLayoutSelector,
+} from "@lichtblick/suite-base/context/CurrentLayoutContext";
+import { PlayerPresence, Topic, TopicStats } from "@lichtblick/suite-base/players/types";
 import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
 import clipboard from "@lichtblick/suite-base/util/clipboard";
 
+import { MVP_TOPIC_CONTRACT } from "../MvpCoverage/contract";
+import MvpCoveragePanel from "../MvpCoverage/index";
 import PlaybackPerformance, { UnconnectedPlaybackPerformance } from "./index";
 
 jest.mock("@lichtblick/suite-base/components/Panel", () => ({
@@ -35,6 +41,22 @@ jest.mock("@lichtblick/suite-base/util/clipboard", () => ({
   copy: jest.fn().mockResolvedValue(undefined),
 }));
 
+const FULL_MVP_TOPICS: Topic[] = MVP_TOPIC_CONTRACT.map(({ topic, schemaName }) => ({
+  name: topic,
+  schemaName,
+}));
+
+const FULL_MVP_TOPIC_STATS = new Map<string, TopicStats>(
+  FULL_MVP_TOPICS.map((topic) => [
+    topic.name,
+    {
+      numMessages: 3,
+      firstMessageTime: { sec: 10, nsec: 0 },
+      lastMessageTime: { sec: 20, nsec: 0 },
+    },
+  ]),
+);
+
 function SeedMvpCueState({
   sharedState,
 }: {
@@ -47,6 +69,13 @@ function SeedMvpCueState({
   }, [sharedState, updateSharedPanelState]);
 
   return <></>;
+}
+
+const selectSharedCueState = (state: LayoutState) => state.sharedPanelState?.MvpCoverage;
+
+function SharedCueStateProbe(): React.JSX.Element {
+  const sharedState = useCurrentLayoutSelector(selectSharedCueState);
+  return <pre data-testid="mvp-shared-cue-state">{JSON.stringify(sharedState ?? null)}</pre>;
 }
 
 describe("PlaybackPerformance", () => {
@@ -329,6 +358,58 @@ describe("PlaybackPerformance", () => {
 
     expect(pausePlayback).toHaveBeenCalledTimes(1);
     expect(seekPlayback).toHaveBeenCalledWith({ sec: 10, nsec: 0 });
+  });
+
+  it("keeps MVP cue state when switching from coverage to playback baseline views", async () => {
+    const playbackProps = {
+      topics: FULL_MVP_TOPICS,
+      topicStats: FULL_MVP_TOPIC_STATS,
+      progress: {
+        memoryInfo: {
+          "Preloaded messages": 4 * 1024 * 1024,
+        },
+      },
+      activeData: {
+        startTime: { sec: 10, nsec: 0 },
+        currentTime: { sec: 12, nsec: 0 },
+        endTime: { sec: 20, nsec: 0 },
+        isPlaying: false,
+        speed: 1,
+        totalBytesReceived: 0,
+        messages: [],
+      },
+    } satisfies React.ComponentProps<typeof MockMessagePipelineProvider>;
+
+    const { rerender } = render(
+      <MockCurrentLayoutProvider>
+        <MockMessagePipelineProvider {...playbackProps}>
+          <MvpCoveragePanel />
+        </MockMessagePipelineProvider>
+        <SharedCueStateProbe />
+      </MockCurrentLayoutProvider>,
+    );
+
+    expect(await screen.findByText("15 / 15 required topics present")).toBeInTheDocument();
+    expect(screen.getByTestId("mvp-shared-cue-state")).toHaveTextContent('"recommendedWindow"');
+
+    rerender(
+      <MockCurrentLayoutProvider>
+        <MockMessagePipelineProvider {...playbackProps}>
+          <PlaybackPerformance />
+        </MockMessagePipelineProvider>
+        <SharedCueStateProbe />
+      </MockCurrentLayoutProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Player memory footprint")).toBeInTheDocument();
+    });
+
+    expect(screen.getByText("MVP performance baseline")).toBeInTheDocument();
+    expect(
+      screen.getByText("Observe recommended segment 10.000000000 -> 20.000000000 (0:00:10.000)"),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("mvp-shared-cue-state")).toHaveTextContent('"recommendedWindow"');
   });
 
   it("explains why MVP cue guidance is unavailable and surfaces critical sync risks", async () => {
