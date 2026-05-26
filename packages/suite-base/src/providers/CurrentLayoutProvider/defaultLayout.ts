@@ -174,6 +174,13 @@ export const defaultLayout: LayoutData =
         expectedSchemaName: "foxglove.CameraCalibration",
         lichtblickPanelTitle: "Fixed Camera Calibration",
       },
+      "Image!fixed": {
+        lichtblickPanelTitle: "Fixed Camera",
+        imageMode: {
+          imageTopic: "/mvp/camera/fixed/compressed",
+          calibrationTopic: "/mvp/camera/fixed/camera_info",
+        },
+      },
       "FixedCameraVideo!fixed": {
         topicPath: "/mvp/camera/fixed/compressed",
         expectedSchemaName: "foxglove.CompressedImage",
@@ -181,10 +188,23 @@ export const defaultLayout: LayoutData =
         calibrationExpectedSchemaName: "foxglove.CameraCalibration",
         lichtblickPanelTitle: "Fixed Camera Video",
       },
+      "Image!egoview": {
+        lichtblickPanelTitle: "EgoView",
+        imageMode: {
+          imageTopic: "/mvp/camera/egoview/compressed",
+        },
+      },
       "EgoViewVideo!egoview": {
         topicPath: "/mvp/camera/egoview/compressed",
         expectedSchemaName: "foxglove.CompressedImage",
         lichtblickPanelTitle: "EgoView Video",
+      },
+      "Image!depth": {
+        lichtblickPanelTitle: "Depth",
+        imageMode: {
+          imageTopic: "/mvp/camera/fixed/depth",
+          calibrationTopic: "/mvp/camera/fixed/camera_info",
+        },
       },
       "DepthImage!depth": {
         topicPath: "/mvp/camera/fixed/depth",
@@ -338,15 +358,15 @@ export const defaultLayout: LayoutData =
         tabs: [
           {
             title: "Fixed Camera",
-            layout: "FixedCameraVideo!fixed",
+            layout: "Image!fixed",
           },
           {
             title: "EgoView",
-            layout: "EgoViewVideo!egoview",
+            layout: "Image!egoview",
           },
           {
             title: "Depth",
-            layout: "DepthImage!depth",
+            layout: "Image!depth",
           },
         ],
       },

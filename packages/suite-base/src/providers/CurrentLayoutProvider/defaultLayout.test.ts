@@ -43,19 +43,36 @@ describe("defaultLayout", () => {
     );
   });
 
-  it("preconfigures the fixed camera, egoview, and depth demo tabs with guided MVP panels", () => {
+  it("preconfigures the fixed camera, egoview, and depth demo tabs with runtime image panels", () => {
     expect(defaultLayout.configById["Tab!vision"]).toMatchObject({
       lichtblickPanelTitle: "Vision Demo",
       activeTabIdx: 0,
       tabs: [
-        { title: "Fixed Camera", layout: "FixedCameraVideo!fixed" },
-        { title: "EgoView", layout: "EgoViewVideo!egoview" },
-        { title: "Depth", layout: "DepthImage!depth" },
+        { title: "Fixed Camera", layout: "Image!fixed" },
+        { title: "EgoView", layout: "Image!egoview" },
+        { title: "Depth", layout: "Image!depth" },
       ],
     });
-    expect(defaultLayout.configById["Image!fixed"]).toBeUndefined();
-    expect(defaultLayout.configById["Image!egoview"]).toBeUndefined();
-    expect(defaultLayout.configById["Image!depth"]).toBeUndefined();
+    expect(defaultLayout.configById["Image!fixed"]).toMatchObject({
+      lichtblickPanelTitle: "Fixed Camera",
+      imageMode: {
+        imageTopic: "/mvp/camera/fixed/compressed",
+        calibrationTopic: "/mvp/camera/fixed/camera_info",
+      },
+    });
+    expect(defaultLayout.configById["Image!egoview"]).toMatchObject({
+      lichtblickPanelTitle: "EgoView",
+      imageMode: {
+        imageTopic: "/mvp/camera/egoview/compressed",
+      },
+    });
+    expect(defaultLayout.configById["Image!depth"]).toMatchObject({
+      lichtblickPanelTitle: "Depth",
+      imageMode: {
+        imageTopic: "/mvp/camera/fixed/depth",
+        calibrationTopic: "/mvp/camera/fixed/camera_info",
+      },
+    });
   });
 
   it("preconfigures human and robot parameter inspection tabs", () => {
