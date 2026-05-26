@@ -315,9 +315,10 @@ export const getBuiltin: (t: TFunction<"panels">) => PanelInfo[] = (t) => [
     hasCustomToolbar: true,
   },
   {
-    title: t("studioPlaybackPerformance"),
+    title: "Playback Performance",
     type: "PlaybackPerformance",
     description: t("studioPlaybackPerformanceDescription"),
+    thumbnail: plotThumbnail,
     module: async () => await import("./PlaybackPerformance"),
   },
 ];

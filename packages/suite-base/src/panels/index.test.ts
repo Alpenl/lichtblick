@@ -6,6 +6,34 @@ import { TFunction } from "i18next";
 import { getBuiltin } from "./index";
 
 describe("getBuiltin", () => {
+  it("registers the MVP coverage utility panel in the built-in catalog", () => {
+    const t = ((key: string) => key) as unknown as TFunction<"panels">;
+
+    expect(getBuiltin(t)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          title: "MVP Coverage",
+          type: "MvpCoverage",
+          thumbnail: expect.anything(),
+        }),
+      ]),
+    );
+  });
+
+  it("registers the playback performance utility panel in the built-in catalog", () => {
+    const t = ((key: string) => key) as unknown as TFunction<"panels">;
+
+    expect(getBuiltin(t)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          title: "Playback Performance",
+          type: "PlaybackPerformance",
+          thumbnail: expect.anything(),
+        }),
+      ]),
+    );
+  });
+
   it("registers the SMPL-X parameters summary panel in the built-in catalog", () => {
     const t = ((key: string) => key) as unknown as TFunction<"panels">;
 
