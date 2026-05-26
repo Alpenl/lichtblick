@@ -183,6 +183,35 @@ describe("EgoViewVideoPanel", () => {
     );
   });
 
+  it("lists blocked MVP surfaces when the EgoView topic has no messages", async () => {
+    renderPanel({
+      topicStats: new Map([["/mvp/camera/egoview/compressed", { numMessages: 0 }]]),
+      sharedState: {
+        blockedSurfaces: [
+          {
+            label: "Vision / EgoView",
+            missingTopics: [],
+            invalidTopics: [],
+            emptyTopics: ["/mvp/camera/egoview/compressed"],
+          },
+          {
+            label: "Inspection / EgoView Video",
+            missingTopics: [],
+            invalidTopics: [],
+            emptyTopics: ["/mvp/camera/egoview/compressed"],
+          },
+        ],
+      },
+    });
+
+    expect(await screen.findByText("Blocked downstream surfaces")).toBeInTheDocument();
+    expect(screen.getByText("Vision / EgoView")).toBeInTheDocument();
+    expect(screen.getByText("Inspection / EgoView Video")).toBeInTheDocument();
+    expect(
+      screen.getAllByText("empty /mvp/camera/egoview/compressed").length,
+    ).toBeGreaterThan(0);
+  });
+
   it("shows a waiting state while the EgoView topic is healthy but no message has arrived", async () => {
     renderPanel({
       topicStats: new Map([["/mvp/camera/egoview/compressed", { numMessages: 1 }]]),

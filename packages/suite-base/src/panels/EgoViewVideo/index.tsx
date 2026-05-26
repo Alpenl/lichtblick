@@ -20,6 +20,7 @@ import Stack from "@lichtblick/suite-base/components/Stack";
 import { useCurrentLayoutSelector } from "@lichtblick/suite-base/context/CurrentLayoutContext";
 import {
   MVP_COVERAGE_PANEL_TYPE,
+  MvpCoverageBlockedSurface,
   MvpCoverageSharedState,
 } from "@lichtblick/suite-base/panels/MvpCoverage/sharedState";
 import { getTopicHealthIssue } from "@lichtblick/suite-base/panels/RawMessagesCommon/topicHealth";
@@ -77,6 +78,30 @@ function getTopicHealthMessage(topicHealthIssue: { status: string; message: stri
 
 function selectTopicStats(ctx: MessagePipelineContext) {
   return ctx.playerState.activeData?.topicStats ?? EMPTY_TOPIC_STATS;
+}
+
+function surfaceTouchesTopic(surface: MvpCoverageBlockedSurface, topicName: string): boolean {
+  return (
+    surface.missingTopics.includes(topicName) ||
+    surface.invalidTopics.includes(topicName) ||
+    surface.emptyTopics.includes(topicName)
+  );
+}
+
+function describeBlockedSurface(surface: MvpCoverageBlockedSurface): string {
+  const details: string[] = [];
+
+  if (surface.missingTopics.length > 0) {
+    details.push(`missing ${surface.missingTopics.join(", ")}`);
+  }
+  if (surface.invalidTopics.length > 0) {
+    details.push(`invalid ${surface.invalidTopics.join(", ")}`);
+  }
+  if (surface.emptyTopics.length > 0) {
+    details.push(`empty ${surface.emptyTopics.join(", ")}`);
+  }
+
+  return details.join(" · ");
 }
 
 function getByteLength(value: unknown): number | undefined {
@@ -158,6 +183,15 @@ function EgoViewVideoPanel(_props: EgoViewVideoPanelProps): React.JSX.Element {
       (mvpCoverageState?.criticalWarnings ?? []).filter((warning) => warning.topics.includes("/tf")),
     [mvpCoverageState?.criticalWarnings],
   );
+  const blockedDownstreamSurfaces = useMemo(() => {
+    if (!topicName) {
+      return [];
+    }
+
+    return (mvpCoverageState?.blockedSurfaces ?? []).filter((surface) =>
+      surfaceTouchesTopic(surface, topicName),
+    );
+  }, [mvpCoverageState?.blockedSurfaces, topicName]);
 
   const openRawVideoPayload = useCallback(() => {
     if (!topicName) {
@@ -186,10 +220,34 @@ function EgoViewVideoPanel(_props: EgoViewVideoPanelProps): React.JSX.Element {
   }
 
   if (topicHealthIssue) {
+    if (blockedDownstreamSurfaces.length === 0) {
+      return (
+        <>
+          <PanelToolbar />
+          <EmptyState>{getTopicHealthMessage(topicHealthIssue)}</EmptyState>
+        </>
+      );
+    }
+
     return (
       <>
         <PanelToolbar />
-        <EmptyState>{getTopicHealthMessage(topicHealthIssue)}</EmptyState>
+        <Stack className={classes.body} fullHeight padding={2} gap={2}>
+          <EmptyState>{getTopicHealthMessage(topicHealthIssue)}</EmptyState>
+          <Stack className={classes.card} gap={1}>
+            <Typography variant="subtitle2">Blocked downstream surfaces</Typography>
+            {blockedDownstreamSurfaces.map((surface) => (
+              <Stack key={`${surface.label}-${describeBlockedSurface(surface)}`} gap={0.25}>
+                <Typography variant="body2" color="warning.main">
+                  {surface.label}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {describeBlockedSurface(surface)}
+                </Typography>
+              </Stack>
+            ))}
+          </Stack>
+        </Stack>
       </>
     );
   }
