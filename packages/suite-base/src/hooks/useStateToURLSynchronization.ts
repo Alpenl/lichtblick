@@ -6,7 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import * as _ from "lodash-es";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useDebounce } from "use-debounce";
 
 import { useDeepMemo } from "@lichtblick/hooks";
@@ -17,7 +17,11 @@ import {
 import { LayoutState, useCurrentLayoutSelector } from "@lichtblick/suite-base/context/CurrentLayoutContext";
 import { EventsStore, useEvents } from "@lichtblick/suite-base/context/EventsContext";
 import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
-import { AppURLState, updateAppURLState } from "@lichtblick/suite-base/util/appURLState";
+import {
+  AppURLState,
+  updateAppURLState,
+  windowAppURLState,
+} from "@lichtblick/suite-base/util/appURLState";
 
 const selectCanSeek = (ctx: MessagePipelineContext) =>
   ctx.playerState.capabilities.includes(PLAYER_CAPABILITIES.playbackControl);
@@ -42,6 +46,7 @@ export function useStateToURLSynchronization(): void {
   const [debouncedCurrentTime] = useDebounce(currentTime, 500, { maxWait: 500 });
   const selectedEventId = useEvents(selectSelectedEventId);
   const currentLayoutId = useCurrentLayoutSelector(selectCurrentLayoutId);
+  const pendingInitialUrlLayoutIdRef = useRef(windowAppURLState()?.layoutId);
 
   // Sync current time with the url.
   useEffect(() => {
@@ -51,6 +56,11 @@ export function useStateToURLSynchronization(): void {
   }, [canSeek, debouncedCurrentTime]);
 
   useEffect(() => {
+    if (pendingInitialUrlLayoutIdRef.current != undefined && currentLayoutId == undefined) {
+      return;
+    }
+
+    pendingInitialUrlLayoutIdRef.current = undefined;
     updateUrl({
       layoutId: currentLayoutId,
     });

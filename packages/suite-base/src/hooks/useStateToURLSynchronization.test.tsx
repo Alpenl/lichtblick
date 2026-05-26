@@ -166,4 +166,38 @@ describe("useStateToURLSynchronization", () => {
       "http://localhost/?ds=test-source&ds.a=one&layoutId=layout-from-url&time=1970-01-01T00:00:01.000000001Z",
     );
   });
+
+  it("preserves an existing url layout id until layout restore has selected a layout", () => {
+    const spy = jest.spyOn(window.history, "replaceState");
+
+    window.history.replaceState(undefined, "", "http://localhost/?layoutId=layout-from-url");
+
+    (useCurrentLayoutSelector as jest.Mock).mockReturnValue(undefined);
+    (useMessagePipeline as jest.Mock).mockImplementation((selector) =>
+      selector({
+        playerState: {
+          activeData: {
+            currentTime: { sec: 1, nsec: 1 },
+          },
+          capabilities: ["playbackControl"],
+          urlState: {
+            sourceId: "test-source",
+            parameters: { a: "one" },
+          },
+        },
+      }),
+    );
+
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <EventsProvider>{children}</EventsProvider>
+    );
+
+    renderHook(useStateToURLSynchronization, { wrapper });
+
+    expect(spy).toHaveBeenLastCalledWith(
+      undefined,
+      "",
+      "http://localhost/?ds=test-source&ds.a=one&layoutId=layout-from-url&time=1970-01-01T00:00:01.000000001Z",
+    );
+  });
 });
