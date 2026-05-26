@@ -760,6 +760,65 @@ describe("ThreeDeeRender", () => {
     });
   });
 
+  it("clears comparison runtime warning banners when playback seeks to a different time", async () => {
+    const customRendererInstance = createMockRenderer();
+    jest.mocked(Renderer).mockImplementationOnce(() => customRendererInstance as any);
+    const mockContext = createMockContext({
+      initialState: {
+        topics: {
+          "/human/smplx/mesh": { visible: true },
+          "/human/smplx/keypoints": { visible: true },
+        },
+      },
+    });
+    const props = setup({}, mockContext);
+
+    const { queryByTestId } = render(<ThreeDeeRender {...props} />);
+
+    await waitFor(() => {
+      expect(mockContext.onRender).toBeDefined();
+    });
+
+    act(() => {
+      mockContext.onRender!(
+        {
+          currentFrame: [
+            MessageEventBuilder.messageEvent({
+              topic: "/human/smplx/mesh",
+              schemaName: "foxglove.SceneUpdate",
+              receiveTime: { sec: 12, nsec: 0 },
+              sizeInBytes: 128,
+              message: {
+                deletions: [],
+                entities: [],
+              },
+            }),
+          ],
+        },
+        jest.fn(),
+      );
+    });
+
+    await waitFor(() => {
+      expect(queryByTestId("comparison-runtime-warning-banner")).toBeInTheDocument();
+    });
+
+    act(() => {
+      mockContext.onRender!(
+        {
+          didSeek: true,
+          currentFrame: [],
+          currentTime: { sec: 5, nsec: 0 },
+        },
+        jest.fn(),
+      );
+    });
+
+    await waitFor(() => {
+      expect(queryByTestId("comparison-runtime-warning-banner")).not.toBeInTheDocument();
+    });
+  });
+
   it("renders a vision readiness banner for blocked MVP vision surfaces", async () => {
     const customRendererInstance = createMockRenderer();
     jest.mocked(Renderer).mockImplementationOnce(() => customRendererInstance as any);

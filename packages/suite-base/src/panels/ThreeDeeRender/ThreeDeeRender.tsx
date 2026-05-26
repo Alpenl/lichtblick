@@ -1028,6 +1028,16 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     });
   }, [currentFrameMessages, visibleComparisonSceneUpdateTopics]);
 
+  useEffect(() => {
+    if (!didSeek) {
+      return;
+    }
+
+    setComparisonSceneRuntimeWarningsByTopic((prev) =>
+      Object.keys(prev).length === 0 ? prev : {},
+    );
+  }, [didSeek]);
+
   // Update the renderer when the camera moves
   useEffect(() => {
     if (!_.isEqual(cameraState, renderer?.getCameraState())) {
