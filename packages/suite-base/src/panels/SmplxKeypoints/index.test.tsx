@@ -156,7 +156,7 @@ describe("SmplxKeypointsPanel", () => {
       ),
     );
     expect(emptyState).toHaveTextContent(
-      "Keypoint overlays stay blocked until this topic resolves to foxglove.PosesInFrame.",
+      "Human comparison and SMPL-X keypoint inspection stay blocked until this topic resolves to foxglove.PosesInFrame.",
     );
   });
 
@@ -169,7 +169,7 @@ describe("SmplxKeypointsPanel", () => {
       content.includes("Topic /human/smplx/keypoints has no messages."),
     );
     expect(emptyState).toHaveTextContent(
-      "Keypoint overlays stay blank until this topic publishes pose arrays.",
+      "Human comparison and SMPL-X keypoint inspection stay blank until this topic publishes pose arrays.",
     );
   });
 

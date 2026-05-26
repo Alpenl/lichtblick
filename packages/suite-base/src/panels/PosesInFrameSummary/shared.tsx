@@ -69,6 +69,8 @@ export type PosesInFrameSummaryPanelDefinition = {
   rawMessagesTitle: string;
   noTopicMessage: string;
   waitingMessage: string;
+  blockedTopicHealthMessage?: string;
+  emptyTopicHealthMessage?: string;
 };
 
 type PosesInFrameSummaryPanelProps = {
@@ -112,13 +114,23 @@ type PoseQuaternion = {
 function getTopicHealthMessage(
   topicHealthIssue: { status: string; message: string },
   expectedSchemaName?: string,
+  definition?: Pick<
+    PosesInFrameSummaryPanelDefinition,
+    "blockedTopicHealthMessage" | "emptyTopicHealthMessage"
+  >,
 ): string {
   if (topicHealthIssue.status !== "empty") {
     const expectedTarget = expectedSchemaName ?? "the expected pose-array schema";
-    return `${topicHealthIssue.message}\nKeypoint overlays stay blocked until this topic resolves to ${expectedTarget}.`;
+    return `${topicHealthIssue.message}\n${
+      definition?.blockedTopicHealthMessage ??
+      `Keypoint overlays stay blocked until this topic resolves to ${expectedTarget}.`
+    }`;
   }
 
-  return `${topicHealthIssue.message}\nKeypoint overlays stay blank until this topic publishes pose arrays.`;
+  return `${topicHealthIssue.message}\n${
+    definition?.emptyTopicHealthMessage ??
+    "Keypoint overlays stay blank until this topic publishes pose arrays."
+  }`;
 }
 
 function selectTopicStats(ctx: MessagePipelineContext) {
@@ -400,7 +412,7 @@ export function PosesInFrameSummaryPanel({
     return (
       <>
         <PanelToolbar />
-        <EmptyState>{getTopicHealthMessage(topicHealthIssue, expectedSchemaName)}</EmptyState>
+        <EmptyState>{getTopicHealthMessage(topicHealthIssue, expectedSchemaName, definition)}</EmptyState>
       </>
     );
   }

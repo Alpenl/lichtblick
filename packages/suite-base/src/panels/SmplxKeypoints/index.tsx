@@ -15,6 +15,10 @@ const DEFINITION: PosesInFrameSummaryPanelDefinition = {
   rawMessagesTitle: "SMPL-X Keypoints Raw Messages",
   noTopicMessage: "No SMPL-X keypoints topic configured.",
   waitingMessage: "Waiting for next SMPL-X keypoints update…",
+  blockedTopicHealthMessage:
+    "Human comparison and SMPL-X keypoint inspection stay blocked until this topic resolves to foxglove.PosesInFrame.",
+  emptyTopicHealthMessage:
+    "Human comparison and SMPL-X keypoint inspection stay blank until this topic publishes pose arrays.",
 };
 
 type SmplxKeypointsPanelProps = {
