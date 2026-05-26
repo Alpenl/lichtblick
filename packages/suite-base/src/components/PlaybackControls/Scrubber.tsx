@@ -36,6 +36,7 @@ import {
 } from "@lichtblick/suite-base/context/TimelineInteractionStateContext";
 import {
   MVP_COVERAGE_PANEL_TYPE,
+  MvpCoverageBlockedSurface,
   MvpCoverageSharedState,
 } from "@lichtblick/suite-base/panels/MvpCoverage/sharedState";
 import { PlayerPresence } from "@lichtblick/suite-base/players/types";
@@ -116,6 +117,15 @@ const useStyles = makeStyles()((theme) => ({
     position: "absolute",
     top: 11,
   },
+  visionBlockedWindow: {
+    backgroundColor: alpha(theme.palette.warning.main, 0.18),
+    border: `1px solid ${alpha(theme.palette.warning.main, 0.48)}`,
+    borderRadius: 999,
+    boxSizing: "border-box",
+    height: 10,
+    position: "absolute",
+    top: 11,
+  },
 }));
 
 const selectStartTime = (ctx: MessagePipelineContext) => ctx.playerState.activeData?.startTime;
@@ -130,6 +140,20 @@ const selectMvpCoverageState = (state: LayoutState) =>
 type Props = {
   onSeek: (seekTo: Time) => void;
 };
+
+function describeBlockedSurface(surface: MvpCoverageBlockedSurface): string {
+  const details: string[] = [];
+  if (surface.missingTopics.length > 0) {
+    details.push(`missing ${surface.missingTopics.join(", ")}`);
+  }
+  if (surface.invalidTopics.length > 0) {
+    details.push(`invalid ${surface.invalidTopics.join(", ")}`);
+  }
+  if (surface.emptyTopics.length > 0) {
+    details.push(`empty ${surface.emptyTopics.join(", ")}`);
+  }
+  return details.join(" · ");
+}
 
 export default function Scrubber(props: Props): React.JSX.Element {
   const { onSeek } = props;
@@ -293,10 +317,23 @@ export default function Scrubber(props: Props): React.JSX.Element {
     }
     return warnings.map((warning) => `${warning.label}: ${warning.reason}`).join(" | ");
   }, [mvpCoverageState?.criticalWarnings]);
+  const blockedVisionOverlayTitle = useMemo(() => {
+    if (criticalSyncRiskOverlayTitle) {
+      return undefined;
+    }
+    const blockedVisionSurfaces = mvpCoverageState?.blockedVisionSurfaces ?? [];
+    if (blockedVisionSurfaces.length === 0) {
+      return undefined;
+    }
+    return blockedVisionSurfaces
+      .map((surface) => `${surface.label}: ${describeBlockedSurface(surface)}`)
+      .join(" | ");
+  }, [criticalSyncRiskOverlayTitle, mvpCoverageState?.blockedVisionSurfaces]);
   const unavailableCueOverlayTitle = useMemo(() => {
     const demoCues = mvpCoverageState?.demoCues;
     if (
       criticalSyncRiskOverlayTitle ||
+      blockedVisionOverlayTitle ||
       !demoCues ||
       demoCues.ready !== false ||
       recommendedDemoWindow ||
@@ -305,7 +342,7 @@ export default function Scrubber(props: Props): React.JSX.Element {
       return undefined;
     }
     return demoCues.reason;
-  }, [criticalSyncRiskOverlayTitle, mvpCoverageState, recommendedDemoWindow]);
+  }, [blockedVisionOverlayTitle, criticalSyncRiskOverlayTitle, mvpCoverageState, recommendedDemoWindow]);
 
   const popperRef = React.useRef<Instance>(ReactNull);
 
@@ -392,6 +429,17 @@ export default function Scrubber(props: Props): React.JSX.Element {
               title={criticalSyncRiskOverlayTitle}
             />
           ) : undefined}
+          {blockedVisionOverlayTitle ? (
+            <div
+              className={classes.visionBlockedWindow}
+              data-testid="mvp-vision-blocked-overlay"
+              style={{
+                left: "0%",
+                width: "100%",
+              }}
+              title={blockedVisionOverlayTitle}
+            />
+          ) : undefined}
           {unavailableCueOverlayTitle ? (
             <div
               className={classes.cueWindowUnavailable}
@@ -403,7 +451,7 @@ export default function Scrubber(props: Props): React.JSX.Element {
               title={unavailableCueOverlayTitle}
             />
           ) : undefined}
-          {recommendedDemoWindow ? (
+          {!criticalSyncRiskOverlayTitle && !blockedVisionOverlayTitle && recommendedDemoWindow ? (
             <div
               className={classes.cueWindow}
               data-testid="mvp-demo-window"

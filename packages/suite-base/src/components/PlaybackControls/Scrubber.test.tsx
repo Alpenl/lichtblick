@@ -194,6 +194,100 @@ describe("Scrubber", () => {
     expect(screen.queryByTestId("mvp-demo-window-unavailable")).not.toBeInTheDocument();
   });
 
+  it("renders a blocked vision overlay on the scrubber when MVP vision surfaces are unavailable", async () => {
+    render(
+      <MockCurrentLayoutProvider>
+        <SeedMvpCueState
+          sharedState={{
+            demoCues: {
+              ready: true,
+              reason: "Milestone 1 overlap window proven",
+              recommendedWindow: {
+                start: { sec: 12, nsec: 0 },
+                end: { sec: 16, nsec: 0 },
+                duration: { sec: 4, nsec: 0 },
+              },
+              checkpoints: [],
+            },
+            blockedVisionSurfaces: [
+              {
+                label: "Vision / Depth",
+                missingTopics: [],
+                invalidTopics: ["/mvp/camera/fixed/depth/image"],
+                emptyTopics: ["/mvp/camera/fixed/camera_info"],
+              },
+            ],
+          }}
+        />
+        <MockMessagePipelineProvider
+          activeData={{
+            startTime: { sec: 10, nsec: 0 },
+            currentTime: { sec: 12, nsec: 0 },
+            endTime: { sec: 20, nsec: 0 },
+          }}
+        >
+          <Scrubber onSeek={jest.fn()} />
+        </MockMessagePipelineProvider>
+      </MockCurrentLayoutProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("mvp-vision-blocked-overlay")).toBeInTheDocument();
+    });
+
+    expect(screen.getByTestId("mvp-vision-blocked-overlay")).toHaveStyle({
+      left: "0%",
+      width: "100%",
+    });
+    expect(screen.getByTestId("mvp-vision-blocked-overlay")).toHaveAttribute(
+      "title",
+      "Vision / Depth: invalid /mvp/camera/fixed/depth/image · empty /mvp/camera/fixed/camera_info",
+    );
+    expect(screen.queryByTestId("mvp-demo-window")).not.toBeInTheDocument();
+  });
+
+  it("prioritizes the critical sync risk overlay over blocked vision overlays", async () => {
+    render(
+      <MockCurrentLayoutProvider>
+        <SeedMvpCueState
+          sharedState={{
+            criticalWarnings: [
+              {
+                label: "Fixed camera calibration",
+                reason:
+                  "empty /mvp/camera/fixed/camera_info blocks fixed camera and depth surfaces.",
+                topics: ["/mvp/camera/fixed/camera_info"],
+              },
+            ],
+            blockedVisionSurfaces: [
+              {
+                label: "Vision / Depth",
+                missingTopics: [],
+                invalidTopics: [],
+                emptyTopics: ["/mvp/camera/fixed/camera_info"],
+              },
+            ],
+          }}
+        />
+        <MockMessagePipelineProvider
+          activeData={{
+            startTime: { sec: 10, nsec: 0 },
+            currentTime: { sec: 12, nsec: 0 },
+            endTime: { sec: 20, nsec: 0 },
+          }}
+        >
+          <Scrubber onSeek={jest.fn()} />
+        </MockMessagePipelineProvider>
+      </MockCurrentLayoutProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("mvp-sync-risk-overlay")).toBeInTheDocument();
+    });
+
+    expect(screen.queryByTestId("mvp-vision-blocked-overlay")).not.toBeInTheDocument();
+  });
+
   it("renders the MVP recommended playback window within the active playback range", async () => {
     render(
       <MockCurrentLayoutProvider>
