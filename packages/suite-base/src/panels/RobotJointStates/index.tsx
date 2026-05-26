@@ -108,10 +108,10 @@ function getTopicHealthMessage(
 ): string {
   if (topicHealthIssue.status !== "empty") {
     const expectedTarget = expectedSchemaName ?? "the expected joint-state schema";
-    return `${topicHealthIssue.message}\nRobot joint inspection stays blocked until this topic resolves to ${expectedTarget}.`;
+    return `${topicHealthIssue.message}\nPipeline C robot joint inspection stays blocked until this topic resolves to ${expectedTarget}.`;
   }
 
-  return `${topicHealthIssue.message}\nRobot joint inspection stays blank until this topic publishes joint arrays.`;
+  return `${topicHealthIssue.message}\nPipeline C robot joint inspection stays blank until this topic publishes joint arrays.`;
 }
 
 function selectTopicStats(ctx: MessagePipelineContext) {
@@ -349,7 +349,7 @@ function RobotJointStatesPanel({
         ...configById,
         topicPath: topicName,
         expectedSchemaName,
-        lichtblickPanelTitle: "Robot Joint State Raw Messages",
+        lichtblickPanelTitle: "Robot Joint States Raw Messages",
       }),
     });
   }, [expectedSchemaName, openSiblingPanel, topicName]);
@@ -376,7 +376,7 @@ function RobotJointStatesPanel({
     return (
       <>
         <PanelToolbar />
-        <EmptyState>Waiting for next robot joint state message…</EmptyState>
+        <EmptyState>Waiting for next robot joint state update…</EmptyState>
       </>
     );
   }

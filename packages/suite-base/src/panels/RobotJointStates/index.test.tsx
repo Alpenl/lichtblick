@@ -133,7 +133,7 @@ describe("RobotJointStatesPanel", () => {
     expect(params.siblingConfigCreator({})).toMatchObject({
       topicPath: "/robot/dexhand/joint_states",
       expectedSchemaName: "genrobot.RobotJointState",
-      lichtblickPanelTitle: "Robot Joint State Raw Messages",
+      lichtblickPanelTitle: "Robot Joint States Raw Messages",
     });
   });
 
@@ -156,7 +156,7 @@ describe("RobotJointStatesPanel", () => {
       ),
     );
     expect(emptyState).toHaveTextContent(
-      "Robot joint inspection stays blocked until this topic resolves to genrobot.RobotJointState.",
+      "Pipeline C robot joint inspection stays blocked until this topic resolves to genrobot.RobotJointState.",
     );
   });
 
@@ -169,7 +169,7 @@ describe("RobotJointStatesPanel", () => {
       content.includes("Topic /robot/dexhand/joint_states has no messages."),
     );
     expect(emptyState).toHaveTextContent(
-      "Robot joint inspection stays blank until this topic publishes joint arrays.",
+      "Pipeline C robot joint inspection stays blank until this topic publishes joint arrays.",
     );
   });
 
@@ -178,7 +178,9 @@ describe("RobotJointStatesPanel", () => {
       topicStats: new Map(),
     });
 
-    expect(await screen.findByText("Waiting for next robot joint state message…")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Waiting for next robot joint state update…"),
+    ).toBeInTheDocument();
   });
 
   it("surfaces a warning when joint arrays are misaligned", async () => {
