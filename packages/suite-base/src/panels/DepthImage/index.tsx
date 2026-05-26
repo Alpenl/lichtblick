@@ -17,11 +17,20 @@ import Panel from "@lichtblick/suite-base/components/Panel";
 import { usePanelContext } from "@lichtblick/suite-base/components/PanelContext";
 import PanelToolbar from "@lichtblick/suite-base/components/PanelToolbar";
 import Stack from "@lichtblick/suite-base/components/Stack";
+import { useCurrentLayoutSelector } from "@lichtblick/suite-base/context/CurrentLayoutContext";
+import {
+  MVP_COVERAGE_PANEL_TYPE,
+  MvpCoverageSharedState,
+} from "@lichtblick/suite-base/panels/MvpCoverage/sharedState";
 import { getTopicHealthIssue } from "@lichtblick/suite-base/panels/RawMessagesCommon/topicHealth";
 import { TopicStats } from "@lichtblick/suite-base/players/types";
 import { SaveConfig } from "@lichtblick/suite-base/types/panels";
 
 const EMPTY_TOPIC_STATS = new Map<string, TopicStats>();
+const selectMvpCoverageState = (state: {
+  sharedPanelState?: Record<string, unknown>;
+}): MvpCoverageSharedState | undefined =>
+  state.sharedPanelState?.[MVP_COVERAGE_PANEL_TYPE] as MvpCoverageSharedState | undefined;
 
 const useStyles = makeStyles()((theme) => ({
   body: {
@@ -176,6 +185,7 @@ function DepthImagePanel(_props: DepthImagePanelProps): React.JSX.Element {
   const { openSiblingPanel } = usePanelContext();
   const { topics, datatypes } = useDataSourceInfo();
   const topicStats = useMessagePipeline(selectTopicStats);
+  const mvpCoverageState = useCurrentLayoutSelector(selectMvpCoverageState);
   const { topicPath, expectedSchemaName, calibrationTopicPath, calibrationExpectedSchemaName } =
     _props.config;
 
@@ -272,6 +282,11 @@ function DepthImagePanel(_props: DepthImagePanelProps): React.JSX.Element {
     }
     return items;
   }, [calibrationHealthIssue, latestCalibrationMessage, latestDepthMessage]);
+  const tfSyncRisks = useMemo(
+    () =>
+      (mvpCoverageState?.criticalWarnings ?? []).filter((warning) => warning.topics.includes("/tf")),
+    [mvpCoverageState?.criticalWarnings],
+  );
 
   const openRawDepthPayload = useCallback(() => {
     if (!topicName) {
@@ -362,6 +377,22 @@ function DepthImagePanel(_props: DepthImagePanelProps): React.JSX.Element {
             </div>
           ))}
         </Stack>
+
+        {tfSyncRisks.length > 0 ? (
+          <Stack className={classes.card} gap={1}>
+            <Typography variant="subtitle2">MVP sync risks</Typography>
+            {tfSyncRisks.map((warning) => (
+              <Stack key={`${warning.label}-${warning.reason}`} gap={0.25}>
+                <Typography variant="body2" color="warning.main">
+                  {warning.label}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {warning.reason}
+                </Typography>
+              </Stack>
+            ))}
+          </Stack>
+        ) : undefined}
 
         {warnings.length > 0 ? (
           <Stack className={classes.card} gap={1}>

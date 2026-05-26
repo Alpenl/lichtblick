@@ -6,9 +6,12 @@
 import "@testing-library/jest-dom";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useEffect } from "react";
 
 import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
 import MockPanelContextProvider from "@lichtblick/suite-base/components/MockPanelContextProvider";
+import { useCurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
+import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
 import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
 
 import DepthImagePanel, { defaultConfig } from "./index";
@@ -22,6 +25,20 @@ jest.mock("@lichtblick/suite-base/components/PanelToolbar", () => ({
   __esModule: true,
   default: () => <div data-testid="panel-toolbar" />,
 }));
+
+function SeedMvpCoverageState({
+  sharedState,
+}: {
+  sharedState: Record<string, unknown>;
+}): React.JSX.Element {
+  const { updateSharedPanelState } = useCurrentLayoutActions();
+
+  useEffect(() => {
+    updateSharedPanelState("MvpCoverage", sharedState);
+  }, [sharedState, updateSharedPanelState]);
+
+  return <></>;
+}
 
 function renderPanel({
   config = defaultConfig,
@@ -46,12 +63,14 @@ function renderPanel({
   ]),
   topicStats,
   messages,
+  sharedState,
 }: {
   config?: React.ComponentProps<typeof DepthImagePanel>["config"];
   openSiblingPanel?: jest.Mock;
   topics?: Array<{ name: string; schemaName?: string }>;
   datatypes?: Map<string, { definitions: readonly unknown[] }>;
   topicStats?: Map<string, { numMessages: number }>;
+  sharedState?: Record<string, unknown>;
   messages?: Array<{
     topic: string;
     schemaName: string;
@@ -65,19 +84,22 @@ function renderPanel({
   render(
     <ThemeProvider isDark>
       <MockPanelContextProvider openSiblingPanel={openSiblingPanel}>
-        <MockMessagePipelineProvider
-          topics={topics}
-          datatypes={datatypes}
-          topicStats={topicStats}
-          messages={messages}
-          activeData={{
-            startTime: { sec: 10, nsec: 0 },
-            currentTime: { sec: 12, nsec: 0 },
-            endTime: { sec: 20, nsec: 0 },
-          }}
-        >
-          <DepthImagePanel config={config} saveConfig={saveConfig} />
-        </MockMessagePipelineProvider>
+        <MockCurrentLayoutProvider>
+          {sharedState ? <SeedMvpCoverageState sharedState={sharedState} /> : undefined}
+          <MockMessagePipelineProvider
+            topics={topics}
+            datatypes={datatypes}
+            topicStats={topicStats}
+            messages={messages}
+            activeData={{
+              startTime: { sec: 10, nsec: 0 },
+              currentTime: { sec: 12, nsec: 0 },
+              endTime: { sec: 20, nsec: 0 },
+            }}
+          >
+            <DepthImagePanel config={config} saveConfig={saveConfig} />
+          </MockMessagePipelineProvider>
+        </MockCurrentLayoutProvider>
       </MockPanelContextProvider>
     </ThemeProvider>,
   );
@@ -265,6 +287,60 @@ describe("DepthImagePanel", () => {
     expect(screen.getByText(/Topic \/mvp\/camera\/fixed\/camera_info has no messages\./)).toBeInTheDocument();
     expect(
       screen.getByText(/Depth surface calibration stays blocked until fixed camera calibration messages are healthy\./),
+    ).toBeInTheDocument();
+  });
+
+  it("surfaces shared TF sync risks without hiding the latest depth payload", async () => {
+    renderPanel({
+      sharedState: {
+        criticalWarnings: [
+          {
+            label: "Unified TF tree",
+            reason: "empty /tf breaks the shared human/object/robot alignment.",
+            topics: ["/tf"],
+          },
+        ],
+      },
+      messages: [
+        {
+          topic: "/mvp/camera/fixed/depth",
+          schemaName: "foxglove.RawImage",
+          receiveTime: { sec: 12, nsec: 345000000 },
+          sizeInBytes: 256,
+          message: {
+            timestamp: { sec: 12, nsec: 300000000 },
+            width: 640,
+            height: 480,
+            frame_id: "camera_depth_frame",
+            encoding: "32FC1",
+            step: 2560,
+            data: new Uint8Array(640 * 480 * 4),
+          },
+        },
+        {
+          topic: "/mvp/camera/fixed/camera_info",
+          schemaName: "foxglove.CameraCalibration",
+          receiveTime: { sec: 12, nsec: 320000000 },
+          sizeInBytes: 200,
+          message: {
+            timestamp: { sec: 12, nsec: 200000000 },
+            width: 640,
+            height: 480,
+            frame_id: "camera_depth_frame",
+          },
+        },
+      ],
+      topicStats: new Map([
+        ["/mvp/camera/fixed/depth", { numMessages: 1 }],
+        ["/mvp/camera/fixed/camera_info", { numMessages: 1 }],
+      ]),
+    });
+
+    expect(await screen.findByText("Depth image summary")).toBeInTheDocument();
+    expect(screen.getByText("MVP sync risks")).toBeInTheDocument();
+    expect(screen.getByText("Unified TF tree")).toBeInTheDocument();
+    expect(
+      screen.getByText("empty /tf breaks the shared human/object/robot alignment."),
     ).toBeInTheDocument();
   });
 
