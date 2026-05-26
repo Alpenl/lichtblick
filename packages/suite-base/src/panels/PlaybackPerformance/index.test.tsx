@@ -451,6 +451,44 @@ describe("PlaybackPerformance", () => {
     expect(screen.getByTestId("mvp-shared-cue-state")).toHaveTextContent('"recommendedWindow"');
   });
 
+  it("clears stale MVP cue state and stays quiet before data loads", async () => {
+    render(
+      <MockCurrentLayoutProvider>
+        <SeedMvpCueState
+          sharedState={{
+            demoCues: {
+              ready: true,
+              reason: "ready",
+              recommendedWindow: {
+                start: { sec: 10, nsec: 0 },
+                end: { sec: 20, nsec: 0 },
+                duration: { sec: 10, nsec: 0 },
+              },
+              checkpoints: [
+                {
+                  key: "start",
+                  label: "Segment start",
+                  time: { sec: 10, nsec: 0 },
+                  focusLabel: "Human/object/robot sync",
+                },
+              ],
+            },
+          }}
+        />
+        <MockMessagePipelineProvider noActiveData>
+          <PlaybackPerformance />
+        </MockMessagePipelineProvider>
+        <SharedCueStateProbe />
+      </MockCurrentLayoutProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("mvp-shared-cue-state")).toHaveTextContent("{}");
+    });
+    expect(screen.queryByText("MVP performance baseline")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Jump to segment start" })).not.toBeInTheDocument();
+  });
+
   it("explains why MVP cue guidance is unavailable and surfaces critical sync risks", async () => {
     render(
       <MockCurrentLayoutProvider>

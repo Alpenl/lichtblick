@@ -34,6 +34,7 @@ import {
 import { buildMvpCoverageSharedState } from "@lichtblick/suite-base/panels/MvpCoverage/buildSharedState";
 import { summarizeMvpCoverage } from "@lichtblick/suite-base/panels/MvpCoverage/contract";
 import {
+  EMPTY_MVP_COVERAGE_SHARED_STATE,
   MVP_COVERAGE_PANEL_TYPE,
   MvpCoverageBlockedSurface,
   MvpCoverageSharedState,
@@ -823,15 +824,28 @@ function PlaybackPerformance() {
   const { getCurrentLayoutState, updateSharedPanelState } = useCurrentLayoutActions();
   const mvpCoverageState = useCurrentLayoutSelector(selectMvpCoverageState);
   const ownsSharedState = React.useRef(false);
+  const hasActiveData = activeData?.startTime != undefined;
   const fallbackMvpCoverageState = React.useMemo(
-    () => buildMvpCoverageSharedState(summarizeMvpCoverage(topics, topicStats)),
-    [topicStats, topics],
+    () =>
+      hasActiveData
+        ? buildMvpCoverageSharedState(summarizeMvpCoverage(topics, topicStats))
+        : EMPTY_MVP_COVERAGE_SHARED_STATE,
+    [hasActiveData, topicStats, topics],
   );
 
   React.useEffect(() => {
     const latestSharedState = getCurrentLayoutState().sharedPanelState?.[
       MVP_COVERAGE_PANEL_TYPE
     ] as MvpCoverageSharedState | undefined;
+
+    if (!hasActiveData) {
+      ownsSharedState.current = false;
+      if (!_.isEqual(latestSharedState, EMPTY_MVP_COVERAGE_SHARED_STATE)) {
+        updateSharedPanelState(MVP_COVERAGE_PANEL_TYPE, EMPTY_MVP_COVERAGE_SHARED_STATE);
+      }
+      return;
+    }
+
     const latestSharedStateMatchesFallback =
       latestSharedState != undefined && _.isEqual(latestSharedState, fallbackMvpCoverageState);
 
@@ -848,7 +862,12 @@ function PlaybackPerformance() {
       ownsSharedState.current = true;
       updateSharedPanelState(MVP_COVERAGE_PANEL_TYPE, fallbackMvpCoverageState);
     }
-  }, [fallbackMvpCoverageState, getCurrentLayoutState, updateSharedPanelState]);
+  }, [
+    fallbackMvpCoverageState,
+    getCurrentLayoutState,
+    hasActiveData,
+    updateSharedPanelState,
+  ]);
 
   return (
     <UnconnectedPlaybackPerformance
@@ -856,7 +875,7 @@ function PlaybackPerformance() {
       activeData={activeData}
       memoryInfo={memoryInfo}
       presence={presence}
-      mvpCoverageState={mvpCoverageState ?? fallbackMvpCoverageState}
+      mvpCoverageState={hasActiveData ? (mvpCoverageState ?? fallbackMvpCoverageState) : undefined}
       pausePlayback={pausePlayback}
       seekPlayback={seekPlayback}
     />

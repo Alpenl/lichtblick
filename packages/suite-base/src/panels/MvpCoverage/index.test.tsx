@@ -4,12 +4,14 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import "@testing-library/jest-dom";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import { useEffect } from "react";
 import userEvent from "@testing-library/user-event";
 
 import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
 import {
   LayoutState,
+  useCurrentLayoutActions,
   useCurrentLayoutSelector,
 } from "@lichtblick/suite-base/context/CurrentLayoutContext";
 import type { Topic } from "@lichtblick/suite-base/players/types";
@@ -62,6 +64,20 @@ const FULL_MVP_TOPIC_STATS = new Map(
 );
 
 const selectSharedCueState = (state: LayoutState) => state.sharedPanelState?.MvpCoverage;
+
+function SeedMvpCueState({
+  sharedState,
+}: {
+  sharedState: Record<string, unknown>;
+}): React.JSX.Element {
+  const { updateSharedPanelState } = useCurrentLayoutActions();
+
+  useEffect(() => {
+    updateSharedPanelState("MvpCoverage", sharedState);
+  }, [sharedState, updateSharedPanelState]);
+
+  return <></>;
+}
 
 function SharedCueStateProbe(): React.JSX.Element {
   const sharedState = useCurrentLayoutSelector(selectSharedCueState);
@@ -276,6 +292,43 @@ describe("MvpCoveragePanel", () => {
     );
     expect(screen.getByTestId("mvp-shared-cue-state")).toHaveTextContent('"ready":false');
     expect(screen.getByTestId("mvp-shared-cue-state")).toHaveTextContent("Fixed camera calibration");
+  });
+
+  it("clears shared cue state while waiting for data", async () => {
+    render(
+      <MockCurrentLayoutProvider>
+        <SeedMvpCueState
+          sharedState={{
+            demoCues: {
+              ready: true,
+              reason: "ready",
+              recommendedWindow: {
+                start: { sec: 10, nsec: 0 },
+                end: { sec: 20, nsec: 0 },
+                duration: { sec: 10, nsec: 0 },
+              },
+              checkpoints: [
+                {
+                  key: "start",
+                  label: "Segment start",
+                  time: { sec: 10, nsec: 0 },
+                  focusLabel: "Human/object/robot sync",
+                },
+              ],
+            },
+          }}
+        />
+        <MockMessagePipelineProvider noActiveData>
+          <MvpCoveragePanel />
+        </MockMessagePipelineProvider>
+        <SharedCueStateProbe />
+      </MockCurrentLayoutProvider>,
+    );
+
+    expect(await screen.findByText("Waiting for data…")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByTestId("mvp-shared-cue-state")).toHaveTextContent("{}");
+    });
   });
 
   it("seeks to a cue time when a demo jump button is clicked", async () => {

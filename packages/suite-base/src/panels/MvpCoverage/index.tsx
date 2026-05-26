@@ -22,7 +22,11 @@ import { formatTimeRaw } from "@lichtblick/suite-base/util/time";
 
 import { buildMvpCoverageSharedState } from "./buildSharedState";
 import { MVP_TOPIC_CONTRACT, MvpStage, summarizeMvpCoverage } from "./contract";
-import { MVP_COVERAGE_PANEL_TYPE, MvpCoverageSharedState } from "./sharedState";
+import {
+  EMPTY_MVP_COVERAGE_SHARED_STATE,
+  MVP_COVERAGE_PANEL_TYPE,
+  MvpCoverageSharedState,
+} from "./sharedState";
 
 const useStyles = makeStyles()((theme) => ({
   body: {
@@ -285,8 +289,8 @@ function MvpCoveragePanel(): React.JSX.Element {
     [summary.layoutReadiness.blockedSurfaces],
   );
   const sharedCueState = useMemo<MvpCoverageSharedState>(
-    () => buildMvpCoverageSharedState(summary),
-    [summary],
+    () => (startTime ? buildMvpCoverageSharedState(summary) : EMPTY_MVP_COVERAGE_SHARED_STATE),
+    [startTime, summary],
   );
 
   useEffect(() => {
