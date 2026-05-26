@@ -126,6 +126,15 @@ const useStyles = makeStyles()((theme) => ({
     position: "absolute",
     top: 11,
   },
+  comparisonBlockedWindow: {
+    backgroundColor: alpha(theme.palette.secondary.main, 0.16),
+    border: `1px solid ${alpha(theme.palette.secondary.main, 0.4)}`,
+    borderRadius: 999,
+    boxSizing: "border-box",
+    height: 10,
+    position: "absolute",
+    top: 11,
+  },
 }));
 
 const selectStartTime = (ctx: MessagePipelineContext) => ctx.playerState.activeData?.startTime;
@@ -329,11 +338,28 @@ export default function Scrubber(props: Props): React.JSX.Element {
       .map((surface) => `${surface.label}: ${describeBlockedSurface(surface)}`)
       .join(" | ");
   }, [criticalSyncRiskOverlayTitle, mvpCoverageState?.blockedVisionSurfaces]);
+  const blockedComparisonOverlayTitle = useMemo(() => {
+    if (criticalSyncRiskOverlayTitle || blockedVisionOverlayTitle) {
+      return undefined;
+    }
+    const blockedComparisonSurfaces = mvpCoverageState?.blockedSurfaces ?? [];
+    if (blockedComparisonSurfaces.length === 0) {
+      return undefined;
+    }
+    return blockedComparisonSurfaces
+      .map((surface) => `${surface.label}: ${describeBlockedSurface(surface)}`)
+      .join(" | ");
+  }, [
+    blockedVisionOverlayTitle,
+    criticalSyncRiskOverlayTitle,
+    mvpCoverageState?.blockedSurfaces,
+  ]);
   const unavailableCueOverlayTitle = useMemo(() => {
     const demoCues = mvpCoverageState?.demoCues;
     if (
       criticalSyncRiskOverlayTitle ||
       blockedVisionOverlayTitle ||
+      blockedComparisonOverlayTitle ||
       !demoCues ||
       demoCues.ready !== false ||
       recommendedDemoWindow ||
@@ -342,7 +368,18 @@ export default function Scrubber(props: Props): React.JSX.Element {
       return undefined;
     }
     return demoCues.reason;
-  }, [blockedVisionOverlayTitle, criticalSyncRiskOverlayTitle, mvpCoverageState, recommendedDemoWindow]);
+  }, [
+    blockedComparisonOverlayTitle,
+    blockedVisionOverlayTitle,
+    criticalSyncRiskOverlayTitle,
+    mvpCoverageState,
+    recommendedDemoWindow,
+  ]);
+  const showRecommendedDemoWindow =
+    recommendedDemoWindow != undefined &&
+    !criticalSyncRiskOverlayTitle &&
+    !blockedVisionOverlayTitle &&
+    !blockedComparisonOverlayTitle;
 
   const popperRef = React.useRef<Instance>(ReactNull);
 
@@ -440,6 +477,17 @@ export default function Scrubber(props: Props): React.JSX.Element {
               title={blockedVisionOverlayTitle}
             />
           ) : undefined}
+          {blockedComparisonOverlayTitle ? (
+            <div
+              className={classes.comparisonBlockedWindow}
+              data-testid="mvp-comparison-blocked-overlay"
+              style={{
+                left: "0%",
+                width: "100%",
+              }}
+              title={blockedComparisonOverlayTitle}
+            />
+          ) : undefined}
           {unavailableCueOverlayTitle ? (
             <div
               className={classes.cueWindowUnavailable}
@@ -451,7 +499,7 @@ export default function Scrubber(props: Props): React.JSX.Element {
               title={unavailableCueOverlayTitle}
             />
           ) : undefined}
-          {!criticalSyncRiskOverlayTitle && !blockedVisionOverlayTitle && recommendedDemoWindow ? (
+          {showRecommendedDemoWindow ? (
             <div
               className={classes.cueWindow}
               data-testid="mvp-demo-window"

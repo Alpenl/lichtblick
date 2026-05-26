@@ -288,6 +288,100 @@ describe("Scrubber", () => {
     expect(screen.queryByTestId("mvp-vision-blocked-overlay")).not.toBeInTheDocument();
   });
 
+  it("renders a blocked comparison overlay on the scrubber when MVP comparison surfaces are unavailable", async () => {
+    render(
+      <MockCurrentLayoutProvider>
+        <SeedMvpCueState
+          sharedState={{
+            demoCues: {
+              ready: true,
+              reason: "Milestone 1 overlap window proven",
+              recommendedWindow: {
+                start: { sec: 12, nsec: 0 },
+                end: { sec: 16, nsec: 0 },
+                duration: { sec: 4, nsec: 0 },
+              },
+              checkpoints: [],
+            },
+            blockedSurfaces: [
+              {
+                label: "Comparison / Human",
+                missingTopics: ["/human/smplx/mesh", "/human/smplx/keypoints"],
+                invalidTopics: [],
+                emptyTopics: ["/tf"],
+              },
+            ],
+          }}
+        />
+        <MockMessagePipelineProvider
+          activeData={{
+            startTime: { sec: 10, nsec: 0 },
+            currentTime: { sec: 12, nsec: 0 },
+            endTime: { sec: 20, nsec: 0 },
+          }}
+        >
+          <Scrubber onSeek={jest.fn()} />
+        </MockMessagePipelineProvider>
+      </MockCurrentLayoutProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("mvp-comparison-blocked-overlay")).toBeInTheDocument();
+    });
+
+    expect(screen.getByTestId("mvp-comparison-blocked-overlay")).toHaveStyle({
+      left: "0%",
+      width: "100%",
+    });
+    expect(screen.getByTestId("mvp-comparison-blocked-overlay")).toHaveAttribute(
+      "title",
+      "Comparison / Human: missing /human/smplx/mesh, /human/smplx/keypoints · empty /tf",
+    );
+    expect(screen.queryByTestId("mvp-demo-window")).not.toBeInTheDocument();
+  });
+
+  it("prioritizes blocked vision overlays over blocked comparison overlays", async () => {
+    render(
+      <MockCurrentLayoutProvider>
+        <SeedMvpCueState
+          sharedState={{
+            blockedVisionSurfaces: [
+              {
+                label: "Vision / Depth",
+                missingTopics: [],
+                invalidTopics: [],
+                emptyTopics: ["/mvp/camera/fixed/camera_info"],
+              },
+            ],
+            blockedSurfaces: [
+              {
+                label: "Comparison / Human",
+                missingTopics: ["/human/smplx/mesh"],
+                invalidTopics: [],
+                emptyTopics: [],
+              },
+            ],
+          }}
+        />
+        <MockMessagePipelineProvider
+          activeData={{
+            startTime: { sec: 10, nsec: 0 },
+            currentTime: { sec: 12, nsec: 0 },
+            endTime: { sec: 20, nsec: 0 },
+          }}
+        >
+          <Scrubber onSeek={jest.fn()} />
+        </MockMessagePipelineProvider>
+      </MockCurrentLayoutProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("mvp-vision-blocked-overlay")).toBeInTheDocument();
+    });
+
+    expect(screen.queryByTestId("mvp-comparison-blocked-overlay")).not.toBeInTheDocument();
+  });
+
   it("renders the MVP recommended playback window within the active playback range", async () => {
     render(
       <MockCurrentLayoutProvider>
