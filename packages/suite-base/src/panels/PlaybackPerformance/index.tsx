@@ -70,6 +70,7 @@ type PlaybackPerformanceSummaryInput = {
   criticalWarnings?: MvpCoverageSharedState["criticalWarnings"];
   blockedSurfaces?: MvpCoverageSharedState["blockedSurfaces"];
   blockedVisionSurfaces?: MvpCoverageSharedState["blockedVisionSurfaces"];
+  blockedInspectionSurfaces?: MvpCoverageSharedState["blockedInspectionSurfaces"];
   memoryInfoEntries: SnapshotSummaryEntry[];
   loadTimingEntries: SnapshotSummaryEntry[];
   runtimeExtremaEntries: SnapshotRuntimeEntry[];
@@ -164,6 +165,7 @@ function getFreezeReadiness({
   criticalWarnings,
   blockedSurfaces,
   blockedVisionSurfaces,
+  blockedInspectionSurfaces,
   loadTimingEntries,
   memoryInfoEntries,
   runtimeExtremaEntries,
@@ -171,7 +173,8 @@ function getFreezeReadiness({
   if (
     (criticalWarnings?.length ?? 0) > 0 ||
     (blockedSurfaces?.length ?? 0) > 0 ||
-    (blockedVisionSurfaces?.length ?? 0) > 0
+    (blockedVisionSurfaces?.length ?? 0) > 0 ||
+    (blockedInspectionSurfaces?.length ?? 0) > 0
   ) {
     return "Needs follow-up";
   }
@@ -194,6 +197,7 @@ function buildPlaybackPerformanceSnapshot({
   criticalWarnings,
   blockedSurfaces,
   blockedVisionSurfaces,
+  blockedInspectionSurfaces,
   memoryInfoEntries,
   loadTimingEntries,
   runtimeExtremaEntries,
@@ -235,6 +239,13 @@ function buildPlaybackPerformanceSnapshot({
   );
   appendSnapshotSection(
     lines,
+    "Inspection surface readiness",
+    blockedInspectionSurfaces?.map(
+      (surface) => `${surface.label}: ${describeBlockedSurface(surface)}`,
+    ) ?? [],
+  );
+  appendSnapshotSection(
+    lines,
     "Load timing",
     loadTimingEntries.map((entry) => `${entry.label}: ${entry.summary}`),
   );
@@ -258,6 +269,7 @@ function buildDemoFreezeSummary({
   criticalWarnings,
   blockedSurfaces,
   blockedVisionSurfaces,
+  blockedInspectionSurfaces,
   memoryInfoEntries,
   loadTimingEntries,
   runtimeExtremaEntries,
@@ -275,6 +287,7 @@ function buildDemoFreezeSummary({
       criticalWarnings,
       blockedSurfaces,
       blockedVisionSurfaces,
+      blockedInspectionSurfaces,
       memoryInfoEntries,
       loadTimingEntries,
       runtimeExtremaEntries,
@@ -306,6 +319,10 @@ function buildDemoFreezeSummary({
     ) ?? []),
     ...(blockedVisionSurfaces?.map(
       (surface) => `Blocked vision surface: ${surface.label}: ${describeBlockedSurface(surface)}`,
+    ) ?? []),
+    ...(blockedInspectionSurfaces?.map(
+      (surface) =>
+        `Blocked inspection surface: ${surface.label}: ${describeBlockedSurface(surface)}`,
     ) ?? []),
   ];
   if (freezeBlockers.length > 0) {
@@ -515,6 +532,7 @@ export function UnconnectedPlaybackPerformance({
         criticalWarnings: mvpCoverageState?.criticalWarnings,
         blockedSurfaces: mvpCoverageState?.blockedSurfaces,
         blockedVisionSurfaces: mvpCoverageState?.blockedVisionSurfaces,
+        blockedInspectionSurfaces: mvpCoverageState?.blockedInspectionSurfaces,
         memoryInfoEntries,
         loadTimingEntries,
         runtimeExtremaEntries,
@@ -525,6 +543,7 @@ export function UnconnectedPlaybackPerformance({
       memoryInfoEntries,
       mvpCoverageState?.blockedSurfaces,
       mvpCoverageState?.blockedVisionSurfaces,
+      mvpCoverageState?.blockedInspectionSurfaces,
       mvpCoverageState?.criticalWarnings,
       mvpCoverageState?.demoCues,
       runtimeExtremaEntries,
@@ -538,6 +557,7 @@ export function UnconnectedPlaybackPerformance({
         criticalWarnings: mvpCoverageState?.criticalWarnings,
         blockedSurfaces: mvpCoverageState?.blockedSurfaces,
         blockedVisionSurfaces: mvpCoverageState?.blockedVisionSurfaces,
+        blockedInspectionSurfaces: mvpCoverageState?.blockedInspectionSurfaces,
         memoryInfoEntries,
         loadTimingEntries,
         runtimeExtremaEntries,
@@ -548,6 +568,7 @@ export function UnconnectedPlaybackPerformance({
       memoryInfoEntries,
       mvpCoverageState?.blockedSurfaces,
       mvpCoverageState?.blockedVisionSurfaces,
+      mvpCoverageState?.blockedInspectionSurfaces,
       mvpCoverageState?.criticalWarnings,
       mvpCoverageState?.demoCues,
       runtimeExtremaEntries,
@@ -659,6 +680,25 @@ export function UnconnectedPlaybackPerformance({
                 ) : (
                   <Typography variant="caption" color="text.secondary">
                     Vision demo surfaces have the required topics and messages.
+                  </Typography>
+                )}
+              </Stack>
+            ) : undefined}
+            {mvpCoverageState.blockedInspectionSurfaces ? (
+              <Stack gap={0.5}>
+                <Typography variant="subtitle2">Inspection surface readiness</Typography>
+                {mvpCoverageState.blockedInspectionSurfaces.length > 0 ? (
+                  mvpCoverageState.blockedInspectionSurfaces.map((surface) => (
+                    <Stack key={surface.label} gap={0.25}>
+                      <Typography variant="body2">{surface.label}</Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        {describeBlockedSurface(surface)}
+                      </Typography>
+                    </Stack>
+                  ))
+                ) : (
+                  <Typography variant="caption" color="text.secondary">
+                    Inspection support panels have the required topics and messages.
                   </Typography>
                 )}
               </Stack>

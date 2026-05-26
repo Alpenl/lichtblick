@@ -100,10 +100,12 @@ describe("MvpCoveragePanel", () => {
     expect(screen.getByText("1 / 15 required topics present")).toBeInTheDocument();
     expect(screen.getByText("Missing topics")).toBeInTheDocument();
     expect(screen.getByText("Fixed camera video · expected foxglove.CompressedImage")).toBeInTheDocument();
-    expect(screen.getByText(/Inspection \/ Fixed Camera Calibration/)).toBeInTheDocument();
-    expect(screen.getByText(/Inspection \/ Fixed Camera Video/)).toBeInTheDocument();
-    expect(screen.getByText(/Inspection \/ EgoView Video/)).toBeInTheDocument();
-    expect(screen.getByText(/Inspection \/ Depth Image/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Inspection \/ Fixed Camera Calibration/).length).toBeGreaterThan(
+      0,
+    );
+    expect(screen.getAllByText(/Inspection \/ Fixed Camera Video/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Inspection \/ EgoView Video/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Inspection \/ Depth Image/).length).toBeGreaterThan(0);
     expect(screen.getByTestId("mvp-shared-cue-state")).toHaveTextContent('"blockedVisionSurfaces"');
     expect(screen.getByTestId("mvp-shared-cue-state")).toHaveTextContent("Vision / Fixed Camera");
     expect(screen.getByTestId("mvp-shared-cue-state")).toHaveTextContent("Vision / EgoView");
@@ -166,19 +168,25 @@ describe("MvpCoveragePanel", () => {
     expect(screen.getByText("Blocked comparison surfaces")).toBeInTheDocument();
     expect(screen.getByText("Blocked inspection surfaces")).toBeInTheDocument();
     expect(screen.getAllByText(/Comparison \/ Human/).length).toBeGreaterThan(0);
-    expect(screen.getByText(/Inspection \/ SMPL-X Mesh/)).toBeInTheDocument();
-    expect(screen.getByText(/Inspection \/ SMPL-X Keypoints/)).toBeInTheDocument();
-    expect(screen.getByText(/Inspection \/ Left MANO Mesh/)).toBeInTheDocument();
-    expect(screen.getByText(/Inspection \/ Right MANO Mesh/)).toBeInTheDocument();
-    expect(screen.getByText(/Inspection \/ Object Pose/)).toBeInTheDocument();
-    expect(screen.getByText(/Inspection \/ Object Mesh/)).toBeInTheDocument();
-    expect(screen.getByText(/Inspection \/ Robot Mesh/)).toBeInTheDocument();
-    expect(screen.getByText(/Inspection \/ Robot Joint States/)).toBeInTheDocument();
-    expect(screen.getByText(/Inspection \/ End-Effector Pose/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Inspection \/ SMPL-X Mesh/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Inspection \/ SMPL-X Keypoints/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Inspection \/ Left MANO Mesh/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Inspection \/ Right MANO Mesh/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Inspection \/ Object Pose/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Inspection \/ Object Mesh/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Inspection \/ Robot Mesh/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Inspection \/ Robot Joint States/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Inspection \/ End-Effector Pose/).length).toBeGreaterThan(0);
     expect(screen.getByTestId("mvp-shared-cue-state")).toHaveTextContent('"blockedSurfaces"');
+    expect(screen.getByTestId("mvp-shared-cue-state")).toHaveTextContent(
+      '"blockedInspectionSurfaces"',
+    );
     expect(screen.getByTestId("mvp-shared-cue-state")).toHaveTextContent("Comparison / Human");
     expect(screen.getByTestId("mvp-shared-cue-state")).toHaveTextContent("Comparison / Object");
     expect(screen.getByTestId("mvp-shared-cue-state")).toHaveTextContent("Comparison / Robot");
+    expect(screen.getByTestId("mvp-shared-cue-state")).toHaveTextContent(
+      "Inspection / SMPL-X Mesh",
+    );
   });
 
   it("shows empty-topic warnings for calibration and tf risks", async () => {
@@ -216,9 +224,15 @@ describe("MvpCoveragePanel", () => {
     expect(screen.getByText("Blocked vision surfaces")).toBeInTheDocument();
     expect(screen.getAllByText(/Vision \/ Fixed Camera/).length).toBeGreaterThan(0);
     expect(screen.getByText("Blocked comparison surfaces")).toBeInTheDocument();
-    expect(screen.getByText(/Inspection \/ Unified TF Tree/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Inspection \/ Unified TF Tree/).length).toBeGreaterThan(0);
     expect(screen.getAllByText("/mvp/camera/fixed/camera_info").length).toBeGreaterThan(0);
     expect(screen.getAllByText(/empty \/mvp\/camera\/fixed\/camera_info/).length).toBeGreaterThan(0);
+    expect(screen.getByTestId("mvp-shared-cue-state")).toHaveTextContent(
+      '"blockedInspectionSurfaces"',
+    );
+    expect(screen.getByTestId("mvp-shared-cue-state")).toHaveTextContent(
+      "Inspection / Unified TF Tree",
+    );
   });
 
   it("shows timing evidence gaps when shared playback windows cannot be proven", async () => {

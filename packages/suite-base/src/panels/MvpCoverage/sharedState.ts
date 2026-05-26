@@ -39,4 +39,5 @@ export type MvpCoverageSharedState = {
   criticalWarnings?: readonly MvpCoverageCriticalWarning[];
   blockedSurfaces?: readonly MvpCoverageBlockedSurface[];
   blockedVisionSurfaces?: readonly MvpCoverageBlockedSurface[];
+  blockedInspectionSurfaces?: readonly MvpCoverageBlockedSurface[];
 };

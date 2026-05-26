@@ -256,6 +256,24 @@ export default function PlaybackControls({
       });
     }
 
+    if (
+      mvpCoverageState?.blockedInspectionSurfaces &&
+      mvpCoverageState.blockedInspectionSurfaces.length > 0
+    ) {
+      badges.push({
+        key: "inspection",
+        label: `${mvpCoverageState.blockedInspectionSurfaces.length} inspection surface${
+          mvpCoverageState.blockedInspectionSurfaces.length === 1 ? "" : "s"
+        } blocked: ${summarizeLabels(
+          mvpCoverageState.blockedInspectionSurfaces.map((surface) => surface.label),
+        )}`,
+        details: mvpCoverageState.blockedInspectionSurfaces
+          .map((surface) => `${surface.label}: ${describeBlockedSurface(surface)}`)
+          .join(" | "),
+        blocked: true,
+      });
+    }
+
     return badges;
   }, [mvpCoverageState]);
   const seekToTime = useCallback(

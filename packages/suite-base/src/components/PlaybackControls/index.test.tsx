@@ -160,6 +160,20 @@ describe("PlaybackControls", () => {
                 emptyTopics: ["/mvp/camera/fixed/camera_info"],
               },
             ],
+            blockedInspectionSurfaces: [
+              {
+                label: "Inspection / SMPL-X Mesh",
+                missingTopics: ["/human/smplx/mesh"],
+                invalidTopics: [],
+                emptyTopics: [],
+              },
+              {
+                label: "Inspection / Unified TF Tree",
+                missingTopics: [],
+                invalidTopics: [],
+                emptyTopics: ["/tf"],
+              },
+            ],
           }}
         />
         <MockMessagePipelineProvider
@@ -213,6 +227,13 @@ describe("PlaybackControls", () => {
       "title",
       "Vision / Depth: invalid /mvp/camera/fixed/depth/image · empty /mvp/camera/fixed/camera_info",
     );
+    expect(screen.getByTestId("mvp-playback-status-inspection")).toHaveTextContent(
+      "2 inspection surfaces blocked",
+    );
+    expect(screen.getByTestId("mvp-playback-status-inspection")).toHaveAttribute(
+      "title",
+      "Inspection / SMPL-X Mesh: missing /human/smplx/mesh | Inspection / Unified TF Tree: empty /tf",
+    );
   });
 
   it("stays quiet when MVP cue guidance and default surfaces are healthy", async () => {
@@ -233,6 +254,7 @@ describe("PlaybackControls", () => {
             criticalWarnings: [],
             blockedSurfaces: [],
             blockedVisionSurfaces: [],
+            blockedInspectionSurfaces: [],
           }}
         />
         <MockMessagePipelineProvider
@@ -282,6 +304,7 @@ describe("PlaybackControls", () => {
             criticalWarnings: [],
             blockedSurfaces: [],
             blockedVisionSurfaces: [],
+            blockedInspectionSurfaces: [],
           }}
         />
         <MockMessagePipelineProvider
@@ -357,6 +380,7 @@ describe("PlaybackControls", () => {
             criticalWarnings: [],
             blockedSurfaces: [],
             blockedVisionSurfaces: [],
+            blockedInspectionSurfaces: [],
           }}
         />
         <MockMessagePipelineProvider
