@@ -9,6 +9,7 @@ import userEvent from "@testing-library/user-event";
 
 import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
 import MockPanelContextProvider from "@lichtblick/suite-base/components/MockPanelContextProvider";
+import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
 import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
 
 import SmplxMeshPanel, { defaultConfig } from "./index";
@@ -56,19 +57,21 @@ function renderPanel({
   render(
     <ThemeProvider isDark>
       <MockPanelContextProvider openSiblingPanel={openSiblingPanel}>
-        <MockMessagePipelineProvider
-          topics={topics}
-          datatypes={datatypes}
-          topicStats={topicStats}
-          messages={messages}
-          activeData={{
-            startTime: { sec: 10, nsec: 0 },
-            currentTime: { sec: 12, nsec: 0 },
-            endTime: { sec: 20, nsec: 0 },
-          }}
-        >
-          <SmplxMeshPanel config={config} saveConfig={saveConfig} />
-        </MockMessagePipelineProvider>
+        <MockCurrentLayoutProvider>
+          <MockMessagePipelineProvider
+            topics={topics}
+            datatypes={datatypes}
+            topicStats={topicStats}
+            messages={messages}
+            activeData={{
+              startTime: { sec: 10, nsec: 0 },
+              currentTime: { sec: 12, nsec: 0 },
+              endTime: { sec: 20, nsec: 0 },
+            }}
+          >
+            <SmplxMeshPanel config={config} saveConfig={saveConfig} />
+          </MockMessagePipelineProvider>
+        </MockCurrentLayoutProvider>
       </MockPanelContextProvider>
     </ThemeProvider>,
   );

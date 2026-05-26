@@ -17,12 +17,21 @@ import {
 import { usePanelContext } from "@lichtblick/suite-base/components/PanelContext";
 import PanelToolbar from "@lichtblick/suite-base/components/PanelToolbar";
 import Stack from "@lichtblick/suite-base/components/Stack";
+import { useCurrentLayoutSelector } from "@lichtblick/suite-base/context/CurrentLayoutContext";
+import {
+  MVP_COVERAGE_PANEL_TYPE,
+  MvpCoverageSharedState,
+} from "@lichtblick/suite-base/panels/MvpCoverage/sharedState";
 import { getTopicHealthIssue } from "@lichtblick/suite-base/panels/RawMessagesCommon/topicHealth";
 import { TopicStats } from "@lichtblick/suite-base/players/types";
 import { SaveConfig } from "@lichtblick/suite-base/types/panels";
 import { formatTimeRaw } from "@lichtblick/suite-base/util/time";
 
 const EMPTY_TOPIC_STATS = new Map<string, TopicStats>();
+const selectMvpCoverageState = (state: {
+  sharedPanelState?: Record<string, unknown>;
+}): MvpCoverageSharedState | undefined =>
+  state.sharedPanelState?.[MVP_COVERAGE_PANEL_TYPE] as MvpCoverageSharedState | undefined;
 
 const useStyles = makeStyles()((theme) => ({
   body: {
@@ -278,6 +287,7 @@ export function PoseSummaryPanel({
   const { openSiblingPanel } = usePanelContext();
   const { topics, datatypes } = useDataSourceInfo();
   const topicStats = useMessagePipeline(selectTopicStats);
+  const mvpCoverageState = useCurrentLayoutSelector(selectMvpCoverageState);
   const { topicPath, expectedSchemaName } = config;
 
   const topicName = useMemo(() => parseMessagePath(topicPath)?.topicName, [topicPath]);
@@ -322,6 +332,11 @@ export function PoseSummaryPanel({
     }
     return buildPoseIssues(payload);
   }, [latestMessage]);
+  const tfSyncRisks = useMemo(
+    () =>
+      (mvpCoverageState?.criticalWarnings ?? []).filter((warning) => warning.topics.includes("/tf")),
+    [mvpCoverageState?.criticalWarnings],
+  );
 
   const openRawPayload = useCallback(() => {
     if (!topicName) {
@@ -392,6 +407,22 @@ export function PoseSummaryPanel({
             </div>
           ))}
         </Stack>
+
+        {tfSyncRisks.length > 0 ? (
+          <Stack className={classes.card} gap={1}>
+            <Typography variant="subtitle2">MVP sync risks</Typography>
+            {tfSyncRisks.map((warning) => (
+              <Stack key={`${warning.label}-${warning.reason}`} gap={0.25}>
+                <Typography variant="body2" color="warning.main">
+                  {warning.label}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {warning.reason}
+                </Typography>
+              </Stack>
+            ))}
+          </Stack>
+        ) : undefined}
 
         {poseIssues.length > 0 ? (
           <Stack className={classes.card} gap={1}>
