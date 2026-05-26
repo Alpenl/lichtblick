@@ -11,4 +11,5 @@ export const general = {
   learnMore: "Learn more",
   noDefaultLayoutParameter:
     "The layout '{{layoutName}}' specified in the app parameters does not exist.",
+  noUrlLayoutParameter: "The layout '{{layoutName}}' specified in the URL does not exist.",
 };

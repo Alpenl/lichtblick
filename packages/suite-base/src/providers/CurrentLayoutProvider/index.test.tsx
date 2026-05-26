@@ -483,6 +483,48 @@ describe("CurrentLayoutProvider", () => {
     expect(selectedLayout).toBe("layout2");
   });
 
+  it("shows a warning and falls back when the layout specified in url state does not exist", async () => {
+    mockLayoutManager.getLayouts.mockImplementation(async () => {
+      return [
+        {
+          id: "layout1",
+          name: "LAYOUT 1",
+          data: { data: TEST_LAYOUT },
+          permission: "CREATOR_WRITE",
+        },
+        {
+          id: "layout2",
+          name: "LAYOUT 2",
+          data: { data: TEST_LAYOUT },
+          permission: "CREATOR_WRITE",
+        },
+      ];
+    });
+    mockUserProfile.getUserProfile.mockResolvedValue({ currentLayoutId: "layout1" });
+    (windowAppURLState as jest.Mock).mockReturnValue({ layoutId: "missing-layout" });
+
+    const { result, all } = renderTest({
+      mockLayoutManager,
+      mockUserProfile,
+    });
+
+    await act(async () => {
+      await result.current.childMounted;
+    });
+
+    const selectedLayout = all.find((item) => item.layoutState.selectedLayout?.id)?.layoutState
+      .selectedLayout?.id;
+
+    expect(selectedLayout).toBeDefined();
+    expect(selectedLayout).toBe("layout1");
+
+    const { enqueueSnackbar } = useSnackbar();
+    expect(enqueueSnackbar).toHaveBeenCalledWith(
+      "The layout 'missing-layout' specified in the URL does not exist.",
+      { variant: "warning" },
+    );
+  });
+
   it("should show a message to the user if the defaultLayout from app parameter is not found", async () => {
     const mockAppParameters = { defaultLayout: BasicBuilder.string() };
 

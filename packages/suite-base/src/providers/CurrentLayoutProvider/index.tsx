@@ -319,6 +319,10 @@ export default function CurrentLayoutProvider({
         await setSelectedLayoutId(urlLayoutId, { saveToProfile: false });
         return;
       }
+
+      enqueueSnackbar(t("noUrlLayoutParameter", { layoutName: urlLayoutId }), {
+        variant: "warning",
+      });
     }
 
     // Check if there's a layout specified by app parameter
