@@ -6,9 +6,11 @@
 import "@testing-library/jest-dom";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useEffect } from "react";
 
 import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
 import MockPanelContextProvider from "@lichtblick/suite-base/components/MockPanelContextProvider";
+import { useCurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
 import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
 import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
 
@@ -24,6 +26,20 @@ jest.mock("@lichtblick/suite-base/components/PanelToolbar", () => ({
   default: () => <div data-testid="panel-toolbar" />,
 }));
 
+function SeedMvpCoverageState({
+  sharedState,
+}: {
+  sharedState: Record<string, unknown>;
+}): React.JSX.Element {
+  const { updateSharedPanelState } = useCurrentLayoutActions();
+
+  useEffect(() => {
+    updateSharedPanelState("MvpCoverage", sharedState);
+  }, [sharedState, updateSharedPanelState]);
+
+  return <></>;
+}
+
 function renderPanel({
   config = defaultConfig,
   openSiblingPanel = jest.fn(),
@@ -38,12 +54,14 @@ function renderPanel({
   ]),
   topicStats,
   messages,
+  sharedState,
 }: {
   config?: React.ComponentProps<typeof LeftManoMeshPanel>["config"];
   openSiblingPanel?: jest.Mock;
   topics?: Array<{ name: string; schemaName?: string }>;
   datatypes?: Map<string, { definitions: readonly unknown[] }>;
   topicStats?: Map<string, { numMessages: number }>;
+  sharedState?: Record<string, unknown>;
   messages?: Array<{
     topic: string;
     schemaName: string;
@@ -58,6 +76,7 @@ function renderPanel({
     <ThemeProvider isDark>
       <MockPanelContextProvider openSiblingPanel={openSiblingPanel}>
         <MockCurrentLayoutProvider>
+          {sharedState ? <SeedMvpCoverageState sharedState={sharedState} /> : undefined}
           <MockMessagePipelineProvider
             topics={topics}
             datatypes={datatypes}
@@ -181,6 +200,36 @@ describe("LeftManoMeshPanel", () => {
     expect(emptyState).toHaveTextContent(
       "Human comparison and left MANO inspection stay blank until this topic publishes scene entities.",
     );
+  });
+
+  it("lists comparison and inspection blockers when the left MANO mesh topic has no messages", async () => {
+    renderPanel({
+      topicStats: new Map([["/human/mano/left/mesh", { numMessages: 0 }]]),
+      sharedState: {
+        blockedSurfaces: [
+          {
+            label: "Comparison / Human",
+            missingTopics: [],
+            invalidTopics: [],
+            emptyTopics: ["/human/mano/left/mesh"],
+          },
+        ],
+        blockedInspectionSurfaces: [
+          {
+            label: "Inspection / Left MANO Mesh",
+            missingTopics: [],
+            invalidTopics: [],
+            emptyTopics: ["/human/mano/left/mesh"],
+          },
+        ],
+      },
+    });
+
+    expect(await screen.findByText("Blocked MVP surfaces")).toBeInTheDocument();
+    expect(screen.getByText("Comparison / Human")).toBeInTheDocument();
+    expect(screen.getByText("MVP inspection blockers")).toBeInTheDocument();
+    expect(screen.getByText("Inspection / Left MANO Mesh")).toBeInTheDocument();
+    expect(screen.getAllByText("empty /human/mano/left/mesh").length).toBeGreaterThan(0);
   });
 
   it("shows a waiting state while the left MANO mesh topic is healthy but no message has arrived", async () => {
