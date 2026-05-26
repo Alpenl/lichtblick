@@ -430,6 +430,15 @@ export function PosesInFrameSummaryPanel({
       surfaceTouchesTopic(surface, topicName),
     );
   }, [mvpCoverageState?.blockedSurfaces, topicName]);
+  const inspectionBlockers = useMemo(() => {
+    if (!topicName) {
+      return [];
+    }
+
+    return (mvpCoverageState?.blockedInspectionSurfaces ?? []).filter((surface) =>
+      surfaceTouchesTopic(surface, topicName),
+    );
+  }, [mvpCoverageState?.blockedInspectionSurfaces, topicName]);
 
   const openRawPayload = useCallback(() => {
     if (!topicName) {
@@ -458,7 +467,7 @@ export function PosesInFrameSummaryPanel({
   }
 
   if (topicHealthIssue) {
-    if (blockedMvpSurfaces.length === 0) {
+    if (blockedMvpSurfaces.length === 0 && inspectionBlockers.length === 0) {
       return (
         <>
           <PanelToolbar />
@@ -472,19 +481,36 @@ export function PosesInFrameSummaryPanel({
         <PanelToolbar />
         <Stack className={classes.body} fullHeight padding={2} gap={2}>
           <EmptyState>{getTopicHealthMessage(topicHealthIssue, expectedSchemaName, definition)}</EmptyState>
-          <Stack className={classes.card} gap={1}>
-            <Typography variant="subtitle2">Blocked MVP surfaces</Typography>
-            {blockedMvpSurfaces.map((surface) => (
-              <Stack key={`${surface.label}-${describeBlockedSurface(surface)}`} gap={0.25}>
-                <Typography variant="body2" color="warning.main">
-                  {surface.label}
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  {describeBlockedSurface(surface)}
-                </Typography>
-              </Stack>
-            ))}
-          </Stack>
+          {blockedMvpSurfaces.length > 0 ? (
+            <Stack className={classes.card} gap={1}>
+              <Typography variant="subtitle2">Blocked MVP surfaces</Typography>
+              {blockedMvpSurfaces.map((surface) => (
+                <Stack key={`${surface.label}-${describeBlockedSurface(surface)}`} gap={0.25}>
+                  <Typography variant="body2" color="warning.main">
+                    {surface.label}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {describeBlockedSurface(surface)}
+                  </Typography>
+                </Stack>
+              ))}
+            </Stack>
+          ) : undefined}
+          {inspectionBlockers.length > 0 ? (
+            <Stack className={classes.card} gap={1}>
+              <Typography variant="subtitle2">MVP inspection blockers</Typography>
+              {inspectionBlockers.map((surface) => (
+                <Stack key={`${surface.label}-${describeBlockedSurface(surface)}`} gap={0.25}>
+                  <Typography variant="body2" color="warning.main">
+                    {surface.label}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {describeBlockedSurface(surface)}
+                  </Typography>
+                </Stack>
+              ))}
+            </Stack>
+          ) : undefined}
         </Stack>
       </>
     );

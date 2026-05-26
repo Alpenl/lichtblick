@@ -215,6 +215,26 @@ describe("SmplxKeypointsPanel", () => {
     expect(screen.getByText("empty /human/smplx/keypoints")).toBeInTheDocument();
   });
 
+  it("lists MVP inspection blockers when the keypoint topic has no messages", async () => {
+    renderPanel({
+      topicStats: new Map([["/human/smplx/keypoints", { numMessages: 0 }]]),
+      sharedState: {
+        blockedInspectionSurfaces: [
+          {
+            label: "Inspection / SMPL-X Keypoints",
+            missingTopics: [],
+            invalidTopics: [],
+            emptyTopics: ["/human/smplx/keypoints"],
+          },
+        ],
+      },
+    });
+
+    expect(await screen.findByText("MVP inspection blockers")).toBeInTheDocument();
+    expect(screen.getByText("Inspection / SMPL-X Keypoints")).toBeInTheDocument();
+    expect(screen.getByText("empty /human/smplx/keypoints")).toBeInTheDocument();
+  });
+
   it("shows a waiting state while the keypoint topic is healthy but no message has arrived", async () => {
     renderPanel({
       topicStats: new Map(),
