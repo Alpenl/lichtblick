@@ -122,6 +122,39 @@ function appendCueSheetSection(lines: string[], title: string, entries: string[]
   lines.push("");
 }
 
+function groupBlockedSurfaces(
+  blockedSurfaces: ReturnType<typeof summarizeMvpCoverage>["layoutReadiness"]["blockedSurfaces"],
+): Array<{
+  title: string;
+  items: typeof blockedSurfaces;
+}> {
+  const groups = [
+    {
+      title: "Blocked vision surfaces",
+      items: blockedSurfaces.filter((surface) => surface.label.startsWith("Vision / ")),
+    },
+    {
+      title: "Blocked comparison surfaces",
+      items: blockedSurfaces.filter((surface) => surface.label.startsWith("Comparison / ")),
+    },
+    {
+      title: "Blocked inspection surfaces",
+      items: blockedSurfaces.filter((surface) => surface.label.startsWith("Inspection / ")),
+    },
+    {
+      title: "Other blocked surfaces",
+      items: blockedSurfaces.filter(
+        (surface) =>
+          !surface.label.startsWith("Vision / ") &&
+          !surface.label.startsWith("Comparison / ") &&
+          !surface.label.startsWith("Inspection / "),
+      ),
+    },
+  ];
+
+  return groups.filter((group) => group.items.length > 0);
+}
+
 function buildDemoCueSheet(summary: ReturnType<typeof summarizeMvpCoverage>): string {
   const lines = [
     "MVP demo cue sheet",
@@ -246,6 +279,10 @@ function MvpCoveragePanel(): React.JSX.Element {
   );
   const demoCueSheet = useMemo(() => buildDemoCueSheet(summary), [summary]);
   const demoAssetChecklist = useMemo(() => buildDemoAssetChecklist(summary), [summary]);
+  const blockedSurfaceGroups = useMemo(
+    () => groupBlockedSurfaces(summary.layoutReadiness.blockedSurfaces),
+    [summary.layoutReadiness.blockedSurfaces],
+  );
   const sharedCueState = useMemo<MvpCoverageSharedState>(
     () => ({
       demoCues: {
@@ -408,20 +445,30 @@ function MvpCoveragePanel(): React.JSX.Element {
         </Stack>
 
         <Stack className={classes.card} gap={1}>
-          <Section
-            title="Blocked demo surfaces"
-            emptyText="All default demo surfaces have the required topics."
-            items={summary.layoutReadiness.blockedSurfaces.map((surface) => {
-              return (
-                <Stack key={surface.label} gap={0.25}>
-                  <Typography variant="body2">{surface.label}</Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    {describeBlockedSurface(surface)}
-                  </Typography>
-                </Stack>
-              );
-            })}
-          />
+          <Typography variant="subtitle2">Blocked demo surfaces</Typography>
+          {blockedSurfaceGroups.length === 0 ? (
+            <Typography variant="body2" color="text.secondary">
+              All default demo surfaces have the required topics.
+            </Typography>
+          ) : (
+            blockedSurfaceGroups.map((group) => (
+              <Section
+                key={group.title}
+                title={group.title}
+                emptyText=""
+                items={group.items.map((surface) => {
+                  return (
+                    <Stack key={surface.label} gap={0.25}>
+                      <Typography variant="body2">{surface.label}</Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        {describeBlockedSurface(surface)}
+                      </Typography>
+                    </Stack>
+                  );
+                })}
+              />
+            ))
+          )}
         </Stack>
 
         <Stack className={classes.card} gap={1}>

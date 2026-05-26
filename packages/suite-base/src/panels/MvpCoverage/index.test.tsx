@@ -163,6 +163,8 @@ describe("MvpCoveragePanel", () => {
     expect(screen.getByText("Pipeline C: 0 present, 0 with messages, required 3")).toBeInTheDocument();
     expect(screen.getByText(/Missing required coverage in Pipeline B, Pipeline C/)).toBeInTheDocument();
     expect(screen.getByText("Blocked demo surfaces")).toBeInTheDocument();
+    expect(screen.getByText("Blocked comparison surfaces")).toBeInTheDocument();
+    expect(screen.getByText("Blocked inspection surfaces")).toBeInTheDocument();
     expect(screen.getAllByText(/Comparison \/ Human/).length).toBeGreaterThan(0);
     expect(screen.getByText(/Inspection \/ SMPL-X Mesh/)).toBeInTheDocument();
     expect(screen.getByText(/Inspection \/ SMPL-X Keypoints/)).toBeInTheDocument();
@@ -211,6 +213,9 @@ describe("MvpCoveragePanel", () => {
     expect(screen.getAllByText(/Fixed camera calibration/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Unified TF tree/).length).toBeGreaterThan(0);
     expect(screen.getByText("Empty topics")).toBeInTheDocument();
+    expect(screen.getByText("Blocked vision surfaces")).toBeInTheDocument();
+    expect(screen.getAllByText(/Vision \/ Fixed Camera/).length).toBeGreaterThan(0);
+    expect(screen.getByText("Blocked comparison surfaces")).toBeInTheDocument();
     expect(screen.getByText(/Inspection \/ Unified TF Tree/)).toBeInTheDocument();
     expect(screen.getAllByText("/mvp/camera/fixed/camera_info").length).toBeGreaterThan(0);
     expect(screen.getAllByText(/empty \/mvp\/camera\/fixed\/camera_info/).length).toBeGreaterThan(0);
