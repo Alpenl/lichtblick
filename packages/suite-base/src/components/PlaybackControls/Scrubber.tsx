@@ -98,6 +98,15 @@ const useStyles = makeStyles()((theme) => ({
     position: "absolute",
     top: 11,
   },
+  cueWindowUnavailable: {
+    backgroundColor: alpha(theme.palette.warning.main, 0.18),
+    border: `1px dashed ${alpha(theme.palette.warning.main, 0.56)}`,
+    borderRadius: 999,
+    boxSizing: "border-box",
+    height: 10,
+    position: "absolute",
+    top: 11,
+  },
 }));
 
 const selectStartTime = (ctx: MessagePipelineContext) => ctx.playerState.activeData?.startTime;
@@ -268,6 +277,13 @@ export default function Scrubber(props: Props): React.JSX.Element {
       width: toSec(subtractTimes(clampedEnd, clampedStart)) / duration,
     };
   }, [endTime, mvpCoverageState, startTime]);
+  const unavailableCueOverlayTitle = useMemo(() => {
+    const demoCues = mvpCoverageState?.demoCues;
+    if (!demoCues || demoCues.ready !== false || recommendedDemoWindow || !demoCues.reason) {
+      return undefined;
+    }
+    return demoCues.reason;
+  }, [mvpCoverageState, recommendedDemoWindow]);
 
   const popperRef = React.useRef<Instance>(ReactNull);
 
@@ -343,6 +359,17 @@ export default function Scrubber(props: Props): React.JSX.Element {
           />
         </Stack>
         <div className={classes.cueOverlay}>
+          {unavailableCueOverlayTitle ? (
+            <div
+              className={classes.cueWindowUnavailable}
+              data-testid="mvp-demo-window-unavailable"
+              style={{
+                left: "0%",
+                width: "100%",
+              }}
+              title={unavailableCueOverlayTitle}
+            />
+          ) : undefined}
           {recommendedDemoWindow ? (
             <div
               className={classes.cueWindow}

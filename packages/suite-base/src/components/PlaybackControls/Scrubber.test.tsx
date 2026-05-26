@@ -72,6 +72,44 @@ describe("Scrubber", () => {
     BroadcastManager.setShouldSync({ shouldSync: false });
   });
 
+  it("renders a fallback MVP cue overlay when cue guidance is unavailable", async () => {
+    render(
+      <MockCurrentLayoutProvider>
+        <SeedMvpCueState
+          sharedState={{
+            demoCues: {
+              ready: false,
+              reason: "Demo cue sheet will unlock after the milestone 1 overlap window is proven",
+              checkpoints: [],
+            },
+          }}
+        />
+        <MockMessagePipelineProvider
+          activeData={{
+            startTime: { sec: 10, nsec: 0 },
+            currentTime: { sec: 12, nsec: 0 },
+            endTime: { sec: 20, nsec: 0 },
+          }}
+        >
+          <Scrubber onSeek={jest.fn()} />
+        </MockMessagePipelineProvider>
+      </MockCurrentLayoutProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("mvp-demo-window-unavailable")).toBeInTheDocument();
+    });
+
+    expect(screen.getByTestId("mvp-demo-window-unavailable")).toHaveStyle({
+      left: "0%",
+      width: "100%",
+    });
+    expect(screen.getByTestId("mvp-demo-window-unavailable")).toHaveAttribute(
+      "title",
+      "Demo cue sheet will unlock after the milestone 1 overlap window is proven",
+    );
+  });
+
   it("renders the MVP recommended playback window within the active playback range", async () => {
     render(
       <MockCurrentLayoutProvider>
