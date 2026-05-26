@@ -189,7 +189,7 @@ describe("ObjectPosePanel", () => {
     );
   });
 
-  it("lists blocked MVP surfaces when the object pose topic has no messages", async () => {
+  it("lists comparison and inspection blockers when the object pose topic has no messages", async () => {
     renderPanel({
       topicStats: new Map([["/object/main/pose", { numMessages: 0 }]]),
       sharedState: {
@@ -200,6 +200,8 @@ describe("ObjectPosePanel", () => {
             invalidTopics: [],
             emptyTopics: ["/object/main/pose"],
           },
+        ],
+        blockedInspectionSurfaces: [
           {
             label: "Inspection / Object Pose",
             missingTopics: [],
@@ -212,6 +214,7 @@ describe("ObjectPosePanel", () => {
 
     expect(await screen.findByText("Blocked MVP surfaces")).toBeInTheDocument();
     expect(screen.getByText("Comparison / Object")).toBeInTheDocument();
+    expect(screen.getByText("MVP inspection blockers")).toBeInTheDocument();
     expect(screen.getByText("Inspection / Object Pose")).toBeInTheDocument();
     expect(screen.getAllByText("empty /object/main/pose").length).toBeGreaterThan(0);
   });

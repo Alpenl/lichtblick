@@ -222,6 +222,36 @@ describe("SmplxMeshPanel", () => {
     expect(screen.getByText("empty /human/smplx/mesh")).toBeInTheDocument();
   });
 
+  it("lists comparison and inspection blockers when the SMPL-X mesh topic has no messages", async () => {
+    renderPanel({
+      topicStats: new Map([["/human/smplx/mesh", { numMessages: 0 }]]),
+      sharedState: {
+        blockedSurfaces: [
+          {
+            label: "Comparison / Human",
+            missingTopics: [],
+            invalidTopics: [],
+            emptyTopics: ["/human/smplx/mesh"],
+          },
+        ],
+        blockedInspectionSurfaces: [
+          {
+            label: "Inspection / SMPL-X Mesh",
+            missingTopics: [],
+            invalidTopics: [],
+            emptyTopics: ["/human/smplx/mesh"],
+          },
+        ],
+      },
+    });
+
+    expect(await screen.findByText("Blocked MVP surfaces")).toBeInTheDocument();
+    expect(screen.getByText("Comparison / Human")).toBeInTheDocument();
+    expect(screen.getByText("MVP inspection blockers")).toBeInTheDocument();
+    expect(screen.getByText("Inspection / SMPL-X Mesh")).toBeInTheDocument();
+    expect(screen.getAllByText("empty /human/smplx/mesh").length).toBeGreaterThan(0);
+  });
+
   it("shows a waiting state while the SMPL-X mesh topic is healthy but no message has arrived", async () => {
     renderPanel({
       topicStats: new Map(),

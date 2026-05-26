@@ -209,6 +209,36 @@ describe("EndEffectorPosePanel", () => {
     expect(screen.getByText("empty /robot/eef/pose")).toBeInTheDocument();
   });
 
+  it("lists comparison and inspection blockers when the end-effector topic has no messages", async () => {
+    renderPanel({
+      topicStats: new Map([["/robot/eef/pose", { numMessages: 0 }]]),
+      sharedState: {
+        blockedSurfaces: [
+          {
+            label: "Comparison / Robot",
+            missingTopics: [],
+            invalidTopics: [],
+            emptyTopics: ["/robot/eef/pose"],
+          },
+        ],
+        blockedInspectionSurfaces: [
+          {
+            label: "Inspection / End-Effector Pose",
+            missingTopics: [],
+            invalidTopics: [],
+            emptyTopics: ["/robot/eef/pose"],
+          },
+        ],
+      },
+    });
+
+    expect(await screen.findByText("Blocked MVP surfaces")).toBeInTheDocument();
+    expect(screen.getByText("Comparison / Robot")).toBeInTheDocument();
+    expect(screen.getByText("MVP inspection blockers")).toBeInTheDocument();
+    expect(screen.getByText("Inspection / End-Effector Pose")).toBeInTheDocument();
+    expect(screen.getAllByText("empty /robot/eef/pose").length).toBeGreaterThan(0);
+  });
+
   it("shows a waiting state while the end-effector pose topic is healthy but no message has arrived", async () => {
     renderPanel({
       topicStats: new Map(),

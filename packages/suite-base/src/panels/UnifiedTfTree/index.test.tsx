@@ -217,6 +217,8 @@ describe("UnifiedTfTreePanel", () => {
             invalidTopics: [],
             emptyTopics: ["/tf"],
           },
+        ],
+        blockedInspectionSurfaces: [
           {
             label: "Inspection / Unified TF Tree",
             missingTopics: [],
