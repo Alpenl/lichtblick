@@ -46,7 +46,10 @@ import {
   MAX_SUPPORTED_LAYOUT_VERSION,
   ORG_PERMISSION_PREFIX,
 } from "@lichtblick/suite-base/providers/CurrentLayoutProvider/constants";
-import { defaultLayout } from "@lichtblick/suite-base/providers/CurrentLayoutProvider/defaultLayout";
+import {
+  createDefaultLayout,
+  isExternalSampleStartupLayoutRequested,
+} from "@lichtblick/suite-base/providers/CurrentLayoutProvider/defaultLayout";
 import useUpdateSharedPanelState from "@lichtblick/suite-base/providers/CurrentLayoutProvider/hooks/useUpdateSharedPanelState";
 import { loadDefaultLayouts } from "@lichtblick/suite-base/providers/CurrentLayoutProvider/loadDefaultLayouts";
 import panelsReducer from "@lichtblick/suite-base/providers/CurrentLayoutProvider/reducers";
@@ -60,6 +63,7 @@ import { getPanelTypeFromId } from "@lichtblick/suite-base/util/layout";
 import { IncompatibleLayoutVersionAlert } from "./IncompatibleLayoutVersionAlert";
 
 const log = Logger.getLogger(__filename);
+const DEV_EXTERNAL_SAMPLE_STARTUP_LAYOUT_NAME = "Dev External Sample Startup";
 
 /**
  * Concrete implementation of CurrentLayoutContext.Provider which handles
@@ -281,6 +285,7 @@ export default function CurrentLayoutProvider({
   // Load initial state by re-selecting the last selected layout from the UserProfile.
   useAsync(async () => {
     const urlLayoutId = windowAppURLState()?.layoutId;
+    const externalSampleStartupRequested = isExternalSampleStartupLayoutRequested();
 
     // For some reason, this needs to go before the setSelectedLayoutId, probably some initialization
     const { currentLayoutId } = await getUserProfile();
@@ -312,6 +317,30 @@ export default function CurrentLayoutProvider({
     }
 
     const layouts = await layoutManager.getLayouts();
+
+    if (externalSampleStartupRequested) {
+      const externalSampleLayout = createDefaultLayout();
+      const existingStartupLayout = layouts.find(
+        (layout) => layout.name === DEV_EXTERNAL_SAMPLE_STARTUP_LAYOUT_NAME,
+      );
+
+      if (existingStartupLayout) {
+        const updatedLayout = await layoutManager.updateLayout({
+          id: existingStartupLayout.id,
+          data: externalSampleLayout,
+        });
+        await setSelectedLayoutId(updatedLayout.id, { saveToProfile: false });
+        return;
+      }
+
+      const newLayout = await layoutManager.saveNewLayout({
+        name: DEV_EXTERNAL_SAMPLE_STARTUP_LAYOUT_NAME,
+        data: externalSampleLayout,
+        permission: "CREATOR_WRITE",
+      });
+      await setSelectedLayoutId(newLayout.id, { saveToProfile: false });
+      return;
+    }
 
     if (urlLayoutId) {
       const layoutFromUrl = layouts.find((layout) => layout.id === urlLayoutId);
@@ -360,7 +389,7 @@ export default function CurrentLayoutProvider({
 
     const newLayout = await layoutManager.saveNewLayout({
       name: "Default",
-      data: defaultLayout,
+      data: createDefaultLayout(),
       permission: "CREATOR_WRITE",
     });
     await setSelectedLayoutId(newLayout.id);

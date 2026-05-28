@@ -32,9 +32,10 @@ import {
   BUSY_POLLING_TIMEOUT_MS,
   MAX_SUPPORTED_LAYOUT_VERSION,
 } from "@lichtblick/suite-base/providers/CurrentLayoutProvider/constants";
+import { createDefaultLayout } from "@lichtblick/suite-base/providers/CurrentLayoutProvider/defaultLayout";
 import { ILayoutManager } from "@lichtblick/suite-base/services/ILayoutManager";
-import { BasicBuilder } from "@lichtblick/test-builders";
 import { windowAppURLState } from "@lichtblick/suite-base/util/appURLState";
+import { BasicBuilder } from "@lichtblick/test-builders";
 
 jest.mock("notistack", () => ({
   ...jest.requireActual("notistack"),
@@ -147,6 +148,7 @@ describe("CurrentLayoutProvider", () => {
 
   beforeEach(() => {
     // Default mocks
+    window.history.replaceState(undefined, "", "http://localhost/");
     mockLayoutManager.getLayout.mockImplementation(async () => undefined);
     mockLayoutManager.getLayouts.mockImplementation(() => []);
     mockUserProfile.getUserProfile.mockResolvedValue({ currentLayoutId: undefined });
@@ -544,6 +546,64 @@ describe("CurrentLayoutProvider", () => {
       `The layout '${mockAppParameters.defaultLayout}' specified in the app parameters does not exist.`,
       { variant: "warning" },
     );
+  });
+
+  it("prefers the external-sample startup layout over the saved user layout when the startup marker is present", async () => {
+    const externalSampleUrl = "http://localhost/?devStartupLayout=external-sample-00220";
+    const externalSampleLayout = createDefaultLayout(externalSampleUrl);
+    window.history.replaceState(undefined, "", externalSampleUrl);
+
+    mockLayoutManager.getLayouts.mockResolvedValue([
+      {
+        id: "saved-layout",
+        name: "Saved Layout",
+        data: { data: TEST_LAYOUT },
+        permission: "CREATOR_WRITE",
+      },
+    ]);
+    mockUserProfile.getUserProfile.mockResolvedValue({ currentLayoutId: "saved-layout" });
+    mockLayoutManager.saveNewLayout.mockResolvedValue({
+      id: "external-sample-layout",
+      name: "Dev External Sample Startup",
+      baseline: {
+        data: externalSampleLayout,
+        updatedAt: new Date(10).toISOString(),
+      },
+      permission: "CREATOR_WRITE",
+    } as never);
+    mockLayoutManager.getLayout.mockImplementation(async (id: string) => {
+      if (id === "external-sample-layout") {
+        return {
+          id,
+          name: "Dev External Sample Startup",
+          baseline: {
+            data: externalSampleLayout,
+            updatedAt: new Date(10).toISOString(),
+          },
+        };
+      }
+      return undefined;
+    });
+
+    const { result, all } = renderTest({
+      mockLayoutManager,
+      mockUserProfile,
+    });
+
+    await act(async () => {
+      await result.current.childMounted;
+    });
+
+    expect(mockLayoutManager.saveNewLayout).toHaveBeenCalledWith({
+      name: "Dev External Sample Startup",
+      data: externalSampleLayout,
+      permission: "CREATOR_WRITE",
+    });
+    expect(mockUserProfile.setUserProfile).not.toHaveBeenCalled();
+
+    const selectedLayout = all.find((item) => item.layoutState.selectedLayout?.id)?.layoutState
+      .selectedLayout?.id;
+    expect(selectedLayout).toEqual("external-sample-layout");
   });
 
   describe("Default layout logic", () => {

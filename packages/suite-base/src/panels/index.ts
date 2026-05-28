@@ -11,6 +11,7 @@ import { PanelInfo } from "@lichtblick/suite-base/context/PanelCatalogContext";
 
 import { TAB_PANEL_TYPE } from "../util/constants";
 import dataSourceInfoThumbnail from "./DataSourceInfo/thumbnail.png";
+import mvpCoverageThumbnail from "./DataSourceInfo/thumbnail.png";
 import diagnosticStatusThumbnail from "./DiagnosticStatus/assets/diagnostic-status.png";
 import diagnosticSummaryThumbnail from "./DiagnosticSummary/assets/diagnostic-summary.png";
 import gaugeThumbnail from "./Gauge/thumbnail.png";
@@ -18,7 +19,6 @@ import imageThumbnail from "./Image/thumbnail.png";
 import indicatorThumbnail from "./Indicator/thumbnail.png";
 import logThumbnail from "./Log/thumbnail.png";
 import mapThumbnail from "./Map/thumbnail.png";
-import mvpCoverageThumbnail from "./DataSourceInfo/thumbnail.png";
 import parametersThumbnail from "./Parameters/thumbnail.png";
 import pieChartThumbnail from "./PieChart/thumbnail.png";
 import plotThumbnail from "./Plot/thumbnail.png";
@@ -105,6 +105,22 @@ export const getBuiltin: (t: TFunction<"panels">) => PanelInfo[] = (t) => [
     description: "Summarize the latest fixed camera calibration payload and surface inspection health issues.",
     thumbnail: parametersThumbnail,
     module: async () => await import("./FixedCameraCalibration"),
+  },
+  {
+    title: "External Robot Status",
+    type: "ExternalRobotStatus",
+    description:
+      "Render grouped status cards for camera calibration, IMU, magnetic encoder, robot info, and system info topics.",
+    thumbnail: parametersThumbnail,
+    module: async () => await import("./ExternalRobotStatus"),
+  },
+  {
+    title: "Teleop Monitor",
+    type: "ExternalTeleopMonitor",
+    description:
+      "Render a combined teleop monitor with both camera previews, pose summaries, and grouped robot telemetry.",
+    thumbnail: threeDeeRenderThumbnail,
+    module: async () => await import("./ExternalTeleopMonitor"),
   },
   {
     title: "Fixed Camera Video",

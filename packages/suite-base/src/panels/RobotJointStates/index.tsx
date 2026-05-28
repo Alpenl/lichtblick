@@ -112,6 +112,11 @@ type JointArrayIssue = {
   details: string;
 };
 
+type JointArrayLengthEntry = {
+  label: string;
+  length: number;
+};
+
 function getTopicHealthMessage(
   topicHealthIssue: { status: string; message: string },
   expectedSchemaName?: string,
@@ -290,14 +295,14 @@ function buildJointPreview(message: Record<string, unknown>): {
   const efforts = getNumericArrayField(message, EFFORT_KEYS);
 
   const availableLengths = [
-    jointNames ? (["joint_names", jointNames.length] as const) : undefined,
-    positions ? (["positions", positions.length] as const) : undefined,
-    velocities ? (["velocities", velocities.length] as const) : undefined,
-    efforts ? (["efforts", efforts.length] as const) : undefined,
-  ].filter((entry): entry is readonly [string, number] => entry != undefined);
+    jointNames ? { label: "joint_names", length: jointNames.length } : undefined,
+    positions ? { label: "positions", length: positions.length } : undefined,
+    velocities ? { label: "velocities", length: velocities.length } : undefined,
+    efforts ? { label: "efforts", length: efforts.length } : undefined,
+  ].filter((entry): entry is JointArrayLengthEntry => entry != undefined);
 
   const jointCount =
-    availableLengths.length > 0 ? Math.max(...availableLengths.map(([, length]) => length)) : 0;
+    availableLengths.length > 0 ? Math.max(...availableLengths.map((entry) => entry.length)) : 0;
   const rows: JointPreviewRow[] = [];
 
   for (let index = 0; index < Math.min(jointCount, JOINT_PREVIEW_LIMIT); index++) {
@@ -310,14 +315,12 @@ function buildJointPreview(message: Record<string, unknown>): {
     });
   }
 
-  const uniqueLengths = new Set(availableLengths.map(([, length]) => length));
+  const uniqueLengths = new Set(availableLengths.map((entry) => entry.length));
   const issue =
     uniqueLengths.size > 1
       ? {
           summary: "Joint arrays are misaligned.",
-          details: availableLengths
-            .map(([label, length]) => `${label}=${length}`)
-            .join(", "),
+          details: availableLengths.map((entry) => `${entry.label}=${entry.length}`).join(", "),
         }
       : undefined;
 

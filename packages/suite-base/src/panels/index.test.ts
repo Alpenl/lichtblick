@@ -216,6 +216,19 @@ describe("getBuiltin", () => {
     );
   });
 
+  it("registers the external robot status summary panel in the built-in catalog", () => {
+    const t = ((key: string) => key) as unknown as TFunction<"panels">;
+
+    expect(getBuiltin(t)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          title: "External Robot Status",
+          type: "ExternalRobotStatus",
+        }),
+      ]),
+    );
+  });
+
   it("registers the robot mesh summary panel in the built-in catalog", () => {
     const t = ((key: string) => key) as unknown as TFunction<"panels">;
 
@@ -224,6 +237,19 @@ describe("getBuiltin", () => {
         expect.objectContaining({
           title: "Robot Mesh",
           type: "RobotMesh",
+        }),
+      ]),
+    );
+  });
+
+  it("registers the teleop monitor summary panel in the built-in catalog", () => {
+    const t = ((key: string) => key) as unknown as TFunction<"panels">;
+
+    expect(getBuiltin(t)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          title: "Teleop Monitor",
+          type: "ExternalTeleopMonitor",
         }),
       ]),
     );

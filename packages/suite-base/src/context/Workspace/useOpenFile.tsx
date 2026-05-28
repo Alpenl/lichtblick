@@ -17,6 +17,66 @@ import { FILE_ACCEPT_TYPE } from "@lichtblick/suite-base/context/Workspace/const
 import { normalizeExtensions } from "@lichtblick/suite-base/context/Workspace/utils";
 import showOpenFilePicker from "@lichtblick/suite-base/util/showOpenFilePicker";
 
+type OpenedFiles =
+  | {
+      files: File[];
+      handles?: undefined;
+    }
+  | {
+      files: File[];
+      handles: FileSystemFileHandle[]; // foxglove-depcheck-used: @types/wicg-file-system-access
+    };
+
+const BROWSER_INPUT_FOCUS_SETTLE_DELAY_MS = 200;
+
+function isUnavailableFilePickerError(error: unknown): boolean {
+  return error instanceof TypeError && error.message.includes("showOpenFilePicker");
+}
+
+async function openFilesWithBrowserInput(accept: string): Promise<File[]> {
+  return await new Promise<File[]>((resolve) => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.multiple = true;
+    input.accept = accept;
+    input.style.display = "none";
+    document.body.appendChild(input);
+
+    let settled = false;
+
+    const finalize = (files: File[]) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      input.removeEventListener("change", onChange);
+      input.removeEventListener("cancel", onCancel);
+      window.removeEventListener("focus", onFocus);
+      input.remove();
+      resolve(files);
+    };
+
+    const onChange = () => {
+      finalize(Array.from(input.files ?? []));
+    };
+    const onCancel = () => {
+      finalize([]);
+    };
+    const onFocus = () => {
+      // Some browsers do not emit "cancel" for file inputs. Wait briefly after focus returns so
+      // the "change" event can populate input.files before treating this as a cancel.
+      window.setTimeout(() => {
+        finalize(Array.from(input.files ?? []));
+      }, BROWSER_INPUT_FOCUS_SETTLE_DELAY_MS);
+    };
+
+    input.addEventListener("change", onChange, { once: true });
+    input.addEventListener("cancel", onCancel, { once: true });
+    window.addEventListener("focus", onFocus, { once: true });
+    input.click();
+  });
+}
+
 export function useOpenFile(sources: readonly IDataSourceFactory[]): () => Promise<void> {
   const { selectSource } = usePlayerSelection();
 
@@ -41,7 +101,7 @@ export function useOpenFile(sources: readonly IDataSourceFactory[]): () => Promi
   );
 
   return useCallback(async () => {
-    const filesHandle = await showOpenFilePicker({
+    const pickerOptions: OpenFilePickerOptions = {
       multiple: true,
       types: [
         {
@@ -51,20 +111,34 @@ export function useOpenFile(sources: readonly IDataSourceFactory[]): () => Promi
           },
         },
       ],
-    });
-    if (filesHandle.length === 0) {
-      return;
+    };
+
+    let openedFiles: OpenedFiles;
+    try {
+      const handles = await showOpenFilePicker(pickerOptions);
+      if (handles.length === 0) {
+        return;
+      }
+      openedFiles = {
+        handles,
+        files: await Promise.all(handles.map(async (handle) => await handle.getFile())),
+      };
+    } catch (error) {
+      if (!isUnavailableFilePickerError(error)) {
+        throw error;
+      }
+
+      const files = await openFilesWithBrowserInput(normalizeExtensionsArray.join(","));
+      if (files.length === 0) {
+        return;
+      }
+      openedFiles = { files };
     }
 
-    const processedFiles = await Promise.all(
-      filesHandle.map(async (handle) => {
-        const file = await handle.getFile();
-        return {
-          file,
-          extension: path.extname(file.name),
-        };
-      }),
-    );
+    const processedFiles = openedFiles.files.map((file) => ({
+      file,
+      extension: path.extname(file.name),
+    }));
 
     const uniqueExtensions = new Set(processedFiles.map(({ extension }) => extension));
     if (uniqueExtensions.size > 1) {
@@ -101,9 +175,17 @@ export function useOpenFile(sources: readonly IDataSourceFactory[]): () => Promi
     if (extension !== ".mcap" && processedFiles.length > 1) {
       throwErrorAndSnackbar(`The application only support multiple files for MCAP extension.`);
     }
-    selectSource(matchingSources[0]!.id, {
-      type: "file",
-      handles: filesHandle,
-    });
+    selectSource(
+      matchingSources[0]!.id,
+      openedFiles.handles
+        ? {
+            type: "file",
+            handles: openedFiles.handles,
+          }
+        : {
+            type: "file",
+            files: openedFiles.files,
+          },
+    );
   }, [allExtensions, normalizeExtensionsArray, selectSource, sources]);
 }

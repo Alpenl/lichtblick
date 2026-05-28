@@ -96,7 +96,7 @@ describe("McapIndexedIterableSource", () => {
     expect(metadata).toEqual([]);
   });
 
-  it("returns topicStats with numMessages and global start/end times separately", async () => {
+  it("returns topicStats with per-topic time boundaries and global start/end times separately", async () => {
     const tempBuffer = new TempBuffer();
 
     const writer = new McapWriter({
@@ -144,11 +144,87 @@ describe("McapIndexedIterableSource", () => {
     expect(topicStats).toBeDefined();
     const testTopicStats = topicStats.get("test");
     expect(testTopicStats).toBeDefined();
-    // topicStats only contains numMessages (MCAP footer doesn't have per-topic time boundaries)
     expect(testTopicStats?.numMessages).toBe(2);
-    expect(testTopicStats?.firstMessageTime).toBeUndefined();
-    expect(testTopicStats?.lastMessageTime).toBeUndefined();
+    expect(testTopicStats?.firstMessageTime).toEqual({ sec: 1, nsec: 0 });
+    expect(testTopicStats?.lastMessageTime).toEqual({ sec: 5, nsec: 0 });
     // Global start/end times are exposed separately via Initialization
+    expect(start).toEqual({ sec: 1, nsec: 0 });
+    expect(end).toEqual({ sec: 5, nsec: 0 });
+  });
+
+  it("tracks exact per-topic boundaries rather than reusing global file time bounds", async () => {
+    const tempBuffer = new TempBuffer();
+
+    const writer = new McapWriter({
+      writable: tempBuffer,
+      startChannelId: 1,
+      useStatistics: true,
+    });
+    await writer.start({ library: "", profile: "" });
+    await writer.registerSchema({
+      data: new TextEncoder().encode("string data"),
+      encoding: "ros1msg",
+      name: "std_msgs/String",
+    });
+    await writer.registerChannel({
+      messageEncoding: "ros1",
+      schemaId: 1,
+      metadata: new Map(),
+      topic: "topic-a",
+    });
+    await writer.registerChannel({
+      messageEncoding: "ros1",
+      schemaId: 1,
+      metadata: new Map(),
+      topic: "topic-b",
+    });
+    await writer.addMessage({
+      channelId: 1,
+      data: new Uint8Array(),
+      logTime: 1_000_000_000n,
+      publishTime: 1_000_000_000n,
+      sequence: 1,
+    });
+    await writer.addMessage({
+      channelId: 2,
+      data: new Uint8Array(),
+      logTime: 2_000_000_000n,
+      publishTime: 2_000_000_000n,
+      sequence: 2,
+    });
+    await writer.addMessage({
+      channelId: 2,
+      data: new Uint8Array(),
+      logTime: 3_000_000_000n,
+      publishTime: 3_000_000_000n,
+      sequence: 3,
+    });
+    await writer.addMessage({
+      channelId: 1,
+      data: new Uint8Array(),
+      logTime: 5_000_000_000n,
+      publishTime: 5_000_000_000n,
+      sequence: 4,
+    });
+    await writer.end();
+
+    const readable = new BlobReadable(new Blob([tempBuffer.get()]) as unknown as globalThis.Blob);
+    const decompressHandlers = await loadDecompressHandlers();
+    const reader = await McapIndexedReader.Initialize({ readable, decompressHandlers });
+    const source = new McapIndexedIterableSource(reader);
+
+    const { topicStats, start, end } = await source.initialize();
+
+    expect(topicStats.get("topic-a")).toEqual({
+      numMessages: 2,
+      firstMessageTime: { sec: 1, nsec: 0 },
+      lastMessageTime: { sec: 5, nsec: 0 },
+    });
+    expect(topicStats.get("topic-b")).toEqual({
+      numMessages: 2,
+      firstMessageTime: { sec: 2, nsec: 0 },
+      lastMessageTime: { sec: 3, nsec: 0 },
+    });
     expect(start).toEqual({ sec: 1, nsec: 0 });
     expect(end).toEqual({ sec: 5, nsec: 0 });
   });

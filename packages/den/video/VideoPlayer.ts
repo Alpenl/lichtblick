@@ -56,6 +56,9 @@ export class VideoPlayer extends EventEmitter<VideoPlayerEventTypes> {
       },
       error: (error) => this.emit("error", error),
     };
+    if (!VideoPlayer.IsSupported()) {
+      throw new Error("H264 video decoding is not supported in this browser");
+    }
     this.#decoder = new VideoDecoder(this.#decoderInit);
   }
 

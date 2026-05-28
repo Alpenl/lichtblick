@@ -25,6 +25,10 @@ import { Renderer } from "./Renderer";
 import { ThreeDeeRender } from "./ThreeDeeRender";
 import { LayerErrors } from "./LayerErrors";
 import { DEFAULT_CAMERA_STATE } from "./camera";
+import {
+  CALIBRATION_TOPIC_EMPTY,
+  CALIBRATION_TOPIC_PATH,
+} from "./renderables/ImageMode/constants";
 import type { InterfaceMode, ThreeDeeRenderProps } from "./types";
 
 // three.js modules
@@ -1058,6 +1062,138 @@ describe("ThreeDeeRender", () => {
 
     await waitFor(() => {
       expect(queryByTestId("vision-readiness-banner")).not.toBeInTheDocument();
+    });
+  });
+
+  it("surfaces image runtime errors in vision runtime banners and shared state", async () => {
+    const customRendererInstance = createMockRenderer();
+    customRendererInstance.settings.errors = new LayerErrors();
+    jest.mocked(Renderer).mockImplementationOnce(() => customRendererInstance as any);
+    const mockContext = createMockContext({
+      initialState: {
+        imageMode: {
+          imageTopic: "/mvp/camera/fixed/compressed",
+          calibrationTopic: "/mvp/camera/fixed/camera_info",
+        },
+      },
+    });
+    const props = setup({ interfaceMode: "image" }, mockContext);
+
+    const { getByTestId, queryByTestId } = render(<ThreeDeeRender {...props} />);
+
+    expect(queryByTestId("vision-runtime-warning-banner")).not.toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(mockContext.setSharedPanelState).toHaveBeenCalled();
+    });
+
+    act(() => {
+      customRendererInstance.settings.errors.add(
+        CALIBRATION_TOPIC_PATH,
+        "MISSING_CAMERA_INFO",
+        "Missing camera info for topic",
+      );
+    });
+    (console.warn as jest.Mock).mockClear();
+
+    await waitFor(() => {
+      expect(getByTestId("vision-runtime-warning-banner")).toHaveTextContent(
+        "Vision / Fixed Camera runtime warnings",
+      );
+      expect(getByTestId("vision-runtime-warning-banner")).toHaveTextContent(
+        "/mvp/camera/fixed/camera_info: Missing camera info for topic",
+      );
+      expect(mockContext.setSharedPanelState).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          visionRuntimeWarningsByTopic: {
+            "/mvp/camera/fixed/camera_info": ["Missing camera info for topic"],
+          },
+        }),
+      );
+    });
+  });
+
+  it("does not publish image health errors as runtime warnings", async () => {
+    const customRendererInstance = createMockRenderer();
+    customRendererInstance.settings.errors = new LayerErrors();
+    jest.mocked(Renderer).mockImplementationOnce(() => customRendererInstance as any);
+    const mockContext = createMockContext({
+      initialState: {
+        imageMode: {
+          imageTopic: "/mvp/camera/fixed/compressed",
+          calibrationTopic: "/mvp/camera/fixed/camera_info",
+        },
+      },
+    });
+    const props = setup({ interfaceMode: "image" }, mockContext);
+
+    const { queryByTestId } = render(<ThreeDeeRender {...props} />);
+
+    await waitFor(() => {
+      expect(mockContext.setSharedPanelState).toHaveBeenCalled();
+    });
+
+    act(() => {
+      customRendererInstance.settings.errors.add(
+        CALIBRATION_TOPIC_PATH,
+        CALIBRATION_TOPIC_EMPTY,
+        "Calibration topic /mvp/camera/fixed/camera_info has no messages",
+      );
+    });
+    (console.warn as jest.Mock).mockClear();
+
+    await waitFor(() => {
+      expect(queryByTestId("vision-runtime-warning-banner")).not.toBeInTheDocument();
+      expect(mockContext.setSharedPanelState).toHaveBeenLastCalledWith({});
+    });
+  });
+
+  it("clears image runtime warnings from shared state when the runtime error is removed", async () => {
+    const customRendererInstance = createMockRenderer();
+    customRendererInstance.settings.errors = new LayerErrors();
+    jest.mocked(Renderer).mockImplementationOnce(() => customRendererInstance as any);
+    const mockContext = createMockContext({
+      initialState: {
+        imageMode: {
+          imageTopic: "/mvp/camera/fixed/compressed",
+          calibrationTopic: "/mvp/camera/fixed/camera_info",
+        },
+      },
+    });
+    const props = setup({ interfaceMode: "image" }, mockContext);
+
+    const { queryByTestId } = render(<ThreeDeeRender {...props} />);
+
+    await waitFor(() => {
+      expect(mockContext.setSharedPanelState).toHaveBeenCalled();
+    });
+
+    act(() => {
+      customRendererInstance.settings.errors.add(
+        CALIBRATION_TOPIC_PATH,
+        "MISSING_CAMERA_INFO",
+        "Missing camera info for topic",
+      );
+    });
+    (console.warn as jest.Mock).mockClear();
+
+    await waitFor(() => {
+      expect(mockContext.setSharedPanelState).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          visionRuntimeWarningsByTopic: {
+            "/mvp/camera/fixed/camera_info": ["Missing camera info for topic"],
+          },
+        }),
+      );
+    });
+
+    act(() => {
+      customRendererInstance.settings.errors.remove(CALIBRATION_TOPIC_PATH, "MISSING_CAMERA_INFO");
+    });
+
+    await waitFor(() => {
+      expect(queryByTestId("vision-runtime-warning-banner")).not.toBeInTheDocument();
+      expect(mockContext.setSharedPanelState).toHaveBeenLastCalledWith({});
     });
   });
 

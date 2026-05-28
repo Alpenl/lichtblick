@@ -40,6 +40,20 @@ function SeedMvpCoverageState({
   return <></>;
 }
 
+function SeedThreeDeeState({
+  sharedState,
+}: {
+  sharedState: Record<string, unknown>;
+}): React.JSX.Element {
+  const { updateSharedPanelState } = useCurrentLayoutActions();
+
+  useEffect(() => {
+    updateSharedPanelState("3D", sharedState);
+  }, [sharedState, updateSharedPanelState]);
+
+  return <></>;
+}
+
 function renderPanel({
   config = defaultConfig,
   openSiblingPanel = jest.fn(),
@@ -55,6 +69,7 @@ function renderPanel({
   topicStats,
   messages,
   sharedState,
+  threeDeeSharedState,
 }: {
   config?: React.ComponentProps<typeof EgoViewVideoPanel>["config"];
   openSiblingPanel?: jest.Mock;
@@ -62,6 +77,7 @@ function renderPanel({
   datatypes?: Map<string, { definitions: readonly unknown[] }>;
   topicStats?: Map<string, { numMessages: number }>;
   sharedState?: Record<string, unknown>;
+  threeDeeSharedState?: Record<string, unknown>;
   messages?: Array<{
     topic: string;
     schemaName: string;
@@ -77,6 +93,7 @@ function renderPanel({
       <MockPanelContextProvider openSiblingPanel={openSiblingPanel}>
         <MockCurrentLayoutProvider>
           {sharedState ? <SeedMvpCoverageState sharedState={sharedState} /> : undefined}
+          {threeDeeSharedState ? <SeedThreeDeeState sharedState={threeDeeSharedState} /> : undefined}
           <MockMessagePipelineProvider
             topics={topics}
             datatypes={datatypes}
@@ -282,6 +299,41 @@ describe("EgoViewVideoPanel", () => {
     expect(screen.getByText("Unified TF tree")).toBeInTheDocument();
     expect(
       screen.getByText("empty /tf breaks the shared human/object/robot alignment."),
+    ).toBeInTheDocument();
+  });
+
+  it("surfaces image-mode runtime warnings from shared 3D state", async () => {
+    renderPanel({
+      threeDeeSharedState: {
+        visionRuntimeWarningsByTopic: {
+          "/mvp/camera/egoview/compressed": [
+            "Image topic's frame id (egoview_camera_frame) does not match camera info's frame id (base_link)",
+          ],
+        },
+      },
+      messages: [
+        {
+          topic: "/mvp/camera/egoview/compressed",
+          schemaName: "foxglove.CompressedImage",
+          receiveTime: { sec: 12, nsec: 345000000 },
+          sizeInBytes: 256,
+          message: {
+            timestamp: { sec: 12, nsec: 300000000 },
+            frame_id: "egoview_camera_frame",
+            format: "png",
+            data: new Uint8Array(1024),
+          },
+        },
+      ],
+      topicStats: new Map([["/mvp/camera/egoview/compressed", { numMessages: 1 }]]),
+    });
+
+    expect(await screen.findByText("Vision runtime warnings")).toBeInTheDocument();
+    expect(screen.getByText("/mvp/camera/egoview/compressed")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Image topic's frame id (egoview_camera_frame) does not match camera info's frame id (base_link)",
+      ),
     ).toBeInTheDocument();
   });
 });

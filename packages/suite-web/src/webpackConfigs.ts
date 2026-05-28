@@ -20,9 +20,20 @@ import type { WebpackArgv } from "@lichtblick/suite-base/WebpackArgv";
 import { makeConfig } from "@lichtblick/suite-base/webpack";
 import * as palette from "@lichtblick/theme/src/palette";
 
+import {
+  DEV_STARTUP_MCAP_FILENAME,
+  DEV_STARTUP_MCAP_PUBLIC_PATH,
+  DEV_STARTUP_MCAP_SOURCE_PATH_SEGMENTS,
+} from "./devStartupDataSource";
+
 export interface WebpackConfiguration extends Configuration {
   devServer?: WebpackDevServerConfiguration;
 }
+
+const CROSS_ORIGIN_ISOLATION_HEADERS = {
+  "cross-origin-opener-policy": "same-origin",
+  "cross-origin-embedder-policy": "credentialless",
+} as const;
 
 export type ConfigParams = {
   /** Directory to find `entrypoint` and `tsconfig.json`. */
@@ -39,6 +50,34 @@ export type ConfigParams = {
   /** Customizations to index.html */
   indexHtmlOptions?: Partial<HtmlWebpackPlugin.Options>;
 };
+
+function getHostNameFromHeader(hostHeader: string | undefined): string | undefined {
+  if (!hostHeader) {
+    return undefined;
+  }
+  if (hostHeader.startsWith("[")) {
+    const endIndex = hostHeader.indexOf("]");
+    return endIndex >= 0 ? hostHeader.slice(0, endIndex + 1) : hostHeader;
+  }
+  return hostHeader.split(":")[0];
+}
+
+function isLoopbackHost(hostName: string | undefined): boolean {
+  return (
+    hostName === "localhost" ||
+    hostName === "127.0.0.1" ||
+    hostName === "::1" ||
+    hostName === "[::1]" ||
+    hostName?.endsWith(".localhost") === true
+  );
+}
+
+function getForwardedProto(headerValue: string | string[] | undefined): string | undefined {
+  if (Array.isArray(headerValue)) {
+    return headerValue[0];
+  }
+  return headerValue;
+}
 
 export const devServerConfig = (params: ConfigParams): WebpackConfiguration => ({
   // Use empty entry to avoid webpack default fallback to /src
@@ -62,10 +101,20 @@ export const devServerConfig = (params: ConfigParams): WebpackConfiguration => (
     //  "[WDS] Disconnected!"
     // Since we are only connecting to localhost, DNS rebinding attacks are not a concern during dev
     allowedHosts: "all",
-    headers: {
-      // Enable cross-origin isolation: https://resourcepolicy.fyi
-      "cross-origin-opener-policy": "same-origin",
-      "cross-origin-embedder-policy": "credentialless",
+    headers: (req) => {
+      const forwardedProto = getForwardedProto(req.headers["x-forwarded-proto"]);
+      const requestIsHttps =
+        forwardedProto?.split(",")[0]?.trim() === "https" ||
+        ((req.socket as { encrypted?: boolean } | undefined)?.encrypted ?? false);
+      const requestHostName = getHostNameFromHeader(req.headers.host);
+
+      // Cross-origin isolation only works on trustworthy origins. For remote HTTP hosts the browser
+      // ignores these headers and emits a console warning, so omit them there.
+      if (!requestIsHttps && !isLoopbackHost(requestHostName)) {
+        return {};
+      }
+
+      return CROSS_ORIGIN_ISOLATION_HEADERS;
     },
 
     client: {
@@ -131,7 +180,11 @@ export const mainConfig =
       target: "web",
       context: params.contextPath,
       entry: params.entrypoint,
-      devtool: isDev ? "eval-cheap-module-source-map" : params.prodSourceMap,
+      devtool: isServe
+        ? "cheap-module-source-map"
+        : isDev
+          ? "eval-cheap-module-source-map"
+          : params.prodSourceMap,
 
       output: {
         publicPath: params.publicPath ?? "auto",
@@ -146,7 +199,28 @@ export const mainConfig =
         ...plugins,
         ...(appWebpackConfig.plugins ?? []),
         new CopyPlugin({
-          patterns: [{ from: path.resolve(__dirname, "..", "public") }],
+          patterns: [
+            { from: path.resolve(__dirname, "..", "public") },
+            ...(isServe
+              ? [
+                  {
+                    from: path.resolve(
+                      __dirname,
+                      "..",
+                      "..",
+                      "..",
+                      "..",
+                      ...DEV_STARTUP_MCAP_SOURCE_PATH_SEGMENTS,
+                      DEV_STARTUP_MCAP_FILENAME,
+                    ),
+                    to: path.posix.join(
+                      DEV_STARTUP_MCAP_PUBLIC_PATH.replace(/^\//, ""),
+                      DEV_STARTUP_MCAP_FILENAME,
+                    ),
+                  },
+                ]
+              : []),
+          ],
         }),
         new HtmlWebpackPlugin({
           templateContent: ({ htmlWebpackPlugin }) => `

@@ -41,6 +41,8 @@ describe("useOpenFile", () => {
   });
 
   afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
     jest.clearAllMocks();
   });
 
@@ -100,6 +102,77 @@ describe("useOpenFile", () => {
       expect.stringContaining("Multiple file extensions detected"),
       { variant: "error" },
     );
+  });
+
+  it("should fall back to browser file input when the file picker API is unavailable", async () => {
+    const file = buildFile("mcap", FILE_ACCEPT_TYPE);
+    const fileList = {
+      0: file,
+      length: 1,
+      item: (index: number) => (index === 0 ? file : null),
+    } as unknown as FileList;
+
+    jest
+      .spyOn(HTMLInputElement.prototype, "click")
+      .mockImplementation(function mockClick(this: HTMLInputElement) {
+        Object.defineProperty(this, "files", {
+          configurable: true,
+          value: fileList,
+        });
+        this.dispatchEvent(new Event("change"));
+      });
+
+    const { result, sources } = setup({ filesOverride: [file] });
+    (showOpenFilePicker as jest.Mock).mockRejectedValue(
+      new TypeError("window.showOpenFilePicker is not a function"),
+    );
+
+    await result.current();
+
+    expect(showOpenFilePicker).toHaveBeenCalled();
+    expect(selectSource).toHaveBeenCalledWith(sources[0]?.id, {
+      type: "file",
+      files: [file],
+    });
+  });
+
+  it("should still load files when the browser regains focus before the file input change event", async () => {
+    jest.useFakeTimers();
+
+    const file = buildFile("mcap", FILE_ACCEPT_TYPE);
+    const fileList = {
+      0: file,
+      length: 1,
+      item: (index: number) => (index === 0 ? file : null),
+    } as unknown as FileList;
+
+    jest
+      .spyOn(HTMLInputElement.prototype, "click")
+      .mockImplementation(function mockClick(this: HTMLInputElement) {
+        window.dispatchEvent(new Event("focus"));
+        window.setTimeout(() => {
+          Object.defineProperty(this, "files", {
+            configurable: true,
+            value: fileList,
+          });
+          this.dispatchEvent(new Event("change"));
+        }, 0);
+      });
+
+    const { result, sources } = setup({ filesOverride: [file] });
+    (showOpenFilePicker as jest.Mock).mockRejectedValue(
+      new TypeError("window.showOpenFilePicker is not a function"),
+    );
+
+    const openPromise = result.current();
+    await jest.runAllTimersAsync();
+    await openPromise;
+
+    expect(showOpenFilePicker).toHaveBeenCalled();
+    expect(selectSource).toHaveBeenCalledWith(sources[0]?.id, {
+      type: "file",
+      files: [file],
+    });
   });
 
   it("should show error if no matching source is found", async () => {

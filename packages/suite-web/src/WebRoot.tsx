@@ -26,6 +26,10 @@ import {
 } from "@lichtblick/suite-base";
 import { APP_CONFIG } from "@lichtblick/suite-base/constants/config";
 
+import {
+  DEV_STARTUP_LAYOUT_PARAM,
+  buildDevStartupDeepLink,
+} from "./devStartupDataSource";
 import LocalStorageAppConfiguration from "./services/LocalStorageAppConfiguration";
 
 const isDevelopment = process.env.NODE_ENV === "development";
@@ -36,6 +40,14 @@ export function WebRoot(props: {
   AppBarComponent?: (props: AppBarProps) => React.JSX.Element;
   children: React.JSX.Element;
 }): React.JSX.Element {
+  const startupDeepLink = buildDevStartupDeepLink(window.location.href);
+  const startupLayoutRequest = new URL(startupDeepLink).searchParams.get(DEV_STARTUP_LAYOUT_PARAM);
+  (
+    globalThis as {
+      LICHTBLICK_SUITE_DEV_STARTUP_LAYOUT?: string | undefined;
+    }
+  ).LICHTBLICK_SUITE_DEV_STARTUP_LAYOUT = startupLayoutRequest ?? undefined;
+
   const appConfiguration = useMemo(
     () =>
       new LocalStorageAppConfiguration({
@@ -76,7 +88,7 @@ export function WebRoot(props: {
   return (
     <SharedRoot
       enableLaunchPreferenceScreen
-      deepLinks={[window.location.href]}
+      deepLinks={[startupDeepLink]}
       dataSources={dataSources}
       appConfiguration={appConfiguration}
       extensionLoaders={extensionLoaders}

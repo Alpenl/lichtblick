@@ -1,0 +1,464 @@
+/** @jest-environment jsdom */
+
+// SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
+// SPDX-License-Identifier: MPL-2.0
+
+import "@testing-library/jest-dom";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+
+import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
+import MockPanelContextProvider from "@lichtblick/suite-base/components/MockPanelContextProvider";
+import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
+import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
+
+import ExternalTeleopMonitorPanel, { defaultConfig } from "./index";
+
+jest.mock("./imageUrls", () => ({
+  __esModule: true,
+  createImageObjectUrl: jest.fn(() => "blob:preview"),
+  revokeImageObjectUrl: jest.fn(),
+}));
+
+jest.mock("@lichtblick/suite-base/components/Panel", () => ({
+  __esModule: true,
+  default: (Component: React.ComponentType) => Component,
+}));
+
+jest.mock("@lichtblick/suite-base/components/PanelToolbar", () => ({
+  __esModule: true,
+  default: () => <div data-testid="panel-toolbar" />,
+}));
+
+jest.mock("@lichtblick/suite-base/panels/ThreeDeeRender", () => ({
+  __esModule: true,
+  default: ({ config }: { config: { followMode?: string; followTf?: string } }) => (
+    <div data-testid="embedded-3d-renderer">
+      <span>{config.followMode ?? "follow-none"}</span>
+      <span>{config.followTf ?? "no-follow-tf"}</span>
+    </div>
+  ),
+}));
+
+describe("ExternalTeleopMonitorPanel", () => {
+  it("renders a teleop console layout with workspace tracking and robot stations", async () => {
+    const openSiblingPanel = jest.fn();
+    const user = userEvent.setup();
+    const saveConfig = jest.fn();
+
+    render(
+      <ThemeProvider isDark>
+        <MockPanelContextProvider openSiblingPanel={openSiblingPanel}>
+          <MockCurrentLayoutProvider>
+            <MockMessagePipelineProvider
+              topics={[
+                { name: "/mvp/camera/fixed/compressed", schemaName: "foxglove.CompressedImage" },
+                { name: "/mvp/camera/egoview/compressed", schemaName: "foxglove.CompressedImage" },
+                { name: "/object/main/pose", schemaName: "foxglove.PoseInFrame" },
+                { name: "/robot/eef/pose", schemaName: "foxglove.PoseInFrame" },
+                { name: "/mvp/camera/fixed/camera_info", schemaName: "foxglove.CameraCalibration" },
+                { name: "/robot0/sensor/imu", schemaName: "foxglove.IMUMeasurement" },
+                {
+                  name: "/robot0/sensor/magnetic_encoder",
+                  schemaName: "foxglove.MagneticEncoderMeasurement",
+                },
+                { name: "/robot0/sim/robot_info", schemaName: "foxglove.RobotInfo" },
+                { name: "/robot0/system_info", schemaName: "foxglove.SystemInfo" },
+                {
+                  name: "/robot1/sensor/camera0/camera_info",
+                  schemaName: "foxglove.CameraCalibration",
+                },
+                { name: "/robot1/sensor/imu", schemaName: "foxglove.IMUMeasurement" },
+                {
+                  name: "/robot1/sensor/magnetic_encoder",
+                  schemaName: "foxglove.MagneticEncoderMeasurement",
+                },
+                { name: "/robot1/sim/robot_info", schemaName: "foxglove.RobotInfo" },
+                { name: "/robot1/system_info", schemaName: "foxglove.SystemInfo" },
+              ]}
+              datatypes={
+                new Map([
+                  ["foxglove.CompressedImage", { definitions: [] }],
+                  ["foxglove.PoseInFrame", { definitions: [] }],
+                  ["foxglove.CameraCalibration", { definitions: [] }],
+                  ["foxglove.IMUMeasurement", { definitions: [] }],
+                  ["foxglove.MagneticEncoderMeasurement", { definitions: [] }],
+                  ["foxglove.RobotInfo", { definitions: [] }],
+                  ["foxglove.SystemInfo", { definitions: [] }],
+                ])
+              }
+              topicStats={
+                new Map([
+                  ["/mvp/camera/fixed/compressed", { numMessages: 1 }],
+                  ["/mvp/camera/egoview/compressed", { numMessages: 1 }],
+                  ["/object/main/pose", { numMessages: 1 }],
+                  ["/robot/eef/pose", { numMessages: 1 }],
+                  ["/mvp/camera/fixed/camera_info", { numMessages: 1 }],
+                  ["/robot0/sensor/imu", { numMessages: 1 }],
+                  ["/robot0/sensor/magnetic_encoder", { numMessages: 1 }],
+                  ["/robot0/sim/robot_info", { numMessages: 1 }],
+                  ["/robot0/system_info", { numMessages: 1 }],
+                  ["/robot1/sensor/camera0/camera_info", { numMessages: 1 }],
+                  ["/robot1/sensor/imu", { numMessages: 1 }],
+                  ["/robot1/sensor/magnetic_encoder", { numMessages: 1 }],
+                  ["/robot1/sim/robot_info", { numMessages: 1 }],
+                  ["/robot1/system_info", { numMessages: 1 }],
+                ])
+              }
+              messages={[
+                {
+                  topic: "/mvp/camera/fixed/compressed",
+                  schemaName: "foxglove.CompressedImage",
+                  receiveTime: { sec: 12, nsec: 1 },
+                  sizeInBytes: 512,
+                  message: {
+                    frame_id: "das_center_optical_frame",
+                    format: "jpeg",
+                    data: new Uint8Array([0xff, 0xd8, 0xff]),
+                  },
+                },
+                {
+                  topic: "/mvp/camera/egoview/compressed",
+                  schemaName: "foxglove.CompressedImage",
+                  receiveTime: { sec: 12, nsec: 2 },
+                  sizeInBytes: 512,
+                  message: {
+                    frame_id: "ego_center_optical_frame",
+                    format: "jpeg",
+                    data: new Uint8Array([0xff, 0xd8, 0xff]),
+                  },
+                },
+                {
+                  topic: "/object/main/pose",
+                  schemaName: "foxglove.PoseInFrame",
+                  receiveTime: { sec: 12, nsec: 3 },
+                  sizeInBytes: 128,
+                  message: {
+                    frame_id: "world",
+                    pose: {
+                      position: { x: 0.074284, y: -0.033081, z: 0.00496 },
+                      orientation: { x: 0.021, y: 0, z: 0, w: 1 },
+                    },
+                  },
+                },
+                {
+                  topic: "/robot/eef/pose",
+                  schemaName: "foxglove.PoseInFrame",
+                  receiveTime: { sec: 12, nsec: 4 },
+                  sizeInBytes: 128,
+                  message: {
+                    frame_id: "world",
+                    pose: {
+                      position: { x: 0.052, y: -0.213, z: 0.001 },
+                      orientation: { x: 0.041, y: 0, z: 0, w: 0.999 },
+                    },
+                  },
+                },
+                {
+                  topic: "/mvp/camera/fixed/camera_info",
+                  schemaName: "foxglove.CameraCalibration",
+                  receiveTime: { sec: 12, nsec: 5 },
+                  sizeInBytes: 256,
+                  message: {
+                    width: 640,
+                    height: 480,
+                    distortion_model: "equidistant",
+                    K: [299.6, 0, 330.6, 0, 276.6, 239.0, 0, 0, 1],
+                  },
+                },
+                {
+                  topic: "/robot0/sensor/imu",
+                  schemaName: "foxglove.IMUMeasurement",
+                  receiveTime: { sec: 12, nsec: 6 },
+                  sizeInBytes: 128,
+                  message: {
+                    angular_velocity: { x: 0.1, y: 0.2, z: 0.3 },
+                    linear_acceleration: { x: 0.4, y: 0.5, z: 0.6 },
+                  },
+                },
+                {
+                  topic: "/robot0/sensor/magnetic_encoder",
+                  schemaName: "foxglove.MagneticEncoderMeasurement",
+                  receiveTime: { sec: 12, nsec: 7 },
+                  sizeInBytes: 64,
+                  message: {
+                    header: { sequence_num: 3531 },
+                    value: 0.10300199687480927,
+                  },
+                },
+                {
+                  topic: "/robot0/sim/robot_info",
+                  schemaName: "foxglove.RobotInfo",
+                  receiveTime: { sec: 12, nsec: 8 },
+                  sizeInBytes: 256,
+                  message: {
+                    robot_name: "das_gripper",
+                    base_link: {
+                      name: "base_link",
+                      transform: {
+                        position: { x: 0.074284, y: -0.033081, z: 0.00496 },
+                      },
+                    },
+                  },
+                },
+                {
+                  topic: "/robot0/system_info",
+                  schemaName: "foxglove.SystemInfo",
+                  receiveTime: { sec: 12, nsec: 9 },
+                  sizeInBytes: 64,
+                  message: {
+                    pid: "1096",
+                    cpu_percent: 0.175,
+                    memory_percent: 0.10874551,
+                    rss_kb: "221900",
+                  },
+                },
+                {
+                  topic: "/robot1/sensor/camera0/camera_info",
+                  schemaName: "foxglove.CameraCalibration",
+                  receiveTime: { sec: 12, nsec: 10 },
+                  sizeInBytes: 256,
+                  message: {
+                    width: 640,
+                    height: 480,
+                    distortion_model: "equidistant",
+                    K: [299.6, 0, 330.6, 0, 276.6, 239.0, 0, 0, 1],
+                  },
+                },
+                {
+                  topic: "/robot1/sensor/imu",
+                  schemaName: "foxglove.IMUMeasurement",
+                  receiveTime: { sec: 12, nsec: 11 },
+                  sizeInBytes: 128,
+                  message: {
+                    angular_velocity: { x: -0.1, y: -0.2, z: -0.3 },
+                    linear_acceleration: { x: 0.6, y: 0.5, z: 0.4 },
+                  },
+                },
+                {
+                  topic: "/robot1/sensor/magnetic_encoder",
+                  schemaName: "foxglove.MagneticEncoderMeasurement",
+                  receiveTime: { sec: 12, nsec: 12 },
+                  sizeInBytes: 64,
+                  message: {
+                    header: { sequence_num: 3532 },
+                    value: 0.204,
+                  },
+                },
+                {
+                  topic: "/robot1/sim/robot_info",
+                  schemaName: "foxglove.RobotInfo",
+                  receiveTime: { sec: 12, nsec: 13 },
+                  sizeInBytes: 256,
+                  message: {
+                    robot_name: "ego_gripper",
+                    base_link: {
+                      name: "ego_link",
+                      transform: {
+                        position: { x: 0.011, y: 0.022, z: 0.033 },
+                      },
+                    },
+                  },
+                },
+                {
+                  topic: "/robot1/system_info",
+                  schemaName: "foxglove.SystemInfo",
+                  receiveTime: { sec: 12, nsec: 14 },
+                  sizeInBytes: 64,
+                  message: {
+                    pid: "2096",
+                    cpu_percent: 0.275,
+                    memory_percent: 0.20874551,
+                    rss_kb: "321900",
+                  },
+                },
+              ]}
+              activeData={{
+                startTime: { sec: 10, nsec: 0 },
+                currentTime: { sec: 12, nsec: 0 },
+                endTime: { sec: 20, nsec: 0 },
+              }}
+            >
+              <ExternalTeleopMonitorPanel config={defaultConfig} saveConfig={saveConfig} />
+            </MockMessagePipelineProvider>
+          </MockCurrentLayoutProvider>
+        </MockPanelContextProvider>
+      </ThemeProvider>,
+    );
+
+    expect(await screen.findByAltText("Fixed Camera preview")).toHaveAttribute("src", "blob:preview");
+    expect(screen.getByAltText("EgoView preview")).toHaveAttribute("src", "blob:preview");
+    expect(screen.getByText("Remote Camera Feeds")).toBeInTheDocument();
+    expect(screen.getByText("0.103002")).toBeInTheDocument();
+    expect(document.querySelector(".arco-split.arco-split-horizontal")).not.toBeNull();
+    expect(document.querySelector(".pane-3d")).not.toBeNull();
+    expect(screen.getByText("/robot0/sensor/magnetic_encoder")).toBeInTheDocument();
+    expect(screen.getByText("/robot0/sensor/imu")).toBeInTheDocument();
+    expect(screen.getAllByText(/angular_velocity/i)).not.toHaveLength(0);
+    expect(screen.getByTitle("Hand tracking topics")).toBeInTheDocument();
+    expect(screen.getByTitle("跟随设备")).toBeInTheDocument();
+    expect(
+      screen.getByTitle("叠加坐标系：开启时同时显示模型与三轴+名称；关闭时仅显示模型"),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Open Fixed Camera raw payload" }));
+
+    expect(openSiblingPanel).toHaveBeenCalledTimes(1);
+    expect(openSiblingPanel.mock.calls[0]?.[0]).toMatchObject({
+      panelType: "RawMessages",
+      updateIfExists: true,
+    });
+  });
+
+  it("renders text panes when payloads contain bigint fields", () => {
+    render(
+      <ThemeProvider isDark>
+        <MockPanelContextProvider openSiblingPanel={jest.fn()}>
+          <MockCurrentLayoutProvider>
+            <MockMessagePipelineProvider
+              topics={[
+                {
+                  name: "/robot0/sensor/magnetic_encoder",
+                  schemaName: "foxglove.MagneticEncoderMeasurement",
+                },
+                { name: "/robot0/sensor/imu", schemaName: "foxglove.IMUMeasurement" },
+              ]}
+              datatypes={
+                new Map([
+                  ["foxglove.MagneticEncoderMeasurement", { definitions: [] }],
+                  ["foxglove.IMUMeasurement", { definitions: [] }],
+                ])
+              }
+              topicStats={
+                new Map([
+                  ["/robot0/sensor/magnetic_encoder", { numMessages: 1 }],
+                  ["/robot0/sensor/imu", { numMessages: 1 }],
+                ])
+              }
+              messages={[
+                {
+                  topic: "/robot0/sensor/magnetic_encoder",
+                  schemaName: "foxglove.MagneticEncoderMeasurement",
+                  receiveTime: { sec: 12, nsec: 7 },
+                  sizeInBytes: 64,
+                  message: {
+                    header: { sequence_num: 3531n },
+                    value: 0.10300199687480927,
+                  },
+                },
+                {
+                  topic: "/robot0/sensor/imu",
+                  schemaName: "foxglove.IMUMeasurement",
+                  receiveTime: { sec: 12, nsec: 6 },
+                  sizeInBytes: 128,
+                  message: {
+                    angular_velocity: { x: 0.1, y: 0.2, z: 0.3 },
+                    linear_acceleration: { x: 0.4, y: 0.5, z: 0.6 },
+                  },
+                },
+              ]}
+            >
+              <ExternalTeleopMonitorPanel config={defaultConfig} saveConfig={jest.fn()} />
+            </MockMessagePipelineProvider>
+          </MockCurrentLayoutProvider>
+        </MockPanelContextProvider>
+      </ThemeProvider>,
+    );
+
+    expect(screen.getByText("/robot0/sensor/magnetic_encoder")).toBeInTheDocument();
+    expect(screen.getByText(/"sequence_num": "3531"/)).toBeInTheDocument();
+  });
+
+  it("keeps the lower three.js area scrollable by preventing the lower section from collapsing", async () => {
+    render(
+      <ThemeProvider isDark>
+        <MockPanelContextProvider openSiblingPanel={jest.fn()}>
+          <MockCurrentLayoutProvider>
+            <MockMessagePipelineProvider
+              topics={[
+                { name: "/object/main/pose", schemaName: "foxglove.PoseInFrame" },
+                { name: "/robot/eef/pose", schemaName: "foxglove.PoseInFrame" },
+                {
+                  name: "/robot0/sensor/magnetic_encoder",
+                  schemaName: "foxglove.MagneticEncoderMeasurement",
+                },
+                { name: "/robot0/sensor/imu", schemaName: "foxglove.IMUMeasurement" },
+              ]}
+              datatypes={
+                new Map([
+                  ["foxglove.PoseInFrame", { definitions: [] }],
+                  ["foxglove.MagneticEncoderMeasurement", { definitions: [] }],
+                  ["foxglove.IMUMeasurement", { definitions: [] }],
+                ])
+              }
+              topicStats={
+                new Map([
+                  ["/object/main/pose", { numMessages: 1 }],
+                  ["/robot/eef/pose", { numMessages: 1 }],
+                  ["/robot0/sensor/magnetic_encoder", { numMessages: 1 }],
+                  ["/robot0/sensor/imu", { numMessages: 1 }],
+                ])
+              }
+              messages={[
+                {
+                  topic: "/object/main/pose",
+                  schemaName: "foxglove.PoseInFrame",
+                  receiveTime: { sec: 12, nsec: 3 },
+                  sizeInBytes: 128,
+                  message: {
+                    frame_id: "world",
+                    pose: {
+                      position: { x: 0.074284, y: -0.033081, z: 0.00496 },
+                      orientation: { x: 0.021, y: 0, z: 0, w: 1 },
+                    },
+                  },
+                },
+                {
+                  topic: "/robot/eef/pose",
+                  schemaName: "foxglove.PoseInFrame",
+                  receiveTime: { sec: 12, nsec: 4 },
+                  sizeInBytes: 128,
+                  message: {
+                    frame_id: "world",
+                    pose: {
+                      position: { x: 0.052, y: -0.213, z: 0.001 },
+                      orientation: { x: 0.041, y: 0, z: 0, w: 0.999 },
+                    },
+                  },
+                },
+                {
+                  topic: "/robot0/sensor/magnetic_encoder",
+                  schemaName: "foxglove.MagneticEncoderMeasurement",
+                  receiveTime: { sec: 12, nsec: 7 },
+                  sizeInBytes: 64,
+                  message: {
+                    header: { sequence_num: 3531 },
+                    value: 0.10300199687480927,
+                  },
+                },
+                {
+                  topic: "/robot0/sensor/imu",
+                  schemaName: "foxglove.IMUMeasurement",
+                  receiveTime: { sec: 12, nsec: 6 },
+                  sizeInBytes: 128,
+                  message: {
+                    angular_velocity: { x: 0.1, y: 0.2, z: 0.3 },
+                    linear_acceleration: { x: 0.4, y: 0.5, z: 0.6 },
+                  },
+                },
+              ]}
+            >
+              <ExternalTeleopMonitorPanel config={defaultConfig} saveConfig={jest.fn()} />
+            </MockMessagePipelineProvider>
+          </MockCurrentLayoutProvider>
+        </MockPanelContextProvider>
+      </ThemeProvider>,
+    );
+
+    const lowerSurface = document.querySelector(".arco-split.arco-split-horizontal")?.parentElement;
+    expect(lowerSurface).not.toBeNull();
+    expect(lowerSurface).toHaveStyle({ flexShrink: "0" });
+    expect(lowerSurface).toHaveStyle({ minHeight: "calc(300px + 16px)" });
+    expect(await screen.findByTestId("embedded-3d-renderer")).toBeInTheDocument();
+  });
+});

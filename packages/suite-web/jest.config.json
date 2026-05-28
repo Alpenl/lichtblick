@@ -1,0 +1,15 @@
+{
+  "testEnvironment": "node",
+  "testMatch": ["<rootDir>/src/**/*.test.ts(x)?"],
+  "transform": {
+    "\\.[jt]sx?$": ["babel-jest", { "rootMode": "upward" }]
+  },
+  "moduleNameMapper": {
+    "^@lichtblick/suite-base/webpack$": "<rootDir>/../suite-base/webpack.ts",
+    "^@lichtblick/suite-base/WebpackArgv$": "<rootDir>/../suite-base/WebpackArgv.ts",
+    "^@lichtblick/suite-base$": "<rootDir>/../suite-base/src/index.ts",
+    "^@lichtblick/suite-base/(.*)$": "<rootDir>/../suite-base/src/$1"
+  },
+  "transformIgnorePatterns": [],
+  "haste": { "forceNodeFilesystemAPI": true }
+}

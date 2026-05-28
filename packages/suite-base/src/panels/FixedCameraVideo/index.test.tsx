@@ -40,6 +40,20 @@ function SeedMvpCoverageState({
   return <></>;
 }
 
+function SeedThreeDeeState({
+  sharedState,
+}: {
+  sharedState: Record<string, unknown>;
+}): React.JSX.Element {
+  const { updateSharedPanelState } = useCurrentLayoutActions();
+
+  useEffect(() => {
+    updateSharedPanelState("3D", sharedState);
+  }, [sharedState, updateSharedPanelState]);
+
+  return <></>;
+}
+
 function renderPanel({
   config = defaultConfig,
   openSiblingPanel = jest.fn(),
@@ -64,6 +78,7 @@ function renderPanel({
   topicStats,
   messages,
   sharedState,
+  threeDeeSharedState,
 }: {
   config?: React.ComponentProps<typeof FixedCameraVideoPanel>["config"];
   openSiblingPanel?: jest.Mock;
@@ -71,6 +86,7 @@ function renderPanel({
   datatypes?: Map<string, { definitions: readonly unknown[] }>;
   topicStats?: Map<string, { numMessages: number }>;
   sharedState?: Record<string, unknown>;
+  threeDeeSharedState?: Record<string, unknown>;
   messages?: Array<{
     topic: string;
     schemaName: string;
@@ -86,6 +102,7 @@ function renderPanel({
       <MockPanelContextProvider openSiblingPanel={openSiblingPanel}>
         <MockCurrentLayoutProvider>
           {sharedState ? <SeedMvpCoverageState sharedState={sharedState} /> : undefined}
+          {threeDeeSharedState ? <SeedThreeDeeState sharedState={threeDeeSharedState} /> : undefined}
           <MockMessagePipelineProvider
             topics={topics}
             datatypes={datatypes}
@@ -464,6 +481,59 @@ describe("FixedCameraVideoPanel", () => {
     expect(
       screen.getByText("empty /tf breaks the shared human/object/robot alignment."),
     ).toBeInTheDocument();
+  });
+
+  it("surfaces image-mode runtime warnings from shared 3D state", async () => {
+    renderPanel({
+      threeDeeSharedState: {
+        visionRuntimeWarningsByTopic: {
+          "/mvp/camera/fixed/compressed": [
+            "Image topic's frame id (camera_video_frame) does not match camera info's frame id (camera_frame)",
+          ],
+          "/mvp/camera/fixed/camera_info": ["Missing camera info for topic"],
+        },
+      },
+      messages: [
+        {
+          topic: "/mvp/camera/fixed/compressed",
+          schemaName: "foxglove.CompressedImage",
+          receiveTime: { sec: 12, nsec: 345000000 },
+          sizeInBytes: 256,
+          message: {
+            timestamp: { sec: 12, nsec: 300000000 },
+            frame_id: "camera_video_frame",
+            format: "png",
+            data: new Uint8Array(2048),
+          },
+        },
+        {
+          topic: "/mvp/camera/fixed/camera_info",
+          schemaName: "foxglove.CameraCalibration",
+          receiveTime: { sec: 12, nsec: 320000000 },
+          sizeInBytes: 200,
+          message: {
+            timestamp: { sec: 12, nsec: 200000000 },
+            width: 640,
+            height: 480,
+            frame_id: "camera_frame",
+          },
+        },
+      ],
+      topicStats: new Map([
+        ["/mvp/camera/fixed/compressed", { numMessages: 1 }],
+        ["/mvp/camera/fixed/camera_info", { numMessages: 1 }],
+      ]),
+    });
+
+    expect(await screen.findByText("Vision runtime warnings")).toBeInTheDocument();
+    expect(screen.getByText("/mvp/camera/fixed/compressed")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Image topic's frame id (camera_video_frame) does not match camera info's frame id (camera_frame)",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText("/mvp/camera/fixed/camera_info")).toBeInTheDocument();
+    expect(screen.getByText("Missing camera info for topic")).toBeInTheDocument();
   });
 
   it("surfaces frame mismatches between video and calibration", async () => {

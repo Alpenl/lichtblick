@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { defaultLayout } from "./defaultLayout";
+import { createDefaultLayout, defaultLayout } from "./defaultLayout";
 
 function collectPanelIds(layout: unknown): string[] {
   if (typeof layout === "string") {
@@ -319,5 +319,62 @@ describe("defaultLayout", () => {
     expect(defaultLayout.configById["Tab!baseline"]).toMatchObject({
       lichtblickPanelTitle: "Demo Baseline",
     });
+  });
+
+  it("switches to an external-sample startup layout when the dev startup marker is present", () => {
+    const externalSampleLayout = createDefaultLayout(
+      "http://localhost:9981/?devStartupLayout=external-sample-00220",
+    );
+
+    expect(externalSampleLayout.configById["ExternalTeleopMonitor!monitorPreview"]).toMatchObject({
+      lichtblickPanelTitle: "Teleop Monitor",
+      fixedCamera: expect.objectContaining({
+        title: "Fixed Camera",
+        topicPath: "/mvp/camera/fixed/compressed",
+      }),
+      egoView: expect.objectContaining({
+        title: "EgoView",
+        topicPath: "/mvp/camera/egoview/compressed",
+      }),
+      objectPose: expect.objectContaining({
+        title: "Object Pose",
+        topicPath: "/object/main/pose",
+      }),
+      endEffectorPose: expect.objectContaining({
+        title: "End-Effector Pose",
+        topicPath: "/robot/eef/pose",
+      }),
+      robot0Status: expect.objectContaining({
+        title: "Robot0 Status",
+        cards: expect.arrayContaining([
+          expect.objectContaining({
+            title: "Fixed Camera Calibration",
+            topicPath: "/mvp/camera/fixed/camera_info",
+          }),
+          expect.objectContaining({
+            title: "Robot0 IMU",
+            topicPath: "/robot0/sensor/imu",
+          }),
+        ]),
+      }),
+      robot1Status: expect.objectContaining({
+        title: "Robot1 Status",
+        cards: expect.arrayContaining([
+          expect.objectContaining({
+            title: "EgoView Calibration",
+            topicPath: "/robot1/sensor/camera0/camera_info",
+          }),
+          expect.objectContaining({
+            title: "Robot1 IMU",
+            topicPath: "/robot1/sensor/imu",
+          }),
+        ]),
+      }),
+    });
+
+    expect(collectPanelIds(externalSampleLayout.layout)).toEqual(
+      expect.arrayContaining(["ExternalTeleopMonitor!monitorPreview"]),
+    );
+    expect(collectPanelIds(externalSampleLayout.layout)).toHaveLength(1);
   });
 });

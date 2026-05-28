@@ -239,7 +239,7 @@ function buildPlaybackPerformanceSnapshot({
 
   const recommendedSegment = summarizeRecommendedSegment(demoCues);
 
-  if (recommendedSegment) {
+  if (recommendedSegment && demoCues) {
     appendSnapshotSection(lines, "Recommended segment", [
       recommendedSegment,
       ...demoCues.checkpoints.map(
@@ -539,7 +539,17 @@ export function UnconnectedPlaybackPerformance({
         playbackTime: highestThroughput?.playbackTime,
         value: formatRuntimeExtremaValue(highestThroughput, 1, " Mbps"),
       },
-    ].flatMap((entry) => (entry.value && entry.playbackTime ? [entry] : []));
+    ].flatMap((entry) =>
+      entry.value != undefined && entry.playbackTime != undefined
+        ? [
+            {
+              label: entry.label,
+              playbackTime: entry.playbackTime,
+              value: entry.value,
+            },
+          ]
+        : [],
+    );
   }, [activeData, timestamp]);
 
   const loadTimingEntries = React.useMemo<SnapshotSummaryEntry[]>(() => {

@@ -13,7 +13,7 @@ import { Topic } from "@lichtblick/suite";
  */
 export function topicIsConvertibleToSchema(
   topic: Topic,
-  supportedSchemaNames: Set<string>,
+  supportedSchemaNames: ReadonlySet<string>,
 ): boolean {
   return (
     supportedSchemaNames.has(topic.schemaName) ||

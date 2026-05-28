@@ -11,16 +11,50 @@ import { defaultPlaybackConfig } from "@lichtblick/suite-base/providers/CurrentL
 /**
  * Overridden default layout that may have been provided when self-hosting via Docker
  * */
-const staticDefaultLayout = (globalThis as { LICHTBLICK_SUITE_DEFAULT_LAYOUT?: LayoutData })
-  .LICHTBLICK_SUITE_DEFAULT_LAYOUT;
+const EXTERNAL_SAMPLE_LAYOUT_PARAM = "devStartupLayout";
+const EXTERNAL_SAMPLE_LAYOUT_VALUE = "external-sample-00220";
+
+function getStaticDefaultLayout(): LayoutData | undefined {
+  return (globalThis as { LICHTBLICK_SUITE_DEFAULT_LAYOUT?: LayoutData })
+    .LICHTBLICK_SUITE_DEFAULT_LAYOUT;
+}
+
+function getCurrentUrl(): string | undefined {
+  if (typeof window === "undefined") {
+    return undefined;
+  }
+
+  return window.location.href;
+}
+
+function getRequestedStartupLayoutValue(currentUrl: string | undefined): string | undefined {
+  const globalRequest = (
+    globalThis as { LICHTBLICK_SUITE_DEV_STARTUP_LAYOUT?: string | undefined }
+  ).LICHTBLICK_SUITE_DEV_STARTUP_LAYOUT;
+  if (globalRequest) {
+    return globalRequest;
+  }
+
+  if (currentUrl == undefined) {
+    return undefined;
+  }
+
+  const url = new URL(currentUrl);
+  return url.searchParams.get(EXTERNAL_SAMPLE_LAYOUT_PARAM) ?? undefined;
+}
+
+export function isExternalSampleStartupLayoutRequested(
+  currentUrl: string | undefined = getCurrentUrl(),
+): boolean {
+  return getRequestedStartupLayoutValue(currentUrl) === EXTERNAL_SAMPLE_LAYOUT_VALUE;
+}
 
 /**
  * This is loaded when the user has no layout selected on application launch
  * to avoid presenting the user with a blank layout.
  */
-export const defaultLayout: LayoutData =
-  staticDefaultLayout ??
-  ({
+function buildMvpDefaultLayout(): LayoutData {
+  return {
     configById: {
       "3D!human": {
         lichtblickPanelTitle: "Comparison / Human",
@@ -403,4 +437,133 @@ export const defaultLayout: LayoutData =
       direction: "row",
       splitPercentage: 68,
     },
-  } as const);
+  };
+}
+
+function buildExternalSampleStartupLayout(): LayoutData {
+  const layout = buildMvpDefaultLayout();
+  const robot0StatusCards = [
+    {
+      title: "Fixed Camera Calibration",
+      topicPath: "/mvp/camera/fixed/camera_info",
+      expectedSchemaName: "foxglove.CameraCalibration",
+      rawMessagesTitle: "Fixed Camera Calibration Raw Messages",
+      summaryKind: "cameraCalibration",
+    },
+    {
+      title: "Robot0 IMU",
+      topicPath: "/robot0/sensor/imu",
+      expectedSchemaName: "foxglove.IMUMeasurement",
+      rawMessagesTitle: "Robot0 IMU Raw Messages",
+      summaryKind: "imu",
+    },
+    {
+      title: "Robot0 Magnetic Encoder",
+      topicPath: "/robot0/sensor/magnetic_encoder",
+      expectedSchemaName: "foxglove.MagneticEncoderMeasurement",
+      rawMessagesTitle: "Robot0 Magnetic Encoder Raw Messages",
+      summaryKind: "magneticEncoder",
+    },
+    {
+      title: "Robot0 Robot Info",
+      topicPath: "/robot0/sim/robot_info",
+      expectedSchemaName: "foxglove.RobotInfo",
+      rawMessagesTitle: "Robot0 Robot Info Raw Messages",
+      summaryKind: "robotInfo",
+    },
+    {
+      title: "Robot0 System Info",
+      topicPath: "/robot0/system_info",
+      expectedSchemaName: "foxglove.SystemInfo",
+      rawMessagesTitle: "Robot0 System Info Raw Messages",
+      summaryKind: "systemInfo",
+    },
+  ] as const;
+  const robot1StatusCards = [
+    {
+      title: "EgoView Calibration",
+      topicPath: "/robot1/sensor/camera0/camera_info",
+      expectedSchemaName: "foxglove.CameraCalibration",
+      rawMessagesTitle: "EgoView Calibration Raw Messages",
+      summaryKind: "cameraCalibration",
+    },
+    {
+      title: "Robot1 IMU",
+      topicPath: "/robot1/sensor/imu",
+      expectedSchemaName: "foxglove.IMUMeasurement",
+      rawMessagesTitle: "Robot1 IMU Raw Messages",
+      summaryKind: "imu",
+    },
+    {
+      title: "Robot1 Magnetic Encoder",
+      topicPath: "/robot1/sensor/magnetic_encoder",
+      expectedSchemaName: "foxglove.MagneticEncoderMeasurement",
+      rawMessagesTitle: "Robot1 Magnetic Encoder Raw Messages",
+      summaryKind: "magneticEncoder",
+    },
+    {
+      title: "Robot1 Robot Info",
+      topicPath: "/robot1/sim/robot_info",
+      expectedSchemaName: "foxglove.RobotInfo",
+      rawMessagesTitle: "Robot1 Robot Info Raw Messages",
+      summaryKind: "robotInfo",
+    },
+    {
+      title: "Robot1 System Info",
+      topicPath: "/robot1/system_info",
+      expectedSchemaName: "foxglove.SystemInfo",
+      rawMessagesTitle: "Robot1 System Info Raw Messages",
+      summaryKind: "systemInfo",
+    },
+  ] as const;
+
+  layout.configById["ExternalTeleopMonitor!monitorPreview"] = {
+    lichtblickPanelTitle: "Teleop Monitor",
+    fixedCamera: {
+      title: "Fixed Camera",
+      topicPath: "/mvp/camera/fixed/compressed",
+      expectedSchemaName: "foxglove.CompressedImage",
+      rawMessagesTitle: "Fixed Camera Raw Messages",
+    },
+    egoView: {
+      title: "EgoView",
+      topicPath: "/mvp/camera/egoview/compressed",
+      expectedSchemaName: "foxglove.CompressedImage",
+      rawMessagesTitle: "EgoView Raw Messages",
+    },
+    objectPose: {
+      title: "Object Pose",
+      topicPath: "/object/main/pose",
+      expectedSchemaName: "foxglove.PoseInFrame",
+      rawMessagesTitle: "Object Pose Raw Messages",
+    },
+    endEffectorPose: {
+      title: "End-Effector Pose",
+      topicPath: "/robot/eef/pose",
+      expectedSchemaName: "foxglove.PoseInFrame",
+      rawMessagesTitle: "End-Effector Pose Raw Messages",
+    },
+    robot0Status: {
+      title: "Robot0 Status",
+      cards: robot0StatusCards,
+    },
+    robot1Status: {
+      title: "Robot1 Status",
+      cards: robot1StatusCards,
+    },
+  };
+  layout.layout = "ExternalTeleopMonitor!monitorPreview";
+
+  return layout;
+}
+
+export function createDefaultLayout(currentUrl: string | undefined = getCurrentUrl()): LayoutData {
+  return (
+    getStaticDefaultLayout() ??
+    (isExternalSampleStartupLayoutRequested(currentUrl)
+      ? buildExternalSampleStartupLayout()
+      : buildMvpDefaultLayout())
+  );
+}
+
+export const defaultLayout: LayoutData = createDefaultLayout();

@@ -6,6 +6,7 @@
 import * as THREE from "three";
 
 import { PinholeCameraModel } from "@lichtblick/den/image";
+import { VideoPlayer } from "@lichtblick/den/video";
 import { IRenderer } from "@lichtblick/suite-base/panels/ThreeDeeRender/IRenderer";
 import { BasicBuilder } from "@lichtblick/test-builders";
 
@@ -59,6 +60,13 @@ const sampleImage = {
   header: { frame_id: "camera", stamp: { sec: 0, nsec: 1 } },
 };
 
+const sampleH264Image = {
+  format: "h264",
+  data: new Uint8Array([0, 0, 0, 1, 0x67]),
+  frame_id: "camera",
+  timestamp: { sec: 0, nsec: 1 },
+};
+
 describe("ImageRenderable", () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -81,6 +89,16 @@ describe("ImageRenderable", () => {
     // @ts-expect-error decodeImage is protected, but ok to use on tests
     await renderable.decodeImage(renderable.userData.image!, 100);
     expect(renderable.getDecodedImage()).toBeInstanceOf(ImageBitmap);
+  });
+
+  it("reports a friendly error when H264 decoding is unavailable in the browser", async () => {
+    const renderable = new ImageRenderable(mockUserData.topic, mockRenderer, { ...mockUserData });
+    jest.spyOn(VideoPlayer, "IsSupported").mockReturnValue(false);
+
+    // @ts-expect-error decodeImage is protected, but ok to use on tests
+    await expect(renderable.decodeImage(sampleH264Image)).rejects.toThrow(
+      "H264 video decoding is not supported in this browser",
+    );
   });
 
   it("should dispose resources", () => {

@@ -43,6 +43,17 @@ export class McapIndexedIterableSource implements ISerializedIterableSource {
     this.#reader = reader;
   }
 
+  async #readTopicBoundary(topic: string, reverse = false): Promise<Time | undefined> {
+    for await (const message of this.#reader.readMessages({
+      topics: [topic],
+      reverse,
+      validateCrcs: false,
+    })) {
+      return fromNanoSec(message.logTime);
+    }
+    return undefined;
+  }
+
   public async initialize(): Promise<Initialization> {
     let startTime: bigint | undefined;
     let endTime: bigint | undefined;
@@ -105,6 +116,16 @@ export class McapIndexedIterableSource implements ISerializedIterableSource {
         if (numMessages != undefined) {
           topicStats.set(channel.topic, { numMessages: Number(numMessages) });
         }
+      } else {
+        const numMessages = this.#reader.statistics?.channelMessageCounts.get(channel.id);
+        if (numMessages != undefined) {
+          const existingTopicStats = topicStats.get(channel.topic);
+          if (existingTopicStats) {
+            existingTopicStats.numMessages += Number(numMessages);
+          } else {
+            topicStats.set(channel.topic, { numMessages: Number(numMessages) });
+          }
+        }
       }
 
       // Track the publisher for this topic. "callerid" is defined in the MCAP ROS 1 Well-known
@@ -122,6 +143,17 @@ export class McapIndexedIterableSource implements ISerializedIterableSource {
       for (const [name, datatype] of parsedChannel.datatypes) {
         datatypes.set(name, datatype);
       }
+    }
+
+    // Indexed MCAP exposes fast forward/reverse topic iteration, so we can derive exact topic
+    // boundaries without relying on global file time bounds. This powers overlap-window and cue
+    // guidance logic for static samples such as the MVP merged episode fixture.
+    for (const [topicName, stats] of topicStats) {
+      if (stats.numMessages === 0) {
+        continue;
+      }
+      stats.firstMessageTime = await this.#readTopicBoundary(topicName);
+      stats.lastMessageTime = await this.#readTopicBoundary(topicName, true);
     }
 
     this.#start = fromNanoSec(startTime ?? 0n);

@@ -63,7 +63,18 @@ import { Shared3DPanelState, ThreeDeeRenderProps } from "./types";
 
 const log = Logger.getLogger(__filename);
 
-const MVP_COMPARISON_SURFACE_TOPICS = [
+type MvpComparisonSurface = {
+  label: string;
+  topics: readonly string[];
+};
+
+type MvpVisionSurfaceConfig = {
+  label: string;
+  imageTopic: string;
+  calibrationTopic?: string;
+};
+
+const MVP_COMPARISON_SURFACE_TOPICS: readonly MvpComparisonSurface[] = [
   {
     label: "Comparison / Human",
     topics: [
@@ -83,7 +94,7 @@ const MVP_COMPARISON_SURFACE_TOPICS = [
   },
 ] as const;
 
-const MVP_VISION_SURFACE_CONFIGS = [
+const MVP_VISION_SURFACE_CONFIGS: readonly MvpVisionSurfaceConfig[] = [
   {
     label: "Vision / Fixed Camera",
     imageTopic: "/mvp/camera/fixed/compressed",
