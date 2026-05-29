@@ -185,8 +185,9 @@ function getBaseLinkRecord(message: Record<string, unknown> | undefined): Record
 }
 
 function getRobotPose(message: Record<string, unknown> | undefined): RobotPose | undefined {
+  const directPose = isRecord(message?.pose) ? message.pose : undefined;
   const baseLink = getBaseLinkRecord(message);
-  const transform = isRecord(baseLink?.transform) ? baseLink.transform : undefined;
+  const transform = directPose ?? (isRecord(baseLink?.transform) ? baseLink.transform : undefined);
   const positionRecord = getVectorRecord(transform?.position);
   if (!positionRecord) {
     return undefined;
@@ -809,15 +810,48 @@ function getSceneFitTargets(state: ThreeSceneState): THREE.Object3D[] {
   ];
 }
 
-function updateTargetRobotModel(model: THREE.Group, asset: TargetModelAsset, robot: RobotModelSeries): void {
-  const pose = getRobotPose(robot.latestMessage);
-  const latestPoint = robot.points.at(-1);
-  if (pose) {
-    model.position.copy(pose.position);
-    pose.orientation && model.quaternion.copy(pose.orientation);
-  } else if (latestPoint) {
-    model.position.copy(toThreeVector(latestPoint));
+function getCurrentTrajectoryPoint(
+  points: readonly TrajectoryPoint[],
+  currentTimeSec: number | undefined,
+): TrajectoryPoint | undefined {
+  if (points.length === 0) {
+    return undefined;
   }
+
+  if (currentTimeSec == undefined) {
+    return points.at(-1);
+  }
+
+  const cutoffSec = currentTimeSec + 0.05;
+  let latestBeforeTime: TrajectoryPoint | undefined;
+  let latestUntimed: TrajectoryPoint | undefined;
+  for (const point of points) {
+    if (point.timestampSec == undefined) {
+      latestUntimed = point;
+      continue;
+    }
+    if (point.timestampSec <= cutoffSec) {
+      latestBeforeTime = point;
+    }
+  }
+
+  return latestBeforeTime ?? latestUntimed ?? points[0];
+}
+
+function updateTargetRobotModel(
+  model: THREE.Group,
+  asset: TargetModelAsset,
+  robot: RobotModelSeries,
+  currentTimeSec: number | undefined,
+): void {
+  const pose = getRobotPose(robot.latestMessage);
+  const currentPoint = getCurrentTrajectoryPoint(robot.points, currentTimeSec);
+  if (currentPoint) {
+    model.position.copy(toThreeVector(currentPoint));
+  } else if (pose) {
+    model.position.copy(pose.position);
+  }
+  pose?.orientation && model.quaternion.copy(pose.orientation);
   applyTargetJointState(model, asset, robot);
 }
 
@@ -915,23 +949,18 @@ export function TrajectoryScene({
   const showModelRef = useRef(showModel);
   const [renderMode, setRenderMode] = useState<RenderMode>("none");
 
-  const activeSeries = useMemo<TrajectorySeries[]>(
-    () => (robots.length > 0 ? robots : series),
-    [robots, series],
-  );
-
   const visibleSeries = useMemo(
     () =>
-      activeSeries.map((item) => ({
+      series.map((item) => ({
         ...item,
         points: getVisiblePoints(item.points, currentTimeSec),
       })),
-    [activeSeries, currentTimeSec],
+    [series, currentTimeSec],
   );
 
   const sampleCount = useMemo(
-    () => activeSeries.reduce((sum, item) => sum + item.points.length, 0),
-    [activeSeries],
+    () => series.reduce((sum, item) => sum + item.points.length, 0),
+    [series],
   );
   const activeTrackCount = useMemo(
     () => visibleSeries.filter((item) => item.points.length > 0).length,
@@ -1115,7 +1144,7 @@ export function TrajectoryScene({
       const asset = getAssetForRobot(robotName, robot.robotId);
       const loaded = state.robotModels.get(robot.id);
       if (loaded && loaded.asset.id === asset.id) {
-        updateTargetRobotModel(loaded.model, loaded.asset, robot);
+        updateTargetRobotModel(loaded.model, loaded.asset, robot, currentTimeSec);
         continue;
       }
 
@@ -1143,7 +1172,7 @@ export function TrajectoryScene({
 
           const latestRobot = latestRobotsByIdRef.current.get(robot.id) ?? robot;
           const model = cloneTargetModel(asset, source, latestRobot);
-          updateTargetRobotModel(model, asset, latestRobot);
+          updateTargetRobotModel(model, asset, latestRobot, currentTimeSec);
           state.modelGroup.add(model);
           state.robotModels.set(robot.id, { asset, model });
           applyCameraState();
@@ -1239,5 +1268,7 @@ export function TrajectoryScene({
 export const __testInternals = {
   applyJointValue,
   attachJointSetters,
+  getCurrentTrajectoryPoint,
+  getRobotPose,
   getRobotInfoJointCommands,
 };

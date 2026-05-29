@@ -984,14 +984,19 @@ function getMagneticEncoderTopicForRobot({
 function buildRobotModelSeries({
   magneticEncoderConfigs,
   messagesByTopic,
+  poseConfigs = [],
   robotInfoConfigs,
 }: {
   magneticEncoderConfigs: readonly StatusCardConfig[];
   messagesByTopic: Record<string, readonly MessageEvent[]>;
+  poseConfigs?: readonly PoseCardConfig[];
   robotInfoConfigs: readonly StatusCardConfig[];
 }): RobotModelSeries[] {
   const colors = ["#00ff00", "#ff0000", "#ffff00", "#ff8c00", "#0000ff", "#ff00ff"];
   const fallbackColor = colors[0]!;
+  const modelPoseConfigs = poseConfigs.filter(
+    (config) => /end.?effector|eef/i.test(config.title) || /\/eef\//i.test(config.topicPath),
+  );
 
   return robotInfoConfigs
     .map((config, index) => {
@@ -1008,9 +1013,30 @@ function buildRobotModelSeries({
       const magneticEncoderValue = magneticEncoderTopicName
         ? getNumericPayloadValue(getLatestMessage(messagesByTopic[magneticEncoderTopicName]))
         : undefined;
-      const points = robotMessages
-        .map(getRobotInfoPositionFromMessageEvent)
-        .filter((point): point is Vector3 & { timestampSec?: number } => point != undefined);
+      const poseConfig = modelPoseConfigs[index];
+      const poseTopicName = parseMessagePath(poseConfig?.topicPath ?? "")?.topicName;
+      const poseMessages = poseTopicName ? (messagesByTopic[poseTopicName] ?? []) : [];
+      const points =
+        poseMessages.length > 0
+          ? poseMessages
+              .map((messageEvent) => {
+                const point = getPosePositionFromMessageEvent(messageEvent);
+                return point ? withMessageTimestamp(point, messageEvent) : undefined;
+              })
+              .filter((point): point is Vector3 & { timestampSec?: number } => point != undefined)
+          : robotMessages
+              .map(getRobotInfoPositionFromMessageEvent)
+              .filter((point): point is Vector3 & { timestampSec?: number } => point != undefined);
+      const latestPoseMessage = getLatestMessage(poseMessages);
+      const latestPosePayload = isRecord(latestPoseMessage?.message) ? latestPoseMessage.message : undefined;
+      const latestPose = isRecord(latestPosePayload?.pose) ? latestPosePayload.pose : undefined;
+      const latestModelMessage =
+        latestPose != undefined && latestPayload != undefined
+          ? {
+              ...latestPayload,
+              pose: latestPose,
+            }
+          : latestPayload;
 
       if (points.length === 0 && latestPayload == undefined) {
         return undefined;
@@ -1022,10 +1048,10 @@ function buildRobotModelSeries({
         label: getRobotInfoName(latestPayload, "das_gripper"),
         points,
         robotId,
-        topic: topicName ?? config.topicPath,
+        topic: poseTopicName ?? topicName ?? config.topicPath,
       };
-      if (latestPayload != undefined) {
-        model.latestMessage = latestPayload;
+      if (latestModelMessage != undefined) {
+        model.latestMessage = latestModelMessage;
       }
       if (magneticEncoderValue != undefined) {
         model.magneticEncoderValue = magneticEncoderValue;
@@ -1940,11 +1966,20 @@ function ExternalTeleopMonitorPanel({
         magneticEncoderConfigs,
         messagesByTopic: {
           ...messagesByTopic,
+          ...trajectorySourceMessagesByTopic,
           ...robotInfoSourceMessagesByTopic,
         },
+        poseConfigs: [config.endEffectorPose],
         robotInfoConfigs,
       }),
-    [magneticEncoderConfigs, messagesByTopic, robotInfoConfigs, robotInfoSourceMessagesByTopic],
+    [
+      config.endEffectorPose,
+      magneticEncoderConfigs,
+      messagesByTopic,
+      robotInfoConfigs,
+      robotInfoSourceMessagesByTopic,
+      trajectorySourceMessagesByTopic,
+    ],
   );
   const currentTimeSec = useMemo(() => timeToSec(currentTime), [currentTime]);
 

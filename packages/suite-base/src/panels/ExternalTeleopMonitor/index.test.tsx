@@ -359,7 +359,7 @@ describe("ExternalTeleopMonitorPanel", () => {
     expect(screen.getByTestId("teleop-trajectory-canvas")).toBeInTheDocument();
     expect(screen.getByTestId("teleop-model-assets")).toHaveTextContent("das_gripper_v2_1");
     expect(screen.getByTestId("teleop-model-assets")).not.toHaveTextContent("DAS_Gripper_V4");
-    expect(screen.getByTestId("teleop-trajectory-stats")).toHaveTextContent("2 samples");
+    expect(screen.getByTestId("teleop-trajectory-stats")).toHaveTextContent("4 samples");
     const statsCanvases = document.querySelectorAll(".info-panel canvas");
     expect(statsCanvases).toHaveLength(3);
     expect(statsCanvases[0]).toHaveAttribute("title", "FPS");
@@ -610,8 +610,9 @@ describe("ExternalTeleopMonitorPanel", () => {
         buildRobotModelSeries: (args: {
           magneticEncoderConfigs: unknown[];
           messagesByTopic: Record<string, readonly MessageEvent[]>;
+          poseConfigs?: unknown[];
           robotInfoConfigs: unknown[];
-        }) => { magneticEncoderValue?: number; robotId: string }[];
+        }) => { magneticEncoderValue?: number; points: unknown[]; robotId: string }[];
       };
     }).__testInternals;
 
@@ -640,9 +641,19 @@ describe("ExternalTeleopMonitorPanel", () => {
           summaryKind: "magneticEncoder",
         },
       ],
+      poseConfigs: [
+        {
+          title: "End-Effector Pose",
+          topicPath: "/robot/eef/pose",
+        },
+      ],
       messagesByTopic: {
         "/robot0/sim/robot_info": [makeRobotInfoMessage("/robot0/sim/robot_info", "das_gripper", 0)],
         "/robot1/sim/robot_info": [makeRobotInfoMessage("/robot1/sim/robot_info", "das_gripper", 1)],
+        "/robot/eef/pose": [
+          makePoseMessage("/robot/eef/pose", 1, 0.4, 0.5, 0.6),
+          makePoseMessage("/robot/eef/pose", 2, 0.7, 0.8, 0.9),
+        ],
         "/robot0/sensor/magnetic_encoder": [
           makeMagneticEncoderMessage("/robot0/sensor/magnetic_encoder", 0.11),
         ],
@@ -656,6 +667,11 @@ describe("ExternalTeleopMonitorPanel", () => {
       expect.objectContaining({ robotId: "robot0_sim", magneticEncoderValue: 0.11 }),
       expect.objectContaining({ robotId: "robot1_sim", magneticEncoderValue: 0.22 }),
     ]);
+    expect(series?.[0]?.points).toEqual([
+      expect.objectContaining({ x: 0.4, y: 0.5, z: 0.6 }),
+      expect.objectContaining({ x: 0.7, y: 0.8, z: 0.9 }),
+    ]);
+    expect(series?.[1]?.points).toEqual([expect.objectContaining({ x: 1, y: 0, z: 0 })]);
   });
 
   it("applies target URDF joint values to the joint object when links share the same name", async () => {
@@ -708,5 +724,42 @@ describe("ExternalTeleopMonitorPanel", () => {
       { name: "joint_a", value: 1.25 },
       { name: "joint_b", value: 0 },
     ]);
+  });
+
+  it("uses pose-in-frame payloads and playback time to place the target gripper on the trajectory", () => {
+    const internals = (TrajectorySceneModule as unknown as {
+      __testInternals?: {
+        getCurrentTrajectoryPoint: (
+          points: { timestampSec?: number; x: number; y: number; z: number }[],
+          currentTimeSec: number | undefined,
+        ) => { x: number; y: number; z: number } | undefined;
+        getRobotPose: (message: Record<string, unknown> | undefined) =>
+          | {
+              orientation?: import("three").Quaternion;
+              position: import("three").Vector3;
+            }
+          | undefined;
+      };
+    }).__testInternals;
+
+    expect(
+      internals?.getCurrentTrajectoryPoint(
+        [
+          { timestampSec: 12.0, x: 0, y: 0, z: 0 },
+          { timestampSec: 12.2, x: 1, y: 2, z: 3 },
+          { timestampSec: 12.4, x: 9, y: 9, z: 9 },
+        ],
+        12.21,
+      ),
+    ).toEqual(expect.objectContaining({ x: 1, y: 2, z: 3 }));
+
+    const pose = internals?.getRobotPose({
+      pose: {
+        position: { x: 4, y: 5, z: 6 },
+        orientation: { x: 0, y: 0, z: 0, w: 1 },
+      },
+    });
+
+    expect(pose?.position.toArray()).toEqual([4, 5, 6]);
   });
 });
