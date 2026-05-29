@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { MeshoptDecoder } from "meshoptimizer";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls";
+import { EXRLoader } from "three/examples/jsm/loaders/EXRLoader";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
 import { Line2 } from "three/examples/jsm/lines/Line2";
 import { LineGeometry } from "three/examples/jsm/lines/LineGeometry";
@@ -56,6 +57,25 @@ type TargetModelAsset = {
   urdfUrl: string;
 };
 
+type LoadedRobotModel = {
+  asset: TargetModelAsset;
+  model: THREE.Group;
+};
+
+type ThreeSceneState = {
+  axes: THREE.Group;
+  camera: THREE.PerspectiveCamera;
+  controls: OrbitControls;
+  disposed: boolean;
+  lineGroup: THREE.Group;
+  lineMaterials: LineMaterial[];
+  modelGroup: THREE.Group;
+  pendingRobotLoads: Map<string, Promise<void>>;
+  renderer: THREE.WebGLRenderer;
+  robotModels: Map<string, LoadedRobotModel>;
+  scene: THREE.Scene;
+};
+
 type ParsedJointMetadata = {
   axis: [number, number, number];
   originQuaternion: [number, number, number, number];
@@ -73,6 +93,15 @@ type UrdfJointRecord = {
 type RobotPose = {
   orientation?: THREE.Quaternion;
   position: THREE.Vector3;
+};
+
+type JointCommand = {
+  name: string;
+  value: number;
+};
+
+type UrdfJointObject = THREE.Object3D & {
+  setJointValue?: (value: number) => void;
 };
 
 const TARGET_MODEL_ASSETS: readonly TargetModelAsset[] = [
@@ -113,9 +142,11 @@ const TARGET_CAMERA_FOV = 75;
 const TARGET_CAMERA_START = new THREE.Vector3(-0.2, 0.03, 0.2);
 const TARGET_CAMERA_LOOK_AT = new THREE.Vector3(0, -0.1, 0);
 const TARGET_CAMERA_FIT_DIRECTION = new THREE.Vector3(-0.2, 0.13, 0.2).normalize();
+const TARGET_ENVIRONMENT_MAP_URL = "/genrobot-models/bg.exr";
 const TARGET_TRAJECTORY_DURATION_SEC = 1.5;
 const TARGET_ALL_PATH_MAX_POINTS = 600;
 const urdfModelCache = new Map<string, Promise<THREE.Group>>();
+const environmentTextureCache = new Map<string, Promise<THREE.DataTexture>>();
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value != undefined && typeof value === "object" && !Array.isArray(value);
@@ -243,6 +274,7 @@ function markReusedModelAsset(object: THREE.Object3D): void {
 }
 
 function attachJointSetters(root: THREE.Object3D): void {
+  const jointsByName: Record<string, UrdfJointObject> = {};
   root.traverse((child) => {
     const metadata = child.userData.urdfJoint as ParsedJointMetadata | undefined;
     if (!metadata) {
@@ -251,13 +283,15 @@ function attachJointSetters(root: THREE.Object3D): void {
 
     const axis = new THREE.Vector3(...metadata.axis).normalize();
     const originQuaternion = new THREE.Quaternion(...metadata.originQuaternion);
-    (child as THREE.Object3D & { setJointValue?: (value: number) => void }).setJointValue = (
-      value: number,
-    ) => {
+    const joint = child as UrdfJointObject;
+    joint.setJointValue = (value: number) => {
       const jointRotation = new THREE.Quaternion().setFromAxisAngle(axis, value);
       child.quaternion.copy(originQuaternion).multiply(jointRotation);
     };
+    jointsByName[child.name] = joint;
   });
+  root.userData.joints = jointsByName;
+  root.userData.urdfJointNames = Object.keys(jointsByName);
 }
 
 async function loadUrdfModel(asset: TargetModelAsset): Promise<THREE.Group> {
@@ -386,6 +420,39 @@ function cloneTargetModel(asset: TargetModelAsset, source: THREE.Group, robot: R
   markReusedModelAsset(clone);
   attachJointSetters(clone);
   return clone;
+}
+
+async function loadTargetEnvironmentTexture(): Promise<THREE.DataTexture> {
+  const cached = environmentTextureCache.get(TARGET_ENVIRONMENT_MAP_URL);
+  if (cached) {
+    return await cached;
+  }
+
+  const promise = (async () => {
+    const texture = await new EXRLoader().loadAsync(TARGET_ENVIRONMENT_MAP_URL);
+    texture.colorSpace = THREE.LinearSRGBColorSpace;
+    texture.mapping = THREE.EquirectangularReflectionMapping;
+    texture.needsUpdate = true;
+    return texture;
+  })();
+
+  environmentTextureCache.set(TARGET_ENVIRONMENT_MAP_URL, promise);
+  return await promise;
+}
+
+async function applyTargetEnvironmentMap(
+  renderer: THREE.WebGLRenderer,
+  scene: THREE.Scene,
+): Promise<void> {
+  const texture = await loadTargetEnvironmentTexture();
+  const pmremGenerator = new THREE.PMREMGenerator(renderer);
+  pmremGenerator.compileEquirectangularShader();
+  const environmentMap = pmremGenerator.fromEquirectangular(texture).texture;
+  scene.environment = environmentMap;
+  (scene as THREE.Scene & { environmentIntensity?: number }).environmentIntensity = 1.5;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1;
+  pmremGenerator.dispose();
 }
 
 function disposeScene(scene: THREE.Scene): void {
@@ -575,13 +642,63 @@ function calculateDasFingerDeltaL(rawMillimeters: number): number {
   return Math.acos(THREE.MathUtils.clamp(ratio, -1, 1)) - Math.acos(neutral) - 0.23;
 }
 
-function applyJointValue(root: THREE.Object3D, name: string, value: number): void {
-  const joint = root.getObjectByName(name) as (THREE.Object3D & { setJointValue?: (value: number) => void }) | undefined;
-  joint?.setJointValue?.(value);
+function getUrdfJoint(root: THREE.Object3D, name: string): UrdfJointObject | undefined {
+  const joints = root.userData.joints;
+  if (isRecord(joints)) {
+    const joint = joints[name] as UrdfJointObject | undefined;
+    if (joint?.setJointValue) {
+      return joint;
+    }
+  }
+
+  let match: UrdfJointObject | undefined;
+  root.traverse((child) => {
+    if (match || child.name !== name || child.userData.urdfJoint == undefined) {
+      return;
+    }
+    match = child as UrdfJointObject;
+  });
+  return match;
 }
 
-function applyTargetJointState(root: THREE.Object3D, asset: TargetModelAsset, magneticEncoderValue: number | undefined): void {
+function applyJointValue(root: THREE.Object3D, name: string, value: number): boolean {
+  const joint = getUrdfJoint(root, name);
+  if (!joint?.setJointValue) {
+    return false;
+  }
+  joint.setJointValue(value);
+  return true;
+}
+
+function getRobotInfoJointCommands(message: Record<string, unknown> | undefined): JointCommand[] {
+  const joints = message?.joints;
+  if (!Array.isArray(joints)) {
+    return [];
+  }
+
+  return joints
+    .map((joint): JointCommand | undefined => {
+      if (!isRecord(joint) || typeof joint.name !== "string" || joint.name.length === 0) {
+        return undefined;
+      }
+      return {
+        name: joint.name,
+        value: isFiniteNumber(joint.value) ? joint.value : 0,
+      };
+    })
+    .filter((joint): joint is JointCommand => joint != undefined);
+}
+
+function applyRobotInfoJointState(root: THREE.Object3D, message: Record<string, unknown> | undefined): void {
+  for (const joint of getRobotInfoJointCommands(message)) {
+    applyJointValue(root, joint.name, joint.value);
+  }
+}
+
+function applyTargetJointState(root: THREE.Object3D, asset: TargetModelAsset, robot: RobotModelSeries): void {
+  const magneticEncoderValue = robot.magneticEncoderValue;
   if (magneticEncoderValue == undefined) {
+    applyRobotInfoJointState(root, robot.latestMessage);
     return;
   }
 
@@ -605,7 +722,10 @@ function applyTargetJointState(root: THREE.Object3D, asset: TargetModelAsset, ma
 
   if (asset.type === "das_gripper_v4") {
     applyJointValue(root, "joint_1", calculateDeltaL(magneticEncoderValue * 1000));
+    return;
   }
+
+  applyRobotInfoJointState(root, robot.latestMessage);
 }
 
 function makeTrajectoryLine(series: TrajectorySeries, points: readonly TrajectoryPoint[]): Line2 | undefined {
@@ -630,6 +750,75 @@ function makeTrajectoryLine(series: TrajectorySeries, points: readonly Trajector
   const line = new Line2(geometry, material);
   line.computeLineDistances();
   return line;
+}
+
+function disposeObjectResources(object: THREE.Object3D): void {
+  if (object.userData.reusedGenRobotModelAsset === true) {
+    return;
+  }
+
+  const renderable = object as THREE.Object3D & {
+    geometry?: { dispose?: () => void };
+    material?: THREE.Material | THREE.Material[];
+  };
+  renderable.geometry?.dispose?.();
+  const material = renderable.material;
+  if (Array.isArray(material)) {
+    material.forEach((item) => {
+      (item as THREE.Material & { map?: THREE.Texture }).map?.dispose();
+      item.dispose();
+    });
+  } else {
+    (material as (THREE.Material & { map?: THREE.Texture }) | undefined)?.map?.dispose();
+    material?.dispose();
+  }
+}
+
+function removeAndDisposeObject(parent: THREE.Object3D, object: THREE.Object3D): void {
+  parent.remove(object);
+  object.traverse(disposeObjectResources);
+}
+
+function syncTrajectoryLineObjects(
+  state: ThreeSceneState,
+  visibleSeries: readonly TrajectorySeries[],
+): void {
+  for (const child of [...state.lineGroup.children]) {
+    removeAndDisposeObject(state.lineGroup, child);
+  }
+  state.lineMaterials = [];
+
+  for (const trajectory of visibleSeries) {
+    const line = makeTrajectoryLine(trajectory, trajectory.points);
+    if (line) {
+      state.lineGroup.add(line);
+      state.lineMaterials.push(line.material as LineMaterial);
+    }
+  }
+
+  const size = state.renderer.getSize(new THREE.Vector2());
+  for (const material of state.lineMaterials) {
+    material.resolution.set(size.x, size.y);
+  }
+}
+
+function getSceneFitTargets(state: ThreeSceneState): THREE.Object3D[] {
+  return [
+    ...state.lineGroup.children,
+    ...Array.from(state.robotModels.values()).map((robot) => robot.model),
+  ];
+}
+
+function updateTargetRobotModel(model: THREE.Group, asset: TargetModelAsset, robot: RobotModelSeries): void {
+  const pose = getRobotPose(robot.latestMessage);
+  const latestPoint = robot.points.at(-1);
+  if (pose) {
+    model.position.copy(pose.position);
+    pose.orientation && model.quaternion.copy(pose.orientation);
+  } else if (latestPoint) {
+    model.position.copy(toThreeVector(latestPoint));
+  }
+  applyTargetJointState(model, asset, robot);
 }
 
 function resizeCanvasForFallback(canvas: HTMLCanvasElement): { height: number; width: number } {
@@ -719,6 +908,11 @@ export function TrajectoryScene({
   showModel,
 }: TrajectorySceneProps): React.JSX.Element {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const autoFitDoneRef = useRef(false);
+  const desiredRobotIdsRef = useRef<Set<string>>(new Set<string>());
+  const latestRobotsByIdRef = useRef<Map<string, RobotModelSeries>>(new Map());
+  const sceneStateRef = useRef<ThreeSceneState | undefined>();
+  const showModelRef = useRef(showModel);
   const [renderMode, setRenderMode] = useState<RenderMode>("none");
 
   const activeSeries = useMemo<TrajectorySeries[]>(
@@ -771,11 +965,16 @@ export function TrajectoryScene({
     }
 
     setRenderMode("webgl");
+    autoFitDoneRef.current = false;
     renderer.setPixelRatio(window.devicePixelRatio || 1);
     renderer.setClearColor(TARGET_BACKGROUND_COLOR, 1);
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(TARGET_BACKGROUND_COLOR);
+    void applyTargetEnvironmentMap(renderer, scene).catch((error: unknown) => {
+      console.warn("Failed to load GenRobot bg.exr environment map", error);
+    });
+
     const camera = new THREE.PerspectiveCamera(TARGET_CAMERA_FOV, 1, 0.1, 1000);
     camera.up.set(0, 0, 1);
     camera.position.copy(TARGET_CAMERA_START);
@@ -800,61 +999,25 @@ export function TrajectoryScene({
     scene.add(directional);
     scene.add(new THREE.AmbientLight(0xffffff, 0.2));
 
+    const lineGroup = new THREE.Group();
+    scene.add(lineGroup);
     const modelGroup = new THREE.Group();
     scene.add(modelGroup);
-    const fitTargets: THREE.Object3D[] = [];
-    const lineMaterials: LineMaterial[] = [];
 
-    for (const trajectory of visibleSeries) {
-      const line = makeTrajectoryLine(trajectory, trajectory.points);
-      if (line) {
-        scene.add(line);
-        fitTargets.push(line);
-        lineMaterials.push(line.material as LineMaterial);
-      }
-    }
-
-    let cancelled = false;
-    const loadModels = async () => {
-      if (!showModel || robots.length === 0) {
-        return;
-      }
-
-      for (const robot of robots) {
-        const robotName = getRobotName(robot.latestMessage, robot.label);
-        const asset = getAssetForRobot(robotName, robot.robotId);
-        try {
-          const source = await loadUrdfModel(asset);
-          if (cancelled) {
-            return;
-          }
-
-          const model = cloneTargetModel(asset, source, robot);
-          const pose = getRobotPose(robot.latestMessage);
-          const latestPoint = robot.points.at(-1);
-          if (pose) {
-            model.position.copy(pose.position);
-            pose.orientation && model.quaternion.copy(pose.orientation);
-          } else if (latestPoint) {
-            model.position.copy(toThreeVector(latestPoint));
-          }
-          applyTargetJointState(model, asset, robot.magneticEncoderValue);
-          modelGroup.add(model);
-          fitTargets.push(model);
-        } catch (error) {
-          console.error(`Failed to load GenRobot model asset ${asset.id}`, error);
-        }
-      }
+    const sceneState: ThreeSceneState = {
+      axes,
+      camera,
+      controls,
+      disposed: false,
+      lineGroup,
+      lineMaterials: [],
+      modelGroup,
+      pendingRobotLoads: new Map(),
+      renderer,
+      robotModels: new Map(),
+      scene,
     };
-    void loadModels();
-
-    const latestVector = getLatestVector(visibleSeries);
-    if (followLatest && latestVector) {
-      controls.target.copy(latestVector);
-      camera.position.copy(latestVector).add(TARGET_CAMERA_START);
-      camera.lookAt(latestVector);
-      controls.update();
-    }
+    sceneStateRef.current = sceneState;
 
     const resize = () => {
       const host = canvas.parentElement;
@@ -863,7 +1026,7 @@ export function TrajectoryScene({
       renderer.setSize(width, height, false);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
-      for (const material of lineMaterials) {
+      for (const material of sceneState.lineMaterials) {
         material.resolution.set(width, height);
       }
     };
@@ -872,12 +1035,6 @@ export function TrajectoryScene({
     const resizeObserver = new ResizeObserver(resize);
     if (canvas.parentElement) {
       resizeObserver.observe(canvas.parentElement);
-    }
-
-    if (resetViewToken != undefined && resetViewToken > 0) {
-      window.requestAnimationFrame(() => {
-        resetTargetCamera(camera, controls, fitTargets);
-      });
     }
 
     let frameId = 0;
@@ -889,24 +1046,138 @@ export function TrajectoryScene({
     render();
 
     return () => {
-      cancelled = true;
+      sceneState.disposed = true;
+      if (sceneStateRef.current === sceneState) {
+        sceneStateRef.current = undefined;
+      }
       window.cancelAnimationFrame(frameId);
       resizeObserver.disconnect();
       controls.dispose();
       disposeScene(scene);
       renderer.dispose();
     };
+  }, [gridScaleMeters, showAxes]);
+
+  useEffect(() => {
+    const state = sceneStateRef.current;
+    if (!state) {
+      return;
+    }
+
+    latestRobotsByIdRef.current = new Map(robots.map((robot) => [robot.id, robot]));
+    desiredRobotIdsRef.current = new Set(robots.map((robot) => robot.id));
+    showModelRef.current = showModel;
+
+    syncTrajectoryLineObjects(state, visibleSeries);
+
+    const applyCameraState = () => {
+      const fitTargets = getSceneFitTargets(state);
+      const latestVector = getLatestVector(visibleSeries);
+      if (followLatest && latestVector) {
+        state.controls.target.copy(latestVector);
+        state.camera.position.copy(latestVector).add(TARGET_CAMERA_START);
+        state.camera.lookAt(latestVector);
+        state.controls.update();
+        return;
+      }
+
+      if (resetViewToken != undefined && resetViewToken > 0) {
+        resetTargetCamera(state.camera, state.controls, fitTargets);
+        return;
+      }
+
+      const shouldWaitForModels = showModel && robots.length > 0 && state.robotModels.size === 0;
+      if (!autoFitDoneRef.current && fitTargets.length > 0 && !shouldWaitForModels) {
+        resetTargetCamera(state.camera, state.controls, fitTargets);
+        autoFitDoneRef.current = true;
+      }
+    };
+
+    if (!showModel) {
+      for (const [robotId, loaded] of state.robotModels) {
+        removeAndDisposeObject(state.modelGroup, loaded.model);
+        state.robotModels.delete(robotId);
+      }
+      applyCameraState();
+      return;
+    }
+
+    const desiredRobotIds = desiredRobotIdsRef.current;
+    for (const [robotId, loaded] of state.robotModels) {
+      if (!desiredRobotIds.has(robotId)) {
+        removeAndDisposeObject(state.modelGroup, loaded.model);
+        state.robotModels.delete(robotId);
+      }
+    }
+
+    for (const robot of robots) {
+      const robotName = getRobotName(robot.latestMessage, robot.label);
+      const asset = getAssetForRobot(robotName, robot.robotId);
+      const loaded = state.robotModels.get(robot.id);
+      if (loaded && loaded.asset.id === asset.id) {
+        updateTargetRobotModel(loaded.model, loaded.asset, robot);
+        continue;
+      }
+
+      if (loaded) {
+        removeAndDisposeObject(state.modelGroup, loaded.model);
+        state.robotModels.delete(robot.id);
+      }
+
+      if (state.pendingRobotLoads.has(robot.id)) {
+        continue;
+      }
+
+      const loadPromise = (async () => {
+        try {
+          const source = await loadUrdfModel(asset);
+          const desiredRobotIds = desiredRobotIdsRef.current;
+          if (
+            state.disposed ||
+            !showModelRef.current ||
+            !desiredRobotIds.has(robot.id) ||
+            state.robotModels.has(robot.id)
+          ) {
+            return;
+          }
+
+          const latestRobot = latestRobotsByIdRef.current.get(robot.id) ?? robot;
+          const model = cloneTargetModel(asset, source, latestRobot);
+          updateTargetRobotModel(model, asset, latestRobot);
+          state.modelGroup.add(model);
+          state.robotModels.set(robot.id, { asset, model });
+          applyCameraState();
+        } catch (error) {
+          console.error(`Failed to load GenRobot model asset ${asset.id}`, error);
+        } finally {
+          state.pendingRobotLoads.delete(robot.id);
+        }
+      })();
+      state.pendingRobotLoads.set(robot.id, loadPromise);
+    }
+
+    applyCameraState();
   }, [
     currentTimeSec,
     followLatest,
     gridScaleMeters,
     resetViewToken,
     robots,
-    sampleCount,
     showAxes,
     showModel,
     visibleSeries,
   ]);
+
+  useEffect(() => {
+    if (renderMode !== "canvas2d") {
+      return;
+    }
+    const canvas = canvasRef.current;
+    if (!canvas) {
+      return;
+    }
+    drawFallbackTrajectory({ canvas, currentTimeSec, gridScaleMeters, series: visibleSeries });
+  }, [currentTimeSec, gridScaleMeters, renderMode, visibleSeries]);
 
   return (
     <div
@@ -920,7 +1191,7 @@ export function TrajectoryScene({
         style={{ display: "block", width: "100%", height: "100%", touchAction: "none" }}
       />
       <div data-testid="teleop-model-assets" hidden>
-        {TARGET_MODEL_ASSET_LABEL}
+        {TARGET_MODEL_ASSET_LABEL} bg.exr
       </div>
       <div data-testid="teleop-trajectory-stats" hidden>
         {activeTrackCount} tracks / {sampleCount} samples
@@ -964,3 +1235,9 @@ export function TrajectoryScene({
     </div>
   );
 }
+
+export const __testInternals = {
+  applyJointValue,
+  attachJointSetters,
+  getRobotInfoJointCommands,
+};

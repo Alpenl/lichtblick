@@ -47,7 +47,7 @@ const NOTE_ICON_TEXT =
 const EMPTY_TOPIC = "";
 const LOWER_LEFT_SPLIT_FLEX = "0 0 calc(50.1861% - 1px)";
 const LOWER_RIGHT_TOP_FLEX = "0 0 calc(50% - 1px)";
-const LOWER_CANVAS_MIN_HEIGHT = 200;
+const LOWER_CANVAS_MIN_HEIGHT = 308;
 const SLIDER_MAX = 10;
 const SLIDER_MIN = 1;
 const SLIDER_TICK_COUNT = 45;
@@ -947,9 +947,38 @@ function getRobotModelKeyFromTopic(topicName: string | undefined, fallback: stri
   return key.length > 0 ? key.replace(/\//g, "_") : fallback;
 }
 
+function getRobotPrefixFromTopic(topicName: string | undefined): string | undefined {
+  const prefix = topicName?.replace(/^\/+/, "").split("/")[0];
+  return prefix && /^robot\d+$/.test(prefix) ? prefix : undefined;
+}
+
 function getNumericPayloadValue(messageEvent: MessageEvent | undefined): number | undefined {
   const payload = isRecord(messageEvent?.message) ? messageEvent.message : undefined;
   return isFiniteNumber(payload?.value) ? payload.value : undefined;
+}
+
+function getMagneticEncoderTopicForRobot({
+  fallbackIndex,
+  magneticEncoderConfigs,
+  robotInfoTopicName,
+}: {
+  fallbackIndex: number;
+  magneticEncoderConfigs: readonly StatusCardConfig[];
+  robotInfoTopicName: string | undefined;
+}): string | undefined {
+  const robotPrefix = getRobotPrefixFromTopic(robotInfoTopicName);
+  if (robotPrefix) {
+    const matchedConfig = magneticEncoderConfigs.find((config) => {
+      const topicName = parseMessagePath(config.topicPath)?.topicName;
+      return getRobotPrefixFromTopic(topicName) === robotPrefix;
+    });
+    const matchedTopic = parseMessagePath(matchedConfig?.topicPath ?? "")?.topicName;
+    if (matchedTopic) {
+      return matchedTopic;
+    }
+  }
+
+  return parseMessagePath(magneticEncoderConfigs[fallbackIndex]?.topicPath ?? "")?.topicName;
 }
 
 function buildRobotModelSeries({
@@ -971,7 +1000,11 @@ function buildRobotModelSeries({
       const latestMessage = getLatestMessage(robotMessages);
       const latestPayload = isRecord(latestMessage?.message) ? latestMessage.message : undefined;
       const robotId = getRobotModelKeyFromTopic(topicName, `robot${index}_sim`);
-      const magneticEncoderTopicName = parseMessagePath(magneticEncoderConfigs[index]?.topicPath ?? "")?.topicName;
+      const magneticEncoderTopicName = getMagneticEncoderTopicForRobot({
+        fallbackIndex: index,
+        magneticEncoderConfigs,
+        robotInfoTopicName: topicName,
+      });
       const magneticEncoderValue = magneticEncoderTopicName
         ? getNumericPayloadValue(getLatestMessage(messagesByTopic[magneticEncoderTopicName]))
         : undefined;
@@ -2564,3 +2597,7 @@ export default Panel(
     defaultConfig,
   }),
 );
+
+export const __testInternals = {
+  buildRobotModelSeries,
+};

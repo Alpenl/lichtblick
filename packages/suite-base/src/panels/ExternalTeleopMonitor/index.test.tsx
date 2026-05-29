@@ -13,7 +13,9 @@ import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentL
 import { MessageEvent } from "@lichtblick/suite-base/players/types";
 import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
 
+import * as ExternalTeleopMonitorModule from "./index";
 import ExternalTeleopMonitorPanel, { defaultConfig } from "./index";
+import * as TrajectorySceneModule from "./TrajectoryScene";
 
 jest.mock("./imageUrls", () => ({
   __esModule: true,
@@ -44,6 +46,35 @@ function makePoseMessage(topic: string, nsec: number, x: number, y: number, z: n
         orientation: { x: 0, y: 0, z: 0, w: 1 },
       },
     },
+  };
+}
+
+function makeRobotInfoMessage(topic: string, robotName: string, x: number): MessageEvent {
+  return {
+    topic,
+    schemaName: "foxglove.RobotInfo",
+    receiveTime: { sec: 12, nsec: 1 },
+    sizeInBytes: 128,
+    message: {
+      robotName,
+      baseLink: {
+        name: "base_link",
+        transform: {
+          position: { x, y: 0, z: 0 },
+          orientation: { x: 0, y: 0, z: 0, w: 1 },
+        },
+      },
+    },
+  };
+}
+
+function makeMagneticEncoderMessage(topic: string, value: number): MessageEvent {
+  return {
+    topic,
+    schemaName: "foxglove.MagneticEncoderMeasurement",
+    receiveTime: { sec: 12, nsec: 1 },
+    sizeInBytes: 64,
+    message: { value },
   };
 }
 
@@ -567,9 +598,115 @@ describe("ExternalTeleopMonitorPanel", () => {
     expect(lowerSurface).not.toBeNull();
     expect(lowerSurface).toHaveStyle({ flexShrink: "0" });
     const referenceSplit = document.querySelector(".arco-split.arco-split-horizontal");
-    expect(lowerSurface).toHaveStyle({ minHeight: "calc(200px + 16px)" });
-    expect(referenceSplit).toHaveStyle({ flex: "0 0 200px" });
-    expect(referenceSplit).toHaveStyle({ height: "200px" });
+    expect(lowerSurface).toHaveStyle({ minHeight: "calc(308px + 16px)" });
+    expect(referenceSplit).toHaveStyle({ flex: "0 0 308px" });
+    expect(referenceSplit).toHaveStyle({ height: "308px" });
     expect(await screen.findByTestId("teleop-trajectory-canvas")).toBeInTheDocument();
+  });
+
+  it("pairs robot_info models with magnetic encoders by robot id instead of card order", () => {
+    const internals = (ExternalTeleopMonitorModule as unknown as {
+      __testInternals?: {
+        buildRobotModelSeries: (args: {
+          magneticEncoderConfigs: unknown[];
+          messagesByTopic: Record<string, readonly MessageEvent[]>;
+          robotInfoConfigs: unknown[];
+        }) => { magneticEncoderValue?: number; robotId: string }[];
+      };
+    }).__testInternals;
+
+    const series = internals?.buildRobotModelSeries({
+      robotInfoConfigs: [
+        {
+          title: "Robot0 Robot Info",
+          topicPath: "/robot0/sim/robot_info",
+          summaryKind: "robotInfo",
+        },
+        {
+          title: "Robot1 Robot Info",
+          topicPath: "/robot1/sim/robot_info",
+          summaryKind: "robotInfo",
+        },
+      ],
+      magneticEncoderConfigs: [
+        {
+          title: "Robot1 Magnetic Encoder",
+          topicPath: "/robot1/sensor/magnetic_encoder",
+          summaryKind: "magneticEncoder",
+        },
+        {
+          title: "Robot0 Magnetic Encoder",
+          topicPath: "/robot0/sensor/magnetic_encoder",
+          summaryKind: "magneticEncoder",
+        },
+      ],
+      messagesByTopic: {
+        "/robot0/sim/robot_info": [makeRobotInfoMessage("/robot0/sim/robot_info", "das_gripper", 0)],
+        "/robot1/sim/robot_info": [makeRobotInfoMessage("/robot1/sim/robot_info", "das_gripper", 1)],
+        "/robot0/sensor/magnetic_encoder": [
+          makeMagneticEncoderMessage("/robot0/sensor/magnetic_encoder", 0.11),
+        ],
+        "/robot1/sensor/magnetic_encoder": [
+          makeMagneticEncoderMessage("/robot1/sensor/magnetic_encoder", 0.22),
+        ],
+      },
+    });
+
+    expect(series).toEqual([
+      expect.objectContaining({ robotId: "robot0_sim", magneticEncoderValue: 0.11 }),
+      expect.objectContaining({ robotId: "robot1_sim", magneticEncoderValue: 0.22 }),
+    ]);
+  });
+
+  it("applies target URDF joint values to the joint object when links share the same name", async () => {
+    const THREE = await import("three");
+    const internals = (TrajectorySceneModule as unknown as {
+      __testInternals?: {
+        applyJointValue: (root: THREE.Object3D, name: string, value: number) => boolean;
+        attachJointSetters: (root: THREE.Object3D) => void;
+      };
+    }).__testInternals;
+    const root = new THREE.Group();
+    const linkWithSameName = new THREE.Group();
+    linkWithSameName.name = "Left1_Left";
+    const jointWithSameName = new THREE.Group();
+    jointWithSameName.name = "Left1_Left";
+    jointWithSameName.userData.urdfJoint = {
+      axis: [1, 0, 0],
+      originQuaternion: [0, 0, 0, 1],
+    };
+    root.add(linkWithSameName);
+    root.add(jointWithSameName);
+
+    internals?.attachJointSetters(root);
+    const applied = internals?.applyJointValue(root, "Left1_Left", 0.42);
+
+    expect(applied).toBe(true);
+    expect(jointWithSameName.quaternion.x).not.toBe(0);
+    expect(linkWithSameName.quaternion.x).toBe(0);
+  });
+
+  it("normalizes robot_info.joints for the same fallback path used by the target monitor", () => {
+    const internals = (TrajectorySceneModule as unknown as {
+      __testInternals?: {
+        getRobotInfoJointCommands: (
+          message: Record<string, unknown> | undefined,
+        ) => { name: string; value: number }[];
+      };
+    }).__testInternals;
+
+    expect(
+      internals?.getRobotInfoJointCommands({
+        joints: [
+          { name: "joint_a", value: 1.25 },
+          { name: "joint_b" },
+          { name: "", value: 9 },
+          { value: 4 },
+        ],
+      }),
+    ).toEqual([
+      { name: "joint_a", value: 1.25 },
+      { name: "joint_b", value: 0 },
+    ]);
   });
 });
