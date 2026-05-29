@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- This URDF was automatically created by SolidWorks to URDF Exporter! Originally created by Stephen Brawner (brawner@gmail.com) 
+     Commit Version: 1.6.0-4-g7f85cfe  Build Version: 1.6.7995.38578
+     For more information, please see http://wiki.ros.org/sw_urdf_exporter -->
+<robot
+  name="Finger-260119-URDF">
+  <link
+    name="base_link">
+    <inertial>
+      <origin
+        xyz="-0.0020591 -0.00041001 -0.034558"
+        rpy="0 0 0" />
+      <mass
+        value="0.059366" />
+      <inertia
+        ixx="3.076E-05"
+        ixy="-6.4799E-07"
+        ixz="-1.8009E-06"
+        iyy="3.4474E-05"
+        iyz="-1.9778E-07"
+        izz="5.5869E-05" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="../mesh_glb/base_link(3).glb" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.75294 0.75294 0.75294 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="../mesh_glb/base_link(3).glb" />
+      </geometry>
+    </collision>
+  </link>
+  <link
+    name="Left_Link">
+    <inertial>
+      <origin
+        xyz="0.047797 -0.00094802 -0.011314"
+        rpy="0 0 0" />
+      <mass
+        value="0.033351" />
+      <inertia
+        ixx="3.0063E-06"
+        ixy="-1.9197E-06"
+        ixz="-3.0184E-07"
+        iyy="2.773E-05"
+        iyz="2.4993E-08"
+        izz="2.7062E-05" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="../mesh_glb/Left_Link.glb" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.75294 0.75294 0.75294 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="../mesh_glb/Left_Link.glb" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="Left_Joint"
+    type="revolute">
+    <origin
+      xyz="0.020927 0.03 -0.033404"
+      rpy="0 -0.034907 0" />
+    <parent
+      link="base_link" />
+    <child
+      link="Left_Link" />
+    <axis
+      xyz="0 0 1" />
+    <limit
+      lower="-3.14"
+      upper="3.14"
+      effort="0"
+      velocity="0" />
+  </joint>
+  <link
+    name="Right_Link">
+    <inertial>
+      <origin
+        xyz="0.04787 0.0010385 -0.011646"
+        rpy="0 0 0" />
+      <mass
+        value="0.033253" />
+      <inertia
+        ixx="3.0254E-06"
+        ixy="1.9685E-06"
+        ixz="-3.3419E-07"
+        iyy="2.7812E-05"
+        iyz="-4.4698E-08"
+        izz="2.716E-05" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="../mesh_glb/Right_Link.glb" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.75294 0.75294 0.75294 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="../mesh_glb/Right_Link.glb" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="Right_Joint"
+    type="revolute">
+    <origin
+      xyz="0.020927 -0.03 -0.033404"
+      rpy="0 -0.034907 0" />
+    <parent
+      link="base_link" />
+    <child
+      link="Right_Link" />
+    <axis
+      xyz="0 0 1" />
+    <limit
+      lower="-3.14"
+      upper="3.14"
+      effort="0"
+      velocity="0" />
+    <mimic
+      joint="Left_Joint"
+      multiplier="-1"
+      offset="0" />
+  </joint>
+</robot>

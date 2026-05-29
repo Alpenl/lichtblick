@@ -2,13 +2,17 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { alpha, Button, Divider, Typography } from "@mui/material";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { makeStyles } from "tss-react/mui";
 
 import { parseMessagePath } from "@lichtblick/message-path";
 import { Time } from "@lichtblick/rostime";
 import { Immutable } from "@lichtblick/suite";
-import { useDataSourceInfo, useMessagesByTopic } from "@lichtblick/suite-base/PanelAPI";
+import {
+  useBlocksSubscriptions,
+  useDataSourceInfo,
+  useMessagesByTopic,
+} from "@lichtblick/suite-base/PanelAPI";
 import EmptyState from "@lichtblick/suite-base/components/EmptyState";
 import {
   MessagePipelineContext,
@@ -19,14 +23,14 @@ import { usePanelContext } from "@lichtblick/suite-base/components/PanelContext"
 import PanelToolbar from "@lichtblick/suite-base/components/PanelToolbar";
 import Stack from "@lichtblick/suite-base/components/Stack";
 import { getTopicHealthIssue } from "@lichtblick/suite-base/panels/RawMessagesCommon/topicHealth";
-import ThreeDeeRender from "@lichtblick/suite-base/panels/ThreeDeeRender";
-import { DEFAULT_CAMERA_STATE } from "@lichtblick/suite-base/panels/ThreeDeeRender/camera";
-import { TopicStats } from "@lichtblick/suite-base/players/types";
+import { MessageEvent, SubscribePayload, TopicStats } from "@lichtblick/suite-base/players/types";
 import { SaveConfig } from "@lichtblick/suite-base/types/panels";
 
 import { createImageObjectUrl, revokeImageObjectUrl } from "./imageUrls";
+import { RobotModelSeries, TrajectoryScene, TrajectorySeries } from "./TrajectoryScene";
 
 const EMPTY_TOPIC_STATS = new Map<string, TopicStats>();
+const TRAJECTORY_HISTORY_SIZE = 2500;
 
 const REFERENCE_MONITOR_ASSETS = [
   "https://monitor.genrobot.com/assets/index-9f574e69.css",
@@ -43,7 +47,7 @@ const NOTE_ICON_TEXT =
 const EMPTY_TOPIC = "";
 const LOWER_LEFT_SPLIT_FLEX = "0 0 calc(50.1861% - 1px)";
 const LOWER_RIGHT_TOP_FLEX = "0 0 calc(50% - 1px)";
-const LOWER_CANVAS_MIN_HEIGHT = 300;
+const LOWER_CANVAS_MIN_HEIGHT = 200;
 const SLIDER_MAX = 10;
 const SLIDER_MIN = 1;
 const SLIDER_TICK_COUNT = 45;
@@ -247,7 +251,7 @@ const useStyles = makeStyles()((theme) => ({
   referenceSplit: {
     position: "relative",
     display: "flex",
-    flex: 1,
+    flex: `0 0 ${LOWER_CANVAS_MIN_HEIGHT}px`,
     width: "100%",
     height: LOWER_CANVAS_MIN_HEIGHT,
     minHeight: LOWER_CANVAS_MIN_HEIGHT,
@@ -277,18 +281,30 @@ const useStyles = makeStyles()((theme) => ({
     minWidth: 0,
     minHeight: 0,
     overflow: "hidden",
-    borderRadius: theme.shape.borderRadius,
+    position: "relative",
+    borderRadius: 0,
     boxShadow: "0 8px 22px rgba(0,0,0,0.45)",
-    backgroundColor: "#151517",
   },
   toolbarContainer: {
+    position: "sticky",
+    top: 0,
+    zIndex: 10,
     display: "flex",
     alignItems: "center",
-    height: 34,
-    minHeight: 34,
-    backgroundColor: "#17181a",
-    paddingInline: theme.spacing(1),
-    borderBottom: `1px solid ${alpha(theme.palette.common.white, 0.08)}`,
+    justifyContent: "space-between",
+    boxSizing: "border-box",
+    width: "100%",
+    height: 35,
+    minHeight: 35,
+    backgroundColor: "rgba(0,0,0,0.7)",
+    opacity: 0,
+    transition: "opacity 0.3s",
+    padding: "0 8px 0 27px",
+    borderBottom: "1px solid rgba(0,0,0,0.25)",
+    boxShadow: "0 2px 8px rgba(0,0,0,0.2)",
+    "&:hover": {
+      opacity: 1,
+    },
   },
   referenceToolbar: {
     display: "flex",
@@ -379,9 +395,11 @@ const useStyles = makeStyles()((theme) => ({
   },
   pane3d: {
     position: "absolute",
-    inset: 0,
+    inset: "-35px 0 0",
+    width: "100%",
     overflow: "hidden",
     backgroundColor: "#1a1a1a",
+    zIndex: 1,
   },
   controlPanel: {
     position: "absolute",
@@ -391,7 +409,7 @@ const useStyles = makeStyles()((theme) => ({
     alignItems: "center",
     padding: 8,
     borderRadius: 4,
-    zIndex: 10,
+    zIndex: 11,
   },
   dashboardBoard: {
     display: "inline-flex",
@@ -422,43 +440,25 @@ const useStyles = makeStyles()((theme) => ({
     position: "absolute",
     top: 0,
     left: 0,
-    width: 80,
-    height: 48,
     cursor: "pointer",
     opacity: 0.9,
     zIndex: 10000,
-    border: `1px solid ${alpha(theme.palette.common.white, 0.12)}`,
-    background:
-      "linear-gradient(180deg, rgba(20,24,32,0.92), rgba(10,13,18,0.98))",
-  },
-  miniMapPlaceholder: {
-    width: "100%",
-    height: "100%",
-    display: "grid",
-    placeItems: "center",
-    color: alpha(theme.palette.common.white, 0.6),
-    fontSize: 10,
-    fontFamily: '"IBM Plex Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace',
-    letterSpacing: "0.06em",
-    textTransform: "uppercase",
   },
   sliderPanel: {
     position: "absolute",
-    top: -49.8281,
+    bottom: 0,
     left: 0,
     display: "flex",
     flexDirection: "column",
     width: 22,
     padding: 8,
     borderRadius: 4,
+    backgroundColor: "rgba(235, 240, 242, 0)",
     zIndex: 10,
   },
   gridSliderWrapper: {
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    gap: theme.spacing(0.75),
-    color: "#dbe2ea",
+    cursor: "pointer",
+    userSelect: "none",
   },
   gridUnitLabel: {
     cursor: "pointer",
@@ -547,10 +547,8 @@ const useStyles = makeStyles()((theme) => ({
     width: "100%",
     height: "100%",
     overflow: "hidden",
-    backgroundImage: [
-      "radial-gradient(circle at 50% 20%, rgba(58,123,213,0.22), rgba(15,18,24,0) 38%)",
-      "linear-gradient(180deg, rgba(17,20,26,0.6), rgba(10,12,17,0.92))",
-    ].join(", "),
+    backgroundColor: "transparent",
+    borderRadius: 0,
   },
  threeDPanelHost: {
     position: "absolute",
@@ -574,21 +572,45 @@ const useStyles = makeStyles()((theme) => ({
     height: 32,
     borderRadius: 4,
     border: "none",
+    padding: 8,
     cursor: "pointer",
     color: alpha(theme.palette.common.white, 0.88),
-    backgroundColor: "transparent",
-    transition: "background-color 120ms ease, color 120ms ease, transform 120ms ease",
+    backgroundColor: "#333 !important",
+    transition: "background-color 120ms ease, color 120ms ease",
     "&:hover": {
-      backgroundColor: alpha(theme.palette.common.white, 0.08),
-      transform: "translateY(-1px)",
+      backgroundColor: "#555 !important",
+    },
+    "& i": {
+      color: "#fff",
+      fontSize: 16,
+    },
+    "& svg": {
+      color: "#fff",
+      width: 16,
+      height: 16,
+      display: "block",
     },
   },
   toolButtonSecondary: {
-    backgroundColor: alpha(theme.palette.common.white, 0.08),
+    backgroundColor: "#333 !important",
+    color: "rgb(78, 89, 105)",
+    "& i": {
+      color: "rgb(78, 89, 105)",
+    },
+    "& svg": {
+      color: "rgb(78, 89, 105)",
+    },
   },
   toolButtonActive: {
-    backgroundColor: alpha(theme.palette.info.light, 0.22),
-    color: theme.palette.info.light,
+    color: "rgb(77, 158, 246)",
+    "& i": {
+      color: "rgb(77, 158, 246)",
+      transform: "scale(1.5)",
+    },
+    "& svg": {
+      color: "rgb(77, 158, 246)",
+      transform: "scale(1.5)",
+    },
   },
   splitTriggerVertical: {
     width: 10,
@@ -769,33 +791,12 @@ type SceneToolbarState = {
   showAxes: boolean;
 };
 
-type EmbeddedThreeDConfig = {
-  cameraState: typeof DEFAULT_CAMERA_STATE;
-  followMode: "follow-pose" | "follow-position" | "follow-none";
-  followTf?: string;
-  scene: {
-    transforms?: {
-      showLabel?: boolean;
-    };
-    topicsVisible?: boolean;
-  };
-  transforms: Record<string, unknown>;
-  topics: Record<string, { visible?: boolean; color?: string } | undefined>;
-  layers: Record<string, unknown>;
-  publish: {
-    type: "pose" | "point" | "pose_estimate" | "none";
-    poseTopic: string;
-    pointTopic: string;
-    poseEstimateTopic: string;
-    poseEstimateXDeviation: number;
-    poseEstimateYDeviation: number;
-    poseEstimateThetaDeviation: number;
-  };
-  imageMode: Record<string, unknown>;
-};
-
 function selectTopicStats(ctx: MessagePipelineContext) {
   return ctx.playerState.activeData?.topicStats ?? EMPTY_TOPIC_STATS;
+}
+
+function selectCurrentTime(ctx: MessagePipelineContext) {
+  return ctx.playerState.activeData?.currentTime;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -860,6 +861,187 @@ function getBinaryData(value: unknown): Uint8Array | undefined {
     return Uint8Array.from(value);
   }
   return undefined;
+}
+
+function getLatestMessage(messages: readonly MessageEvent[] | undefined): MessageEvent | undefined {
+  return messages?.at(-1);
+}
+
+function getPosePositionFromPayload(payload: unknown): Vector3 | undefined {
+  if (!isRecord(payload)) {
+    return undefined;
+  }
+  const pose = isRecord(payload.pose) ? payload.pose : undefined;
+  return getVector3(pose?.position);
+}
+
+function getPosePositionFromMessageEvent(messageEvent: MessageEvent | undefined): Vector3 | undefined {
+  return getPosePositionFromPayload(messageEvent?.message);
+}
+
+function timeToSec(time: Time | undefined): number | undefined {
+  return time != undefined ? time.sec + time.nsec / 1e9 : undefined;
+}
+
+function withMessageTimestamp(point: Vector3, messageEvent: MessageEvent | undefined): Vector3 & { timestampSec?: number } {
+  const timestampSec = timeToSec(messageEvent?.receiveTime);
+  return timestampSec != undefined ? { ...point, timestampSec } : point;
+}
+
+function buildTrajectorySeries(
+  configs: readonly PoseCardConfig[],
+  messagesByTopic: Record<string, readonly MessageEvent[]>,
+): TrajectorySeries[] {
+  const colors = ["#ff4f64", "#32d17f", "#5aa9ff", "#ffd166"];
+  const fallbackColor = colors[0]!;
+  return configs.map((config, index) => {
+    const topicName = parseMessagePath(config.topicPath)?.topicName;
+    const points =
+      topicName != undefined
+        ? (messagesByTopic[topicName] ?? [])
+            .map((messageEvent) => {
+              const point = getPosePositionFromMessageEvent(messageEvent);
+              return point ? withMessageTimestamp(point, messageEvent) : undefined;
+            })
+            .filter((point): point is Vector3 & { timestampSec?: number } => point != undefined)
+        : [];
+
+    return {
+      id: topicName ?? config.topicPath,
+      label: config.title,
+      color: colors[index % colors.length] ?? fallbackColor,
+      points,
+    };
+  });
+}
+
+function getRobotInfoName(payload: Record<string, unknown> | undefined, fallback: string): string {
+  const candidate = payload?.name ?? payload?.robotName ?? payload?.robot_name;
+  return typeof candidate === "string" && candidate.length > 0 ? candidate : fallback;
+}
+
+function getRobotInfoBaseLink(payload: unknown): Record<string, unknown> | undefined {
+  if (!isRecord(payload)) {
+    return undefined;
+  }
+  const baseLink = payload.baseLink ?? payload.base_link;
+  return isRecord(baseLink) ? baseLink : undefined;
+}
+
+function getRobotInfoPositionFromPayload(payload: unknown): Vector3 | undefined {
+  const baseLink = getRobotInfoBaseLink(payload);
+  const transform = isRecord(baseLink?.transform) ? baseLink.transform : undefined;
+  return getVector3(transform?.position);
+}
+
+function getRobotInfoPositionFromMessageEvent(messageEvent: MessageEvent | undefined): (Vector3 & { timestampSec?: number }) | undefined {
+  const point = getRobotInfoPositionFromPayload(messageEvent?.message);
+  return point ? withMessageTimestamp(point, messageEvent) : undefined;
+}
+
+function getRobotModelKeyFromTopic(topicName: string | undefined, fallback: string): string {
+  if (!topicName) {
+    return fallback;
+  }
+  const key = topicName.replace(/^\/+/, "").replace(/\/robot_info(\/.*)?$/, "");
+  return key.length > 0 ? key.replace(/\//g, "_") : fallback;
+}
+
+function getNumericPayloadValue(messageEvent: MessageEvent | undefined): number | undefined {
+  const payload = isRecord(messageEvent?.message) ? messageEvent.message : undefined;
+  return isFiniteNumber(payload?.value) ? payload.value : undefined;
+}
+
+function buildRobotModelSeries({
+  magneticEncoderConfigs,
+  messagesByTopic,
+  robotInfoConfigs,
+}: {
+  magneticEncoderConfigs: readonly StatusCardConfig[];
+  messagesByTopic: Record<string, readonly MessageEvent[]>;
+  robotInfoConfigs: readonly StatusCardConfig[];
+}): RobotModelSeries[] {
+  const colors = ["#00ff00", "#ff0000", "#ffff00", "#ff8c00", "#0000ff", "#ff00ff"];
+  const fallbackColor = colors[0]!;
+
+  return robotInfoConfigs
+    .map((config, index) => {
+      const topicName = parseMessagePath(config.topicPath)?.topicName;
+      const robotMessages = topicName ? (messagesByTopic[topicName] ?? []) : [];
+      const latestMessage = getLatestMessage(robotMessages);
+      const latestPayload = isRecord(latestMessage?.message) ? latestMessage.message : undefined;
+      const robotId = getRobotModelKeyFromTopic(topicName, `robot${index}_sim`);
+      const magneticEncoderTopicName = parseMessagePath(magneticEncoderConfigs[index]?.topicPath ?? "")?.topicName;
+      const magneticEncoderValue = magneticEncoderTopicName
+        ? getNumericPayloadValue(getLatestMessage(messagesByTopic[magneticEncoderTopicName]))
+        : undefined;
+      const points = robotMessages
+        .map(getRobotInfoPositionFromMessageEvent)
+        .filter((point): point is Vector3 & { timestampSec?: number } => point != undefined);
+
+      if (points.length === 0 && latestPayload == undefined) {
+        return undefined;
+      }
+
+      const model: RobotModelSeries = {
+        color: colors[index % colors.length] ?? fallbackColor,
+        id: robotId,
+        label: getRobotInfoName(latestPayload, "das_gripper"),
+        points,
+        robotId,
+        topic: topicName ?? config.topicPath,
+      };
+      if (latestPayload != undefined) {
+        model.latestMessage = latestPayload;
+      }
+      if (magneticEncoderValue != undefined) {
+        model.magneticEncoderValue = magneticEncoderValue;
+      }
+      return model;
+    })
+    .filter((item): item is RobotModelSeries => item != undefined);
+}
+
+function buildMessagesByTopicFromBlocks(
+  topicNames: readonly string[],
+  blocks: ReturnType<typeof useBlocksSubscriptions>,
+): Record<string, readonly MessageEvent[]> {
+  const messagesByTopic: Record<string, MessageEvent[]> = {};
+  for (const topicName of topicNames) {
+    messagesByTopic[topicName] = [];
+  }
+
+  for (const block of blocks) {
+    if (!block) {
+      continue;
+    }
+    for (const topicName of topicNames) {
+      const blockMessages = block[topicName];
+      if (blockMessages && blockMessages.length > 0) {
+        messagesByTopic[topicName]!.push(...blockMessages);
+      }
+    }
+  }
+
+  return messagesByTopic;
+}
+
+function mergePreloadedAndPlaybackMessagesByTopic({
+  topicNames,
+  preloadedMessagesByTopic,
+  playbackMessagesByTopic,
+}: {
+  topicNames: readonly string[];
+  preloadedMessagesByTopic: Record<string, readonly MessageEvent[]>;
+  playbackMessagesByTopic: Record<string, readonly MessageEvent[]>;
+}): Record<string, readonly MessageEvent[]> {
+  const messagesByTopic: Record<string, readonly MessageEvent[]> = {};
+  for (const topicName of topicNames) {
+    const preloadedMessages = preloadedMessagesByTopic[topicName] ?? [];
+    messagesByTopic[topicName] =
+      preloadedMessages.length > 0 ? preloadedMessages : (playbackMessagesByTopic[topicName] ?? []);
+  }
+  return messagesByTopic;
 }
 
 function getImageMimeType(format: unknown): string | undefined {
@@ -1196,6 +1378,62 @@ function renderDropdownIcon(className: string): React.JSX.Element {
   );
 }
 
+type TargetToolIconName =
+  | "arrows-alt"
+  | "bars"
+  | "crosshairs"
+  | "cube"
+  | "hand"
+  | "rotate"
+  | "ruler";
+
+function TargetToolIcon({ name }: { name: TargetToolIconName }): React.JSX.Element {
+  switch (name) {
+    case "cube":
+      return (
+        <svg data-testid="teleop-icon-cube" viewBox="0 0 24 24" aria-hidden="true" role="img">
+          <path fill="currentColor" d="M12 2 3.5 6.5v11L12 22l8.5-4.5v-11L12 2Zm0 2.2 5.7 3L12 10.2l-5.7-3L12 4.2Zm-6.5 4.6 5.5 2.9v7.4l-5.5-2.9V8.8Zm7.5 10.3v-7.4l5.5-2.9v7.4L13 19.1Z" />
+        </svg>
+      );
+    case "bars":
+      return (
+        <svg data-testid="teleop-icon-bars" viewBox="0 0 24 24" aria-hidden="true" role="img">
+          <path fill="currentColor" d="M4 6.2h16v2H4v-2Zm0 4.8h16v2H4v-2Zm0 4.8h16v2H4v-2Z" />
+        </svg>
+      );
+    case "hand":
+      return (
+        <svg data-testid="teleop-icon-hand" viewBox="0 0 24 24" aria-hidden="true" role="img">
+          <path fill="currentColor" d="M8.2 11.6V4.8a1.2 1.2 0 0 1 2.4 0v5.7h.7V3.9a1.2 1.2 0 0 1 2.4 0v6.6h.7V5.2a1.2 1.2 0 0 1 2.4 0v6h.7V8.6a1.2 1.2 0 0 1 2.4 0v5.5c0 4.3-2.8 7-6.8 7h-1.4c-2.5 0-4.2-.9-5.5-2.8L3.8 14.7a1.3 1.3 0 0 1 .3-1.8 1.4 1.4 0 0 1 1.9.2l2.2 2.3v-3.8Z" />
+        </svg>
+      );
+    case "ruler":
+      return (
+        <svg data-testid="teleop-icon-ruler" viewBox="0 0 24 24" aria-hidden="true" role="img">
+          <path fill="currentColor" d="M3.3 15.7 15.7 3.3l5 5L8.3 20.7l-5-5Zm3.4.3 1.3 1.3 1.2-1.2-1.3-1.3 1.5-1.5 2.1 2.1 1.2-1.2-2.1-2.1 1.5-1.5 1.3 1.3 1.2-1.2-1.3-1.3 1.5-1.5 2.1 2.1 1.2-1.2-2.1-2.1-.4-.4-10 10Z" />
+        </svg>
+      );
+    case "rotate":
+      return (
+        <svg data-testid="teleop-icon-rotate" viewBox="0 0 24 24" aria-hidden="true" role="img">
+          <path fill="currentColor" d="M17.7 6.3A8 8 0 1 0 20 12h-2a6 6 0 1 1-1.8-4.2L13 11h8V3l-3.3 3.3Z" />
+        </svg>
+      );
+    case "crosshairs":
+      return (
+        <svg data-testid="teleop-icon-crosshairs" viewBox="0 0 24 24" aria-hidden="true" role="img">
+          <path fill="currentColor" d="M13 2.1v2.1A8 8 0 0 1 19.8 11h2.1v2h-2.1A8 8 0 0 1 13 19.8v2.1h-2v-2.1A8 8 0 0 1 4.2 13H2.1v-2h2.1A8 8 0 0 1 11 4.2V2.1h2ZM12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12Zm0 3.2a2.8 2.8 0 1 1 0 5.6 2.8 2.8 0 0 1 0-5.6Z" />
+        </svg>
+      );
+    case "arrows-alt":
+      return (
+        <svg data-testid="teleop-icon-arrows-alt" viewBox="0 0 24 24" aria-hidden="true" role="img">
+          <path fill="currentColor" d="M11 3h2v6h3l-4 4-4-4h3V3Zm2 18h-2v-6H8l4-4 4 4h-3v6ZM3 11h6V8l4 4-4 4v-3H3v-2Zm18 2h-6v3l-4-4 4-4v3h6v2Z" />
+        </svg>
+      );
+  }
+}
+
 function SplitTrigger({
   direction,
   className,
@@ -1228,10 +1466,238 @@ function SplitTrigger({
   );
 }
 
-const EmbeddedThreeDeeRender = ThreeDeeRender as unknown as React.ComponentType<{
-  config: EmbeddedThreeDConfig;
-  saveConfig: () => void;
-}>;
+type StatsPanelState = {
+  max: number;
+  min: number;
+};
+
+function getCanvasContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D | undefined {
+  try {
+    return canvas.getContext("2d") ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function initializeStatsCanvas(
+  canvas: HTMLCanvasElement,
+  label: string,
+  foreground: string,
+  background: string,
+): CanvasRenderingContext2D | undefined {
+  const pixelRatio = Math.round(window.devicePixelRatio || 1);
+  const width = 80 * pixelRatio;
+  const height = 48 * pixelRatio;
+  canvas.width = width;
+  canvas.height = height;
+  canvas.style.width = "80px";
+  canvas.style.height = "48px";
+
+  const context = getCanvasContext(canvas);
+  if (!context) {
+    return undefined;
+  }
+
+  const topPadding = 2 * pixelRatio;
+  const leftPadding = 3 * pixelRatio;
+  const graphTop = 15 * pixelRatio;
+  const graphLeft = 3 * pixelRatio;
+  const graphWidth = 74 * pixelRatio;
+  const graphHeight = 30 * pixelRatio;
+  context.font = `bold ${9 * pixelRatio}px Helvetica,Arial,sans-serif`;
+  context.textBaseline = "top";
+  context.fillStyle = background;
+  context.fillRect(0, 0, width, height);
+  context.fillStyle = foreground;
+  context.fillText(label, leftPadding, topPadding);
+  context.fillRect(graphLeft, graphTop, graphWidth, graphHeight);
+  context.fillStyle = background;
+  context.globalAlpha = 0.9;
+  context.fillRect(graphLeft, graphTop, graphWidth, graphHeight);
+  context.globalAlpha = 1;
+  return context;
+}
+
+function updateStatsCanvas({
+  canvas,
+  context,
+  foreground,
+  background,
+  label,
+  state,
+  value,
+  maxValue,
+}: {
+  background: string;
+  canvas: HTMLCanvasElement;
+  context: CanvasRenderingContext2D;
+  foreground: string;
+  label: string;
+  maxValue: number;
+  state: StatsPanelState;
+  value: number;
+}): void {
+  const pixelRatio = canvas.width / 80 || 1;
+  const roundedValue = Math.round(value);
+  state.min = Math.min(state.min, roundedValue);
+  state.max = Math.max(state.max, roundedValue);
+
+  const topHeight = 15 * pixelRatio;
+  const leftPadding = 3 * pixelRatio;
+  const topPadding = 2 * pixelRatio;
+  const graphTop = 15 * pixelRatio;
+  const graphLeft = 3 * pixelRatio;
+  const graphWidth = 74 * pixelRatio;
+  const graphHeight = 30 * pixelRatio;
+  const shift = pixelRatio;
+
+  context.fillStyle = background;
+  context.globalAlpha = 1;
+  context.fillRect(0, 0, canvas.width, topHeight);
+  context.fillStyle = foreground;
+  context.fillText(
+    `${roundedValue} ${label} (${Math.round(state.min)}-${Math.round(state.max)})`,
+    leftPadding,
+    topPadding,
+  );
+  context.drawImage(
+    canvas,
+    graphLeft + shift,
+    graphTop,
+    graphWidth - shift,
+    graphHeight,
+    graphLeft,
+    graphTop,
+    graphWidth - shift,
+    graphHeight,
+  );
+  context.fillRect(graphLeft + graphWidth - shift, graphTop, shift, graphHeight);
+  context.fillStyle = background;
+  context.globalAlpha = 0.9;
+  context.fillRect(
+    graphLeft + graphWidth - shift,
+    graphTop,
+    shift,
+    Math.round((1 - Math.min(value / maxValue, 1)) * graphHeight),
+  );
+  context.globalAlpha = 1;
+}
+
+function TargetStatsPanel({ className }: { className: string }): React.JSX.Element {
+  const [activePanel, setActivePanel] = useState(0);
+  const fpsCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const msCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const mbCanvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const fpsCanvas = fpsCanvasRef.current;
+    const msCanvas = msCanvasRef.current;
+    const mbCanvas = mbCanvasRef.current;
+    if (!fpsCanvas || !msCanvas || !mbCanvas || typeof window === "undefined") {
+      return;
+    }
+
+    const fpsContext = initializeStatsCanvas(fpsCanvas, "FPS", "#0ff", "#002");
+    const msContext = initializeStatsCanvas(msCanvas, "MS", "#0f0", "#020");
+    const mbContext = initializeStatsCanvas(mbCanvas, "MB", "#f08", "#201");
+    if (!fpsContext || !msContext) {
+      return;
+    }
+
+    const fpsState: StatsPanelState = { min: Infinity, max: 0 };
+    const msState: StatsPanelState = { min: Infinity, max: 0 };
+    const mbState: StatsPanelState = { min: Infinity, max: 0 };
+    let frameCount = 0;
+    let frameStart = performance.now();
+    let secondStart = frameStart;
+    let frameId = 0;
+
+    const render = () => {
+      frameId = window.requestAnimationFrame(render);
+      const now = performance.now();
+      updateStatsCanvas({
+        background: "#020",
+        canvas: msCanvas,
+        context: msContext,
+        foreground: "#0f0",
+        label: "MS",
+        maxValue: 200,
+        state: msState,
+        value: now - frameStart,
+      });
+      frameStart = now;
+      frameCount++;
+
+      if (now >= secondStart + 1000) {
+        updateStatsCanvas({
+          background: "#002",
+          canvas: fpsCanvas,
+          context: fpsContext,
+          foreground: "#0ff",
+          label: "FPS",
+          maxValue: 100,
+          state: fpsState,
+          value: (frameCount * 1000) / (now - secondStart),
+        });
+        secondStart = now;
+        frameCount = 0;
+
+        const memory = (performance as Performance & {
+          memory?: { jsHeapSizeLimit: number; usedJSHeapSize: number };
+        }).memory;
+        if (mbContext && memory) {
+          updateStatsCanvas({
+            background: "#201",
+            canvas: mbCanvas,
+            context: mbContext,
+            foreground: "#f08",
+            label: "MB",
+            maxValue: memory.jsHeapSizeLimit / 1048576,
+            state: mbState,
+            value: memory.usedJSHeapSize / 1048576,
+          });
+        }
+      }
+    };
+    render();
+
+    return () => {
+      window.cancelAnimationFrame(frameId);
+    };
+  }, []);
+
+  return (
+    <div
+      className={className}
+      onClick={(event) => {
+        event.preventDefault();
+        setActivePanel((current) => (current + 1) % 3);
+      }}
+    >
+      <canvas
+        ref={fpsCanvasRef}
+        title="FPS"
+        width={160}
+        height={96}
+        style={{ width: 80, height: 48, display: activePanel === 0 ? "block" : "none" }}
+      />
+      <canvas
+        ref={msCanvasRef}
+        title="MS"
+        width={160}
+        height={96}
+        style={{ width: 80, height: 48, display: activePanel === 1 ? "block" : "none" }}
+      />
+      <canvas
+        ref={mbCanvasRef}
+        title="MB"
+        width={160}
+        height={96}
+        style={{ width: 80, height: 48, display: activePanel === 2 ? "block" : "none" }}
+      />
+    </div>
+  );
+}
 
 function ExternalTeleopMonitorPanel({
   config,
@@ -1241,14 +1707,16 @@ function ExternalTeleopMonitorPanel({
   const { openSiblingPanel } = usePanelContext();
   const { topics, datatypes } = useDataSourceInfo();
   const topicStats = useMessagePipeline(selectTopicStats);
+  const currentTime = useMessagePipeline(selectCurrentTime);
   const [gridScaleMeters, setGridScaleMeters] = useState<number>(10);
+  const [resetViewToken, setResetViewToken] = useState<number>(0);
   const [toolbarState, setToolbarState] = useState<SceneToolbarState>({
     showModel: true,
     showList: false,
     showHandTopics: true,
     measureMode: false,
     followDevice: false,
-    showAxes: true,
+    showAxes: false,
   });
 
   useReferenceMonitorAssets();
@@ -1275,9 +1743,59 @@ function ExternalTeleopMonitorPanel({
         .filter((topicName, index, values) => values.indexOf(topicName) === index),
     [allTopicConfigs],
   );
+  const poseTopicNames = useMemo(
+    () =>
+      [config.objectPose, config.endEffectorPose]
+        .flatMap((item) => {
+          const topicName = parseMessagePath(item.topicPath)?.topicName;
+          return topicName ? [topicName] : [];
+        })
+        .filter((topicName, index, values) => values.indexOf(topicName) === index),
+    [config.endEffectorPose, config.objectPose],
+  );
+  const statusCardConfigs = useMemo(
+    () => [...config.robot0Status.cards, ...config.robot1Status.cards],
+    [config.robot0Status.cards, config.robot1Status.cards],
+  );
+  const robotInfoConfigs = useMemo(
+    () => statusCardConfigs.filter((card) => card.summaryKind === "robotInfo"),
+    [statusCardConfigs],
+  );
+  const magneticEncoderConfigs = useMemo(
+    () => statusCardConfigs.filter((card) => card.summaryKind === "magneticEncoder"),
+    [statusCardConfigs],
+  );
+  const robotInfoTopicNames = useMemo(
+    () =>
+      robotInfoConfigs
+        .flatMap((item) => {
+          const topicName = parseMessagePath(item.topicPath)?.topicName;
+          return topicName ? [topicName] : [];
+        })
+        .filter((topicName, index, values) => values.indexOf(topicName) === index),
+    [robotInfoConfigs],
+  );
+  const trajectorySubscriptions = useMemo<SubscribePayload[]>(
+    () => poseTopicNames.map((topic) => ({ topic, preloadType: "full" })),
+    [poseTopicNames],
+  );
+  const robotInfoSubscriptions = useMemo<SubscribePayload[]>(
+    () => robotInfoTopicNames.map((topic) => ({ topic, preloadType: "full" })),
+    [robotInfoTopicNames],
+  );
 
   const topicsByName = useMemo(() => new Map(topics.map((topic) => [topic.name, topic])), [topics]);
   const messagesByTopic = useMessagesByTopic({ topics: topicNames, historySize: 1 });
+  const trajectoryMessagesByTopic = useMessagesByTopic({
+    topics: trajectorySubscriptions,
+    historySize: TRAJECTORY_HISTORY_SIZE,
+  });
+  const robotInfoMessagesByTopic = useMessagesByTopic({
+    topics: robotInfoSubscriptions,
+    historySize: TRAJECTORY_HISTORY_SIZE,
+  });
+  const trajectoryBlocks = useBlocksSubscriptions(trajectorySubscriptions);
+  const robotInfoBlocks = useBlocksSubscriptions(robotInfoSubscriptions);
 
   const resolveTopicHealthIssue = useCallback(
     (topicPath: string, expectedSchemaName?: string): TopicHealthIssue | undefined => {
@@ -1300,7 +1818,7 @@ function ExternalTeleopMonitorPanel({
     () =>
       [config.fixedCamera, config.egoView].map((stream) => {
         const topicName = parseMessagePath(stream.topicPath)?.topicName;
-        const latestMessage = topicName ? messagesByTopic[topicName]?.[0] : undefined;
+        const latestMessage = topicName ? getLatestMessage(messagesByTopic[topicName]) : undefined;
         const payload = isRecord(latestMessage?.message) ? latestMessage.message : undefined;
         return {
           ...stream,
@@ -1317,7 +1835,7 @@ function ExternalTeleopMonitorPanel({
     () =>
       [config.objectPose, config.endEffectorPose].map((poseCard) => {
         const topicName = parseMessagePath(poseCard.topicPath)?.topicName;
-        const latestMessage = topicName ? messagesByTopic[topicName]?.[0] : undefined;
+        const latestMessage = topicName ? getLatestMessage(messagesByTopic[topicName]) : undefined;
         const payload = isRecord(latestMessage?.message) ? latestMessage.message : undefined;
         const pose = isRecord(payload?.pose) ? payload.pose : undefined;
         return {
@@ -1339,7 +1857,7 @@ function ExternalTeleopMonitorPanel({
         title: group.title,
         cards: group.cards.map((card) => {
           const topicName = parseMessagePath(card.topicPath)?.topicName;
-          const latestMessage = topicName ? messagesByTopic[topicName]?.[0] : undefined;
+          const latestMessage = topicName ? getLatestMessage(messagesByTopic[topicName]) : undefined;
           const payload = isRecord(latestMessage?.message) ? latestMessage.message : undefined;
           return {
             ...card,
@@ -1352,6 +1870,50 @@ function ExternalTeleopMonitorPanel({
       })),
     [config.robot0Status, config.robot1Status, messagesByTopic, resolveTopicHealthIssue],
   );
+
+  const preloadedTrajectoryMessagesByTopic = useMemo(
+    () => buildMessagesByTopicFromBlocks(poseTopicNames, trajectoryBlocks),
+    [poseTopicNames, trajectoryBlocks],
+  );
+  const trajectorySourceMessagesByTopic = useMemo(
+    () =>
+      mergePreloadedAndPlaybackMessagesByTopic({
+        topicNames: poseTopicNames,
+        preloadedMessagesByTopic: preloadedTrajectoryMessagesByTopic,
+        playbackMessagesByTopic: trajectoryMessagesByTopic,
+      }),
+    [poseTopicNames, preloadedTrajectoryMessagesByTopic, trajectoryMessagesByTopic],
+  );
+  const trajectorySeries = useMemo(
+    () => buildTrajectorySeries([config.objectPose, config.endEffectorPose], trajectorySourceMessagesByTopic),
+    [config.endEffectorPose, config.objectPose, trajectorySourceMessagesByTopic],
+  );
+  const preloadedRobotInfoMessagesByTopic = useMemo(
+    () => buildMessagesByTopicFromBlocks(robotInfoTopicNames, robotInfoBlocks),
+    [robotInfoBlocks, robotInfoTopicNames],
+  );
+  const robotInfoSourceMessagesByTopic = useMemo(
+    () =>
+      mergePreloadedAndPlaybackMessagesByTopic({
+        topicNames: robotInfoTopicNames,
+        preloadedMessagesByTopic: preloadedRobotInfoMessagesByTopic,
+        playbackMessagesByTopic: robotInfoMessagesByTopic,
+      }),
+    [preloadedRobotInfoMessagesByTopic, robotInfoMessagesByTopic, robotInfoTopicNames],
+  );
+  const robotModelSeries = useMemo(
+    () =>
+      buildRobotModelSeries({
+        magneticEncoderConfigs,
+        messagesByTopic: {
+          ...messagesByTopic,
+          ...robotInfoSourceMessagesByTopic,
+        },
+        robotInfoConfigs,
+      }),
+    [magneticEncoderConfigs, messagesByTopic, robotInfoConfigs, robotInfoSourceMessagesByTopic],
+  );
+  const currentTimeSec = useMemo(() => timeToSec(currentTime), [currentTime]);
 
   const objectPoseState = poseStates.find((poseCard) => poseCard.title === "Object Pose");
   const endEffectorPoseState = poseStates.find((poseCard) => poseCard.title === "End-Effector Pose");
@@ -1414,53 +1976,6 @@ function ExternalTeleopMonitorPanel({
 
   const sliderPercent = ((gridScaleMeters - SLIDER_MIN) / (SLIDER_MAX - SLIDER_MIN)) * 100;
   const sliderBarTop = 100 - sliderPercent;
-
-  const threeDConfig = useMemo<EmbeddedThreeDConfig>(() => {
-    const followTf =
-      endEffectorPoseState?.payload &&
-      typeof endEffectorPoseState.payload.frame_id === "string" &&
-      endEffectorPoseState.payload.frame_id.length > 0
-        ? endEffectorPoseState.payload.frame_id
-        : objectPoseState?.payload &&
-            typeof objectPoseState.payload.frame_id === "string" &&
-            objectPoseState.payload.frame_id.length > 0
-          ? objectPoseState.payload.frame_id
-          : undefined;
-
-    return {
-      cameraState: DEFAULT_CAMERA_STATE,
-      followMode: toolbarState.followDevice ? "follow-position" : "follow-none",
-      followTf,
-      scene: {
-        transforms: {
-          showLabel: toolbarState.showAxes,
-        },
-        topicsVisible: true,
-      },
-      transforms: {},
-      topics: {
-        "/object/main/pose": {
-          visible: toolbarState.showModel,
-          color: "#6db7ff",
-        },
-        "/robot/eef/pose": {
-          visible: toolbarState.showModel,
-          color: "#ffb347",
-        },
-      },
-      layers: {},
-      publish: {
-        type: "none",
-        poseTopic: "/teleop/goal_pose",
-        pointTopic: "/teleop/goal_point",
-        poseEstimateTopic: "/teleop/goal_pose_estimate",
-        poseEstimateXDeviation: 0.5,
-        poseEstimateYDeviation: 0.5,
-        poseEstimateThetaDeviation: 0.5,
-      },
-      imageMode: {},
-    };
-  }, [endEffectorPoseState?.payload, objectPoseState?.payload, toolbarState.followDevice, toolbarState.showAxes, toolbarState.showModel]);
 
   if (!hasAnyConfiguredTopics) {
     return (
@@ -1667,8 +2182,7 @@ function ExternalTeleopMonitorPanel({
                           <div className="arco-space-item" style={{ marginRight: 8 }}>
                             <div className={cx("dashboard-board", classes.dashboardBoard)}>
                               {renderToolbarButton({
-                                icon: <i className="fa fa-cube" aria-hidden="true" />,
-                                active: toolbarState.showModel,
+                                icon: <TargetToolIcon name="cube" />,
                                 onClick: () => {
                                   setToolbarState((current) => ({ ...current, showModel: !current.showModel }));
                                 },
@@ -1677,8 +2191,7 @@ function ExternalTeleopMonitorPanel({
                           </div>
                           <div className="arco-space-item" style={{ marginRight: 8 }}>
                             {renderToolbarButton({
-                              icon: <i className="fa fa-bars" aria-hidden="true" />,
-                              active: toolbarState.showList,
+                              icon: <TargetToolIcon name="bars" />,
                               onClick: () => {
                                 setToolbarState((current) => ({ ...current, showList: !current.showList }));
                               },
@@ -1687,8 +2200,7 @@ function ExternalTeleopMonitorPanel({
                           <div className="arco-space-item">
                             {renderToolbarButton({
                               title: "Hand tracking topics",
-                              icon: <i className="fa-solid fa-hand" aria-hidden="true" />,
-                              active: toolbarState.showHandTopics,
+                              icon: <TargetToolIcon name="hand" />,
                               onClick: () => {
                                 setToolbarState((current) => ({ ...current, showHandTopics: !current.showHandTopics }));
                               },
@@ -1699,7 +2211,7 @@ function ExternalTeleopMonitorPanel({
                         <div className={cx("arco-space arco-space-vertical tool-panel", classes.toolPanel)}>
                           <div className="arco-space-item" style={{ marginBottom: 8 }}>
                             {renderToolbarButton({
-                              icon: <i className="fa fa-ruler" aria-hidden="true" />,
+                              icon: <TargetToolIcon name="ruler" />,
                               active: toolbarState.measureMode,
                               secondary: true,
                               onClick: () => {
@@ -1710,10 +2222,10 @@ function ExternalTeleopMonitorPanel({
                           <div className="arco-space-item" style={{ marginBottom: 8 }}>
                             {renderToolbarButton({
                               title: "重置视角（对准场景模型）",
-                              icon: <i className="fa-solid fa-rotate" aria-hidden="true" />,
+                              icon: <TargetToolIcon name="rotate" />,
                               secondary: true,
                               onClick: () => {
-                                setGridScaleMeters(10);
+                                setResetViewToken((current) => current + 1);
                                 setToolbarState((current) => ({ ...current, followDevice: false, measureMode: false }));
                               },
                             })}
@@ -1721,7 +2233,7 @@ function ExternalTeleopMonitorPanel({
                           <div className="arco-space-item" style={{ marginBottom: 8 }}>
                             {renderToolbarButton({
                               title: "跟随设备",
-                              icon: <i className="fa-solid fa-crosshairs" aria-hidden="true" />,
+                              icon: <TargetToolIcon name="crosshairs" />,
                               active: toolbarState.followDevice,
                               secondary: true,
                               onClick: () => {
@@ -1732,7 +2244,7 @@ function ExternalTeleopMonitorPanel({
                           <div className="arco-space-item">
                             {renderToolbarButton({
                               title: "叠加坐标系：开启时同时显示模型与三轴+名称；关闭时仅显示模型",
-                              icon: <i className="fa fa-arrows-alt" aria-hidden="true" />,
+                              icon: <TargetToolIcon name="arrows-alt" />,
                               active: toolbarState.showAxes,
                               secondary: true,
                               onClick: () => {
@@ -1743,9 +2255,7 @@ function ExternalTeleopMonitorPanel({
                         </div>
 
                         <div className={cx("info-panel", classes.infoPanel)}>
-                          <div className={classes.infoPanelInner}>
-                            <div className={classes.miniMapPlaceholder}>info</div>
-                          </div>
+                          <TargetStatsPanel className={classes.infoPanelInner} />
                         </div>
 
                         <div className={cx("arco-space arco-space-vertical slider-panel", classes.sliderPanel)}>
@@ -1820,9 +2330,17 @@ function ExternalTeleopMonitorPanel({
                         </div>
 
                         <div className={cx("three-d-container", classes.threeDContainer)}>
-                          <div className={classes.sceneOverlayMask} />
                           <div className={classes.threeDPanelHost}>
-                            <EmbeddedThreeDeeRender config={threeDConfig} saveConfig={() => {}} />
+                            <TrajectoryScene
+                              currentTimeSec={currentTimeSec}
+                              followLatest={toolbarState.followDevice}
+                              gridScaleMeters={gridScaleMeters}
+                              resetViewToken={resetViewToken}
+                              robots={robotModelSeries}
+                              series={trajectorySeries}
+                              showAxes={toolbarState.showAxes}
+                              showModel={toolbarState.showModel}
+                            />
                           </div>
                         </div>
                       </div>

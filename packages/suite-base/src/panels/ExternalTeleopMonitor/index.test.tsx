@@ -10,6 +10,7 @@ import userEvent from "@testing-library/user-event";
 import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
 import MockPanelContextProvider from "@lichtblick/suite-base/components/MockPanelContextProvider";
 import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
+import { MessageEvent } from "@lichtblick/suite-base/players/types";
 import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
 
 import ExternalTeleopMonitorPanel, { defaultConfig } from "./index";
@@ -30,15 +31,21 @@ jest.mock("@lichtblick/suite-base/components/PanelToolbar", () => ({
   default: () => <div data-testid="panel-toolbar" />,
 }));
 
-jest.mock("@lichtblick/suite-base/panels/ThreeDeeRender", () => ({
-  __esModule: true,
-  default: ({ config }: { config: { followMode?: string; followTf?: string } }) => (
-    <div data-testid="embedded-3d-renderer">
-      <span>{config.followMode ?? "follow-none"}</span>
-      <span>{config.followTf ?? "no-follow-tf"}</span>
-    </div>
-  ),
-}));
+function makePoseMessage(topic: string, nsec: number, x: number, y: number, z: number): MessageEvent {
+  return {
+    topic,
+    schemaName: "foxglove.PoseInFrame",
+    receiveTime: { sec: 12, nsec },
+    sizeInBytes: 128,
+    message: {
+      frame_id: "world",
+      pose: {
+        position: { x, y, z },
+        orientation: { x: 0, y: 0, z: 0, w: 1 },
+      },
+    },
+  };
+}
 
 describe("ExternalTeleopMonitorPanel", () => {
   it("renders a teleop console layout with workspace tracking and robot stations", async () => {
@@ -142,14 +149,40 @@ describe("ExternalTeleopMonitorPanel", () => {
                   },
                 },
                 {
-                  topic: "/robot/eef/pose",
+                  topic: "/object/main/pose",
                   schemaName: "foxglove.PoseInFrame",
                   receiveTime: { sec: 12, nsec: 4 },
                   sizeInBytes: 128,
                   message: {
                     frame_id: "world",
                     pose: {
+                      position: { x: 0.084284, y: -0.023081, z: 0.00896 },
+                      orientation: { x: 0.021, y: 0, z: 0, w: 1 },
+                    },
+                  },
+                },
+                {
+                  topic: "/robot/eef/pose",
+                  schemaName: "foxglove.PoseInFrame",
+                  receiveTime: { sec: 12, nsec: 5 },
+                  sizeInBytes: 128,
+                  message: {
+                    frame_id: "world",
+                    pose: {
                       position: { x: 0.052, y: -0.213, z: 0.001 },
+                      orientation: { x: 0.041, y: 0, z: 0, w: 0.999 },
+                    },
+                  },
+                },
+                {
+                  topic: "/robot/eef/pose",
+                  schemaName: "foxglove.PoseInFrame",
+                  receiveTime: { sec: 12, nsec: 6 },
+                  sizeInBytes: 128,
+                  message: {
+                    frame_id: "world",
+                    pose: {
+                      position: { x: 0.062, y: -0.203, z: 0.004 },
                       orientation: { x: 0.041, y: 0, z: 0, w: 0.999 },
                     },
                   },
@@ -292,9 +325,21 @@ describe("ExternalTeleopMonitorPanel", () => {
     expect(screen.getByText("0.103002")).toBeInTheDocument();
     expect(document.querySelector(".arco-split.arco-split-horizontal")).not.toBeNull();
     expect(document.querySelector(".pane-3d")).not.toBeNull();
+    expect(screen.getByTestId("teleop-trajectory-canvas")).toBeInTheDocument();
+    expect(screen.getByTestId("teleop-model-assets")).toHaveTextContent("das_gripper_v2_1");
+    expect(screen.getByTestId("teleop-model-assets")).not.toHaveTextContent("DAS_Gripper_V4");
+    expect(screen.getByTestId("teleop-trajectory-stats")).toHaveTextContent("2 samples");
+    const statsCanvases = document.querySelectorAll(".info-panel canvas");
+    expect(statsCanvases).toHaveLength(3);
+    expect(statsCanvases[0]).toHaveAttribute("title", "FPS");
+    expect(statsCanvases[1]).toHaveAttribute("title", "MS");
+    expect(statsCanvases[2]).toHaveAttribute("title", "MB");
     expect(screen.getByText("/robot0/sensor/magnetic_encoder")).toBeInTheDocument();
     expect(screen.getByText("/robot0/sensor/imu")).toBeInTheDocument();
     expect(screen.getAllByText(/angular_velocity/i)).not.toHaveLength(0);
+    expect(screen.getByTestId("teleop-icon-cube")).toBeInTheDocument();
+    expect(screen.getByTestId("teleop-icon-ruler")).toBeInTheDocument();
+    expect(screen.getByTestId("teleop-icon-crosshairs")).toBeInTheDocument();
     expect(screen.getByTitle("Hand tracking topics")).toBeInTheDocument();
     expect(screen.getByTitle("跟随设备")).toBeInTheDocument();
     expect(
@@ -308,6 +353,69 @@ describe("ExternalTeleopMonitorPanel", () => {
       panelType: "RawMessages",
       updateIfExists: true,
     });
+  });
+
+  it("renders trajectory history from preloaded mcap blocks before playback advances", async () => {
+    render(
+      <ThemeProvider isDark>
+        <MockPanelContextProvider openSiblingPanel={jest.fn()}>
+          <MockCurrentLayoutProvider>
+            <MockMessagePipelineProvider
+              topics={[
+                { name: "/object/main/pose", schemaName: "foxglove.PoseInFrame" },
+                { name: "/robot/eef/pose", schemaName: "foxglove.PoseInFrame" },
+              ]}
+              datatypes={new Map([["foxglove.PoseInFrame", { definitions: [] }]])}
+              topicStats={
+                new Map([
+                  ["/object/main/pose", { numMessages: 3 }],
+                  ["/robot/eef/pose", { numMessages: 3 }],
+                ])
+              }
+              messages={[
+                makePoseMessage("/object/main/pose", 7, 0.11, -0.03, 0.02),
+                makePoseMessage("/robot/eef/pose", 8, 0.07, -0.21, 0.01),
+              ]}
+              progress={{
+                messageCache: {
+                  startTime: { sec: 12, nsec: 0 },
+                  blocks: [
+                    {
+                      sizeInBytes: 256,
+                      messagesByTopic: {
+                        "/object/main/pose": [
+                          makePoseMessage("/object/main/pose", 1, 0.01, -0.01, 0.001),
+                          makePoseMessage("/object/main/pose", 2, 0.02, -0.015, 0.002),
+                        ],
+                        "/robot/eef/pose": [
+                          makePoseMessage("/robot/eef/pose", 3, 0.03, -0.2, 0.003),
+                        ],
+                      },
+                    },
+                    {
+                      sizeInBytes: 256,
+                      messagesByTopic: {
+                        "/object/main/pose": [
+                          makePoseMessage("/object/main/pose", 4, 0.03, -0.02, 0.003),
+                        ],
+                        "/robot/eef/pose": [
+                          makePoseMessage("/robot/eef/pose", 5, 0.04, -0.205, 0.004),
+                          makePoseMessage("/robot/eef/pose", 6, 0.05, -0.21, 0.005),
+                        ],
+                      },
+                    },
+                  ],
+                },
+              }}
+            >
+              <ExternalTeleopMonitorPanel config={defaultConfig} saveConfig={jest.fn()} />
+            </MockMessagePipelineProvider>
+          </MockCurrentLayoutProvider>
+        </MockPanelContextProvider>
+      </ThemeProvider>,
+    );
+
+    expect(await screen.findByTestId("teleop-trajectory-stats")).toHaveTextContent("6 samples");
   });
 
   it("renders text panes when payloads contain bigint fields", () => {
@@ -369,7 +477,7 @@ describe("ExternalTeleopMonitorPanel", () => {
     expect(screen.getByText(/"sequence_num": "3531"/)).toBeInTheDocument();
   });
 
-  it("keeps the lower three.js area scrollable by preventing the lower section from collapsing", async () => {
+  it("keeps the lower three.js area at the GenRobot monitor split height", async () => {
     render(
       <ThemeProvider isDark>
         <MockPanelContextProvider openSiblingPanel={jest.fn()}>
@@ -458,7 +566,10 @@ describe("ExternalTeleopMonitorPanel", () => {
     const lowerSurface = document.querySelector(".arco-split.arco-split-horizontal")?.parentElement;
     expect(lowerSurface).not.toBeNull();
     expect(lowerSurface).toHaveStyle({ flexShrink: "0" });
-    expect(lowerSurface).toHaveStyle({ minHeight: "calc(300px + 16px)" });
-    expect(await screen.findByTestId("embedded-3d-renderer")).toBeInTheDocument();
+    const referenceSplit = document.querySelector(".arco-split.arco-split-horizontal");
+    expect(lowerSurface).toHaveStyle({ minHeight: "calc(200px + 16px)" });
+    expect(referenceSplit).toHaveStyle({ flex: "0 0 200px" });
+    expect(referenceSplit).toHaveStyle({ height: "200px" });
+    expect(await screen.findByTestId("teleop-trajectory-canvas")).toBeInTheDocument();
   });
 });

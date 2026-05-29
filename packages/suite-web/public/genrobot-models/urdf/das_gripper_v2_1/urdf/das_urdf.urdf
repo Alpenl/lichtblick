@@ -1,0 +1,395 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- This URDF was automatically created by SolidWorks to URDF Exporter! Originally created by Stephen Brawner (brawner@gmail.com) 
+     Commit Version: 1.6.0-4-g7f85cfe  Build Version: 1.6.7995.38578
+     For more information, please see http://wiki.ros.org/sw_urdf_exporter -->
+<robot
+  name="DAS Mk2-URDF-1216">
+  <link
+    name="base_link">
+    <inertial>
+      <origin
+        xyz="-0.0016771196481195 -0.000173851198821533 -0.0543103838131932"
+        rpy="0 0 0" />
+      <mass
+        value="0.15280511306693" />
+      <inertia
+        ixx="0.000182585849689995"
+        ixy="-1.65844146094664E-07"
+        ixz="-2.52912343447387E-05"
+        iyy="0.000136051660671139"
+        iyz="1.58119048721412E-07"
+        izz="0.000113069056730262" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="../meshes_glb_compressed/base_link.glb" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="../meshes_glb_compressed/base_link.glb" />
+      </geometry>
+    </collision>
+  </link>
+  <link
+    name="Left1_Left">
+    <inertial>
+      <origin
+        xyz="0.012300144457888 0.0112120683580906 -0.00870140792978819"
+        rpy="0 0 0" />
+      <mass
+        value="0.0200199135063294" />
+      <inertia
+        ixx="5.51917526363482E-06"
+        ixy="-3.96170144472163E-06"
+        ixz="2.37483520460452E-07"
+        iyy="6.27325954753855E-06"
+        iyz="2.76738582693475E-07"
+        izz="1.13446766828969E-05" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="../meshes_glb_compressed/Left1_Left.glb" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="../meshes_glb_compressed/Left1_Left.glb" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="Left1_Left"
+    type="revolute">
+    <origin
+      xyz="0.038404 0.042961 -0.035065"
+      rpy="0 0 0" />
+    <parent
+      link="base_link" />
+    <child
+      link="Left1_Left" />
+    <axis
+      xyz="0 0 -1" />
+    <limit
+      lower="-3.14"
+      upper="3.14"
+      effort="0"
+      velocity="0" />
+  </joint>
+  <link
+    name="Link2_Left">
+    <inertial>
+      <origin
+        xyz="0.0246781313595619 -0.0259834036806974 -0.00469999879360225"
+        rpy="0 0 0" />
+      <mass
+        value="0.00921687738684914" />
+      <inertia
+        ixx="5.05684737890016E-07"
+        ixy="2.30456715408712E-07"
+        ixz="3.63492460163009E-13"
+        iyy="2.10611131046492E-06"
+        iyz="-1.80134988858968E-14"
+        izz="2.22347817965729E-06" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="../meshes_glb_compressed/Link2_Left.glb" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="../meshes_glb_compressed/Link2_Left.glb" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="Link2_Left"
+    type="revolute">
+    <origin
+      xyz="0.049126 0.039345 -0.0048"
+      rpy="0 0 0" />
+    <parent
+      link="Left1_Left" />
+    <child
+      link="Link2_Left" />
+    <axis
+      xyz="0 0 1" />
+    <limit
+      lower="-3.14"
+      upper="3.14"
+      effort="0"
+      velocity="0" />
+  </joint>
+  <link
+    name="Link3_Left">
+    <inertial>
+      <origin
+        xyz="0.0227496223612549 0.021613576052629 -0.00950159414454512"
+        rpy="0 0 0" />
+      <mass
+        value="0.00881339825783505" />
+      <inertia
+        ixx="1.45808889554798E-06"
+        ixy="-1.13085589965243E-06"
+        ixz="-3.09206268031936E-15"
+        iyy="1.65586626875099E-06"
+        iyz="3.77359853666718E-16"
+        izz="2.41100198228155E-06" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="../meshes_glb_compressed/Link3_Left.glb" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="../meshes_glb_compressed/Link3_Left.glb" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="Link3_Left"
+    type="revolute">
+    <origin
+      xyz="0.0536536899804207 0.0194784303399012 -0.03506465851958"
+      rpy="0 0 0" />
+    <parent
+      link="base_link" />
+    <child
+      link="Link3_Left" />
+    <axis
+      xyz="0 0 1" />
+    <limit
+      lower="-3.14"
+      upper="3.14"
+      effort="0"
+      velocity="0" />
+  </joint>
+  <link
+    name="Link1_Right">
+    <inertial>
+      <origin
+        xyz="0.0123001444586882 -0.0112120683692389 -0.00870140792602775"
+        rpy="0 0 0" />
+      <mass
+        value="0.0200199134990865" />
+      <inertia
+        ixx="5.51917525942959E-06"
+        ixy="3.96170144505299E-06"
+        ixz="2.37483520262675E-07"
+        iyy="6.27325954805974E-06"
+        iyz="-2.76738582271131E-07"
+        izz="1.13446766791871E-05" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="../meshes_glb_compressed/Link1_Right.glb" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="../meshes_glb_compressed/Link1_Right.glb" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="Link1_Right"
+    type="revolute">
+    <origin
+      xyz="0.038404 -0.043039 -0.035065"
+      rpy="0 0 0" />
+    <parent
+      link="base_link" />
+    <child
+      link="Link1_Right" />
+    <axis
+      xyz="0 0 -1" />
+    <limit
+      lower="-3.14"
+      upper="3.14"
+      effort="0"
+      velocity="0" />
+  </joint>
+  <link
+    name="Link2_Right">
+    <inertial>
+      <origin
+        xyz="0.0246781313595676 0.0259834036806947 -0.00470000120639652"
+        rpy="0 0 0" />
+      <mass
+        value="0.00921687738684995" />
+      <inertia
+        ixx="5.0568473788998E-07"
+        ixy="-2.30456715408531E-07"
+        ixz="-3.63492593524534E-13"
+        iyy="2.10611131046546E-06"
+        iyz="-1.80134995661575E-14"
+        izz="2.22347817965776E-06" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="../meshes_glb_compressed/Link2_Right.glb" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="../meshes_glb_compressed/Link2_Right.glb" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="Link2_Right"
+    type="revolute">
+    <origin
+      xyz="0.049126 -0.039345 -0.0048"
+      rpy="0 0 0" />
+    <parent
+      link="Link1_Right" />
+    <child
+      link="Link2_Right" />
+    <axis
+      xyz="0 0 1" />
+    <limit
+      lower="-3.14"
+      upper="3.14"
+      effort="0"
+      velocity="0" />
+  </joint>
+  <link
+    name="Link3_Right">
+    <inertial>
+      <origin
+        xyz="0.022749622361255 -0.0216135760526289 -0.00950159414127807"
+        rpy="0 0 0" />
+      <mass
+        value="0.00881339825783506" />
+      <inertia
+        ixx="1.45808889554798E-06"
+        ixy="1.13085589965243E-06"
+        ixz="3.09206233539136E-15"
+        iyy="1.655866268751E-06"
+        iyz="3.77360004736886E-16"
+        izz="2.41100198228155E-06" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="../meshes_glb_compressed/Link3_Right.glb" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="../meshes_glb_compressed/Link3_Right.glb" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="Link3_Right"
+    type="revolute">
+    <origin
+      xyz="0.053654 -0.019556 -0.035065"
+      rpy="0 0 0" />
+    <parent
+      link="base_link" />
+    <child
+      link="Link3_Right" />
+    <axis
+      xyz="0 0 -1" />
+    <limit
+      lower="-3.14"
+      upper="3.14"
+      effort="0"
+      velocity="0" />
+  </joint>
+</robot>

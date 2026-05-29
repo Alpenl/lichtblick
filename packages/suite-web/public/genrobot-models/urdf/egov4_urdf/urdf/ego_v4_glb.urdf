@@ -1,0 +1,418 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- This URDF was automatically created by SolidWorks to URDF Exporter! Originally created by Stephen Brawner (brawner@gmail.com) 
+     Commit Version: 1.6.0-4-g7f85cfe  Build Version: 1.6.7995.38578
+     For more information, please see http://wiki.ros.org/sw_urdf_exporter -->
+<robot
+  name="egov4_urdf">
+  <link
+    name="base_link">
+    <inertial>
+      <origin
+        xyz="-0.118384072989363 -5.3662725242147E-06 -0.0974152899547057"
+        rpy="0 0 0" />
+      <mass
+        value="0.179034719411939" />
+      <inertia
+        ixx="0.000500082578992797"
+        ixy="-2.11627057903628E-07"
+        ixz="-1.11097874335304E-05"
+        iyy="0.000134500371156465"
+        iyz="7.10094550001991E-08"
+        izz="0.000504890435329048" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="../meshes_glb4/base_link.glb" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.101960784313725 0.101960784313725 0.101960784313725 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="../meshes_glb4/base_link.glb" />
+      </geometry>
+    </collision>
+  </link>
+  <link
+    name="imu_link">
+    <inertial>
+      <origin
+        xyz="-0.00339892664371869 -0.000169988026489265 0.000604730920269997"
+        rpy="0 0 0" />
+      <mass
+        value="0.00129604847360472" />
+      <inertia
+        ixx="9.1037857816408E-08"
+        ixy="-5.18108698205832E-10"
+        ixz="8.16953448273523E-10"
+        iyy="3.47167464256686E-08"
+        iyz="-8.30288176872438E-10"
+        izz="6.01900571814107E-08" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="../meshes_glb4/imu_link.glb" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="1 1 1 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="../meshes_glb4/imu_link.glb" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="imu_joint"
+    type="fixed">
+    <origin
+      xyz="0 0 0"
+      rpy="-3.14159265358979 0 0" />
+    <parent
+      link="base_link" />
+    <child
+      link="imu_link" />
+    <axis
+      xyz="0 0 0" />
+  </joint>
+  <link
+    name="camera0_Link">
+    <inertial>
+      <origin
+        xyz="2.50377712039673E-06 0.000384899878779571 0.00190234634234748"
+        rpy="0 0 0" />
+      <mass
+        value="0.00231716065029145" />
+      <inertia
+        ixx="4.49100425388646E-08"
+        ixy="-2.3710900028591E-10"
+        ixz="8.48020817021653E-12"
+        iyy="5.93527007201924E-08"
+        iyz="1.30358092074639E-09"
+        izz="7.4757957872289E-08" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="../meshes_glb4/camera0_Link.glb" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="../meshes_glb4/camera0_Link.glb" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="camera0_joint"
+    type="fixed">
+    <origin
+      xyz="-0.0427093026783105 -0.0939090410467603 0.0364244690233776"
+      rpy="1.26990987631124 0.59037236700559 0.645850397715655" />
+    <parent
+      link="imu_link" />
+    <child
+      link="camera0_Link" />
+    <axis
+      xyz="0 0 0" />
+  </joint>
+  <link
+    name="camera1_Link">
+    <inertial>
+      <origin
+        xyz="2.50393582154618E-06 0.000384899869517008 0.00190234633940896"
+        rpy="0 0 0" />
+      <mass
+        value="0.00231716065394161" />
+      <inertia
+        ixx="4.49100426361299E-08"
+        ixy="-2.37109002992291E-10"
+        ixz="8.48065800144374E-12"
+        iyy="5.93527008098766E-08"
+        iyz="1.30358097391458E-09"
+        izz="7.47579578853452E-08" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="../meshes_glb4/camera1_Link.glb" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="../meshes_glb4/camera1_Link.glb" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="camera1_joint"
+    type="fixed">
+    <origin
+      xyz="-0.0112399224227232 -0.0621286826703497 0.0100185236575393"
+      rpy="1.50107417247276 0.327201015683146 1.15438424546503" />
+    <parent
+      link="imu_link" />
+    <child
+      link="camera1_Link" />
+    <axis
+      xyz="0 0 0" />
+  </joint>
+  <link
+    name="camera2_Link">
+    <inertial>
+      <origin
+        xyz="2.41661968938128E-06 0.000371482507568577 0.0020508296308165"
+        rpy="0 0 0" />
+      <mass
+        value="0.00240085344739695" />
+      <inertia
+        ixx="4.65798593632862E-08"
+        ixy="-2.37110674772415E-10"
+        ixz="8.47980526718472E-12"
+        iyy="6.10225304645074E-08"
+        iyz="1.30357912350135E-09"
+        izz="7.63429640449523E-08" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="../meshes_glb4/camera2_Link.glb" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="../meshes_glb4/camera2_Link.glb" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="camera2_joint"
+    type="fixed">
+    <origin
+      xyz="5.79494479645837E-05 -0.0295000000000288 0.000538483537758067"
+      rpy="1.57079632679477 0 1.57079632679492" />
+    <parent
+      link="imu_link" />
+    <child
+      link="camera2_Link" />
+    <axis
+      xyz="0 0 0" />
+  </joint>
+  <link
+    name="camera3_Link">
+    <inertial>
+      <origin
+        xyz="2.4165782862972E-06 0.000371482507691562 0.00205082963255067"
+        rpy="0 0 0" />
+      <mass
+        value="0.0024008534464271" />
+      <inertia
+        ixx="4.65798593235855E-08"
+        ixy="-2.37110668860623E-10"
+        ixz="8.48045034131633E-12"
+        iyy="6.10225304248562E-08"
+        iyz="1.30357912606159E-09"
+        izz="7.63429640552705E-08" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="../meshes_glb4/camera3_Link.glb" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="../meshes_glb4/camera3_Link.glb" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="camera3_joint"
+    type="fixed">
+    <origin
+      xyz="5.79494479494846E-05 0.0294999999896175 0.000538483537135509"
+      rpy="1.5707963267949 0 1.57079632679473" />
+    <parent
+      link="imu_link" />
+    <child
+      link="camera3_Link" />
+    <axis
+      xyz="0 0 0" />
+  </joint>
+  <link
+    name="camera4_Link">
+    <inertial>
+      <origin
+        xyz="2.50377957258102E-06 0.000384899875796485 0.00190234634182374"
+        rpy="0 0 0" />
+      <mass
+        value="0.00231716065286306" />
+      <inertia
+        ixx="4.49100425591271E-08"
+        ixy="-2.37110728384419E-10"
+        ixz="8.48014951049206E-12"
+        iyy="5.93527008203418E-08"
+        iyz="1.30358095121355E-09"
+        izz="7.4757957873548E-08" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="../meshes_glb4/camera4_Link.glb" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="../meshes_glb4/camera4_Link.glb" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="camera4_joint"
+    type="fixed">
+    <origin
+      xyz="-0.0112399224187904 0.0621286826615275 0.010018523653604"
+      rpy="1.50107417247355 -0.327201015657439 1.98720840812271" />
+    <parent
+      link="imu_link" />
+    <child
+      link="camera4_Link" />
+    <axis
+      xyz="0 0 0" />
+  </joint>
+  <link
+    name="camera5_Link">
+    <inertial>
+      <origin
+        xyz="2.50394565552703E-06 0.000384899872330896 0.00190234633965672"
+        rpy="0 0 0" />
+      <mass
+        value="0.00231716065228449" />
+      <inertia
+        ixx="4.49100425581431E-08"
+        ixy="-2.37110730397945E-10"
+        ixz="8.48070189389515E-12"
+        iyy="5.93527008117681E-08"
+        iyz="1.30358095055942E-09"
+        izz="7.47579578806345E-08" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="../meshes_glb4/camera5_Link.glb" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.752941176470588 0.752941176470588 0.752941176470588 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="../meshes_glb4/camera5_Link.glb" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="camera5_joint"
+    type="fixed">
+    <origin
+      xyz="-0.0429919378537154 0.0936436754623917 0.0363259882423312"
+      rpy="1.26990987631147 -0.590372367005591 2.49574225587395" />
+    <parent
+      link="imu_link" />
+    <child
+      link="camera5_Link" />
+    <axis
+      xyz="0 0 0" />
+  </joint>
+</robot>
