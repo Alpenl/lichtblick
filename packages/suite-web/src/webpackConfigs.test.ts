@@ -50,6 +50,33 @@ describe("mainConfig", () => {
     expect(config.devtool).toBe("cheap-module-source-map");
   });
 
+  it("allows slow remote clients enough time to load large async chunks during webpack serve", () => {
+    const config = mainConfig({
+      contextPath: "/tmp/context",
+      entrypoint: "./index.tsx",
+      outputPath: "/tmp/output",
+      prodSourceMap: false,
+      version: "TEST",
+    })(undefined, {
+      mode: "development",
+      env: { WEBPACK_SERVE: true },
+    } as never);
+
+    expect(config.output?.chunkLoadTimeout).toBe(300_000);
+  });
+
+  it("compresses webpack dev server responses so remote async chunks load reliably", () => {
+    const config = devServerConfig({
+      contextPath: "/tmp/context",
+      entrypoint: "./index.tsx",
+      outputPath: "/tmp/output",
+      prodSourceMap: false,
+      version: "TEST",
+    });
+
+    expect(config.devServer?.compress).toBe(true);
+  });
+
   it("omits cross-origin isolation headers for untrustworthy remote http origins", () => {
     const config = devServerConfig({
       contextPath: "/tmp/context",

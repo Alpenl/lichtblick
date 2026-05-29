@@ -93,6 +93,7 @@ export const devServerConfig = (params: ConfigParams): WebpackConfiguration => (
     static: {
       directory: params.outputPath,
     },
+    compress: true,
     historyApiFallback: params.historyApiFallback,
     hot: true,
     // The problem and solution are described at <https://github.com/webpack/webpack-dev-server/issues/1604>.
@@ -188,6 +189,10 @@ export const mainConfig =
 
       output: {
         publicPath: params.publicPath ?? "auto",
+
+        // Remote webpack-dev-server access can be slow enough to trip webpack's default 120s
+        // async chunk timeout, especially for large vendor chunks before browser caching.
+        chunkLoadTimeout: isServe ? 300_000 : undefined,
 
         // Output filenames should include content hashes in order to cache bust when new versions are available
         filename: isDev ? "[name].js" : "[name].[contenthash].js",
