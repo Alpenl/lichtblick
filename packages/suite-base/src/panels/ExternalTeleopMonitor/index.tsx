@@ -994,9 +994,7 @@ function buildRobotModelSeries({
 }): RobotModelSeries[] {
   const colors = ["#00ff00", "#ff0000", "#ffff00", "#ff8c00", "#0000ff", "#ff00ff"];
   const fallbackColor = colors[0]!;
-  const modelPoseConfigs = poseConfigs.filter(
-    (config) => /end.?effector|eef/i.test(config.title) || /\/eef\//i.test(config.topicPath),
-  );
+  const modelPoseConfigs = poseConfigs.filter((config) => config.topicPath.length > 0);
 
   return robotInfoConfigs
     .map((config, index) => {
@@ -1969,11 +1967,12 @@ function ExternalTeleopMonitorPanel({
           ...trajectorySourceMessagesByTopic,
           ...robotInfoSourceMessagesByTopic,
         },
-        poseConfigs: [config.endEffectorPose],
+        poseConfigs: [config.objectPose, config.endEffectorPose],
         robotInfoConfigs,
       }),
     [
       config.endEffectorPose,
+      config.objectPose,
       magneticEncoderConfigs,
       messagesByTopic,
       robotInfoConfigs,

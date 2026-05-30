@@ -83,6 +83,7 @@ describe("ExternalTeleopMonitorPanel", () => {
     const openSiblingPanel = jest.fn();
     const user = userEvent.setup();
     const saveConfig = jest.fn();
+    const sceneSpy = jest.spyOn(TrajectorySceneModule, "TrajectoryScene");
 
     render(
       <ThemeProvider isDark>
@@ -360,6 +361,17 @@ describe("ExternalTeleopMonitorPanel", () => {
     expect(screen.getByTestId("teleop-model-assets")).toHaveTextContent("das_gripper_v2_1");
     expect(screen.getByTestId("teleop-model-assets")).not.toHaveTextContent("DAS_Gripper_V4");
     expect(screen.getByTestId("teleop-trajectory-stats")).toHaveTextContent("4 samples");
+    const sceneProps = sceneSpy.mock.calls
+      .map(([props]) => props)
+      .find((props) => props.robots != undefined && props.robots.length >= 2);
+    expect(sceneProps?.robots?.[0]?.topic).toBe("/object/main/pose");
+    expect(sceneProps?.robots?.[0]?.points.at(-1)).toEqual(
+      expect.objectContaining({ x: 0.084284, y: -0.023081, z: 0.00896 }),
+    );
+    expect(sceneProps?.robots?.[1]?.topic).toBe("/robot/eef/pose");
+    expect(sceneProps?.robots?.[1]?.points.at(-1)).toEqual(
+      expect.objectContaining({ x: 0.062, y: -0.203, z: 0.004 }),
+    );
     const statsCanvases = document.querySelectorAll(".info-panel canvas");
     expect(statsCanvases).toHaveLength(3);
     expect(statsCanvases[0]).toHaveAttribute("title", "FPS");
